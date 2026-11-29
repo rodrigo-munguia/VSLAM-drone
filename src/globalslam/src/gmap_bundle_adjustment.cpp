@@ -4,7 +4,7 @@
 #include "gmap_ba_replay_dump.hpp"
 #include "gmap_ba_d5_log.hpp"
 #include "gmap_map_mgmt_audit.hpp"
-#include "gmap_landmark_identity.hpp"
+#include "gmap_ordinary_ba_problem.hpp"
 #include "gmap_vgraph_runtime_diag.hpp"
 
 #include <array>
@@ -59,55 +59,19 @@ void GMAP::Bundle_adjustment()
     gtsam::Values initial;
      
     
-    std::vector<int64> idx_points;
-    
-    //------ define kf (and associated points) to be optimized
-        
-        
-
-       // idx_kf_min_ref_for_search_matches = Gmap.KeyFDATA.size() - PAR.BA_max_n_kf_optimized;    
-       // if( idx_kf_min_ref_for_search_matches < 0)idx_kf_min_ref_for_search_matches = 0;
-        
-        std::vector<int> idx_kf_to_optimize;
-        int n_kf_to_optimize = 0;
-        if(Gmap.KeyFDATA.size() < PAR.BA_max_n_kf_optimized)
-        {
-          n_kf_to_optimize = Gmap.KeyFDATA.size();
-        }
-        else
-        {
-          n_kf_to_optimize = PAR.BA_max_n_kf_optimized;
-        }
-        
-       
-        // consider at least the n-last keyframes to optimize
-        // the difference between BA_max_n_kf_optimized and BA_min_n_latest_kf_to_optimize is the number of "oldest" kf
-        // that will be tried to be included for optimization
-        
-        // to ensure that PAR.BA_min_n_latest_kf_to_optimize is not larger than PAR.BA_min_n_latest_kf_to_optimize
-        if (PAR.BA_min_n_latest_kf_to_optimize > PAR.BA_max_n_kf_optimized)PAR.BA_min_n_latest_kf_to_optimize = PAR.BA_max_n_kf_optimized;
-        
-        int n_latest_kf = PAR.BA_min_n_latest_kf_to_optimize ;
-        
-        std::vector<int> idx_visibility_added;
-        if (n_latest_kf < PAR.BA_max_n_kf_optimized)
-        {
-          std::vector<int> vl_kf = Get_n_oldest_visually_linked_kf(Gmap.KeyFDATA.size()-1,PAR.BA_max_n_kf_optimized-(n_latest_kf+1), 2 );     
-          idx_kf_to_optimize = vl_kf;
-          idx_visibility_added = vl_kf;
-        } 
-             
-        
-        int idx_kf_t = Gmap.KeyFDATA.size()-1;
-        while(idx_kf_to_optimize.size() < n_kf_to_optimize )
-        {      
-          if( find(idx_kf_to_optimize.begin(), idx_kf_to_optimize.end(), idx_kf_t) == idx_kf_to_optimize.end() )
-          {
-            idx_kf_to_optimize.push_back(idx_kf_t);
-          }   
-          idx_kf_t--;
-        }
-        sort(idx_kf_to_optimize.begin(), idx_kf_to_optimize.end());
+    if (PAR.BA_min_n_latest_kf_to_optimize > PAR.BA_max_n_kf_optimized) {
+      PAR.BA_min_n_latest_kf_to_optimize = PAR.BA_max_n_kf_optimized;
+    }
+    const auto problem = gmap_ordinary_ba::describe(Gmap, PAR, [](LandmarkId lid) {
+      cout << "gmap BA: unresolved LandmarkId=" << lid.value << " — skipping factor" << endl;
+    });
+    const auto & idx_points = problem.landmark_slots;
+    const auto & idx_visibility_added = problem.visibility_added;
+    std::vector<int> idx_kf_to_optimize;
+    idx_kf_to_optimize.reserve(problem.poses.size());
+    for (const auto & pose : problem.poses) {
+      idx_kf_to_optimize.push_back(pose.slot);
+    }
     //----------------------------------------------------------------------------------------
 
    // for (int i = idx_kf_min_ref_for_search_matches; i < Gmap.KeyFDATA.size(); i++)
@@ -135,30 +99,10 @@ void GMAP::Bundle_adjustment()
 
         gtsam::Pose3 pose(R,t);
 
-        // Add prior for the first and second Kf
-        double sigma_att;
-        double sigma_xy;
-        double sigma_z;
-        
-        if ((k == 0)) 
-         {   
-          // Add a prior on pose x0. This indirectly specifies where the origin is.            
-          sigma_att = PAR.BA_sigma_kf_att/10000;
-          sigma_xy = PAR.BA_sigma_kf_xy/10000;
-          sigma_z = PAR.BA_sigma_kf_z/10000;
-         } 
-         else if(k==1)
-         {
-          sigma_att = PAR.BA_sigma_kf_att/10;
-          sigma_xy = PAR.BA_sigma_kf_xy/10;
-          sigma_z = PAR.BA_sigma_kf_z/10;
-         }         
-         else
-         { 
-          sigma_att = PAR.BA_sigma_kf_att;
-          sigma_xy = PAR.BA_sigma_kf_xy;
-          sigma_z = PAR.BA_sigma_kf_z;
-         } 
+        const double divisor = problem.poses[k].prior_divisor;
+        const double sigma_att = PAR.BA_sigma_kf_att / divisor;
+        const double sigma_xy = PAR.BA_sigma_kf_xy / divisor;
+        const double sigma_z = PAR.BA_sigma_kf_z / divisor;
             auto pose_noise = gtsam::noiseModel::Diagonal::Sigmas((gtsam::Vector(6) << sigma_att,sigma_att,sigma_att,sigma_xy,sigma_xy,sigma_z).finished());
             //graph.emplace_shared<gtsam::PriorFactor<gtsam::Pose3> >(gtsam::Symbol('x', 0), pose, pose_noise); // add directly to graph
             graph.addPrior(gtsam::Symbol('x', idx_kf), pose, pose_noise);  // add directly to graph
@@ -167,17 +111,10 @@ void GMAP::Bundle_adjustment()
         initial.insert(gtsam::Symbol('x', idx_kf), pose);
 
         // ------------  add visual measurements
-        for ( int j = 0; j < Gmap.KeyFDATA[idx_kf].Matched_landmark_ids.size(); j++)
+        for (const auto & obs : problem.poses[k].observations)
         {
-          const LandmarkId lid = Gmap.KeyFDATA[idx_kf].Matched_landmark_ids[j];
-          std::size_t idx_pt = 0;
-          if (!gmap_landmark_id::resolve_landmark_index(Gmap, lid, idx_pt)) {
-            cout << "gmap BA: unresolved LandmarkId=" << lid.value
-                 << " kf=" << idx_kf << " — skipping factor" << endl;
-            continue;
-          }
-          
-         cv::Point2f ud_d = Gmap.KeyFDATA[idx_kf].UV_Matched_points[j];
+          const auto idx_pt = obs.landmark_slot;
+          cv::Point2f ud_d = Gmap.KeyFDATA[idx_kf].UV_Matched_points[obs.uv_index];
 
           cv::Point2f uv_u;
           uv_u = Undistort_a_point( ud_d,cam_parameters,1 );  // undistort point
@@ -189,13 +126,6 @@ void GMAP::Bundle_adjustment()
           // Symbol('l', storage_index) preserved for numerical parity (M4).
           graph.emplace_shared<gtsam::GenericProjectionFactor<gtsam::Pose3, gtsam::Point3, gtsam::Cal3_S2> >(pt, measurement_noise, gtsam::Symbol('x', idx_kf), gtsam::Symbol('l', idx_pt), K);
           
-          auto it = std::find(idx_points.begin(), idx_points.end(), static_cast<int64>(idx_pt));
-
-            if(it==idx_points.end())
-            {
-              idx_points.push_back(static_cast<int64>(idx_pt));
-            }          
-
         } // for ( int j = 0; j < Gmap.KeyFDATA[i].Matched_landmark_ids.size(); j++)
         //--------------------------------------------------------------
        

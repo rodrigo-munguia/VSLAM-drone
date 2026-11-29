@@ -17,6 +17,8 @@
 #include "parameters.hpp"
 #include "../../common/Vision/vision.hpp"
 
+namespace gmap_revisit_shadow { struct RepnpFit; }
+
 namespace gmap_authoritative_loop
 {
 
@@ -29,6 +31,10 @@ struct ProcessConfig
   bool enable_post_loop_ba{true};
   double xy_gate_m{0.5};
   double reproj_thresh_px{25.0};
+  const parameters * shadow_parameters{nullptr};  // borrowed for this synchronous call
+  std::optional<uint64_t> shadow_map_sequence;
+  uint64_t shadow_map_lifetime{0};
+  uint64_t shadow_correction_epoch{0};
   double significant_hist_path_m{0.0};  // 0 = skip re-eval (use proposal as verified)
 };
 
@@ -76,7 +82,8 @@ bool authoritative_repnp(
   double reproj_thresh_px,
   arma::vec::fixed<3> & new_pnp_C_nav,
   arma::vec::fixed<3> & new_t_loop,
-  std::string & reason);
+  std::string & reason,
+  gmap_revisit_shadow::RepnpFit * shadow = nullptr);
 
 struct CorrectionResult
 {

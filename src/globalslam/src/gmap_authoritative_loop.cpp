@@ -5,7 +5,8 @@
 #include <cmath>
 #include <iostream>
 
-#include "cloop_visual_pnp.hpp"
+#include "gmap_revisit_shadow_fit.hpp"
+#include "gmap_revisit_shadow.hpp"
 #include "g6b_cl_match_index.hpp"
 #include "gmap_landmark_identity.hpp"
 #include "gmap_map_clone.hpp"
@@ -139,8 +140,12 @@ bool authoritative_repnp(
   double reproj_thresh_px,
   arma::vec::fixed<3> & new_pnp_C_nav,
   arma::vec::fixed<3> & new_t_loop,
-  std::string & reason)
+  std::string & reason,
+  gmap_revisit_shadow::RepnpFit * shadow)
 {
+  if (shadow && prop.inlier_landmark_ids.size() > 4096) {
+    shadow->capture_failed = true;
+  }
   std::vector<cv::Point3f> pts3;
   std::vector<cv::Point2f> pts2;
   pts3.reserve(prop.inlier_landmark_ids.size());
@@ -153,6 +158,13 @@ bool authoritative_repnp(
     {
       continue;
     }
+    if (shadow && !shadow->capture_failed) {
+      try {
+        shadow->input_offsets.push_back(i);
+      } catch (...) {
+        shadow->capture_failed = true;
+      }
+    }
     const auto & xyz = map.AnchorsDATA[idx].AnchorState;
     pts3.emplace_back(
       static_cast<float>(xyz[0]), static_cast<float>(xyz[1]),
@@ -163,6 +175,15 @@ bool authoritative_repnp(
   }
 
   if (pts3.size() < 4) {
+    if (shadow) {
+      gmap_revisit_shadow::log("authoritative_repnp", [&](auto & record) {
+        gmap_revisit_shadow::provenance(record, prop);
+        record.put("revalidation", "require_repnp");
+        record.put("gates_evaluated", false);
+        record.put("input_count", pts3.size());
+        record.put("reason", "insufficient_correspondence_support");
+      });
+    }
     reason = "insufficient_correspondence_support";
     return false;
   }
@@ -171,6 +192,23 @@ bool authoritative_repnp(
   const auto solved = globalslam::cloop_visual_pnp::solve_and_accept(
     pts3, pts2, kf.Rn2c, kf.t_c2n, cam, radius_uncertainty, xy_gate_m,
     reproj_thresh_px);
+  if (shadow) {
+    gmap_revisit_shadow::log("authoritative_repnp", [&](auto & record) {
+      gmap_revisit_shadow::provenance(record, prop);
+      record.put("revalidation", "require_repnp");
+      gmap_revisit_shadow::write_gate(record, solved, pts3.size(), kf, xy_gate_m, reproj_thresh_px);
+    });
+    if (solved.accepted && !shadow->capture_failed) {
+      try {
+        shadow->fit = gmap_revisit_shadow::fit_info(solved, pts3.size());
+        for (int i : solved.inlier_indices) {
+          shadow->final_offsets.push_back(shadow->input_offsets.at(i));
+        }
+      } catch (...) {
+        shadow->capture_failed = true;
+      }
+    }
+  }
   if (!solved.accepted) {
     reason = std::string("repnp_") + solved.reject_reason;
     return false;
@@ -192,19 +230,39 @@ CorrectionResult process_proposal_on_workspace(
   CorrectionResult result;
   result.state = gmap_loop::ProposalState::Rejected;
 
+  const bool shadow = prop.kind == gmap_loop::Kind::Visual &&
+    config.shadow_parameters && gmap_revisit_shadow::directory();
+  gmap_revisit_shadow::RepnpFit shadow_fit;
+  const auto log_failure = [&]() {
+      if (!shadow) { return; }
+      gmap_revisit_shadow::log("workspace_outcome", [&](auto & record) {
+        gmap_revisit_shadow::provenance(record, prop);
+        record.put("revalidation", gmap_loop::revalidation_name(result.reval));
+        record.put("authoritative_map_sequence", config.shadow_map_sequence);
+        record.put("state", gmap_loop::state_name(result.state));
+        record.put("reason", result.reason);
+        record.put("graph_success", false);
+        record.put("graph_attempted", result.reason == "pose_slam_empty" ||
+          result.reason == "closing_lost_after_correction");
+      });
+    };
+
   const int idx_ref = find_kf_index_by_id(map, prop.pose_graph_ref_keyframe_id);
   const int idx_closing = find_kf_index_by_id(map, prop.closing_keyframe_id);
   if (idx_ref < 0) {
     result.reason = "missing_ref_kf";
+    log_failure();
     return result;
   }
   if (idx_closing < 0) {
     result.state = gmap_loop::ProposalState::DeferredPendingEndpoint;
     result.reason = "missing_closing_kf";
+    log_failure();
     return result;
   }
   if (idx_closing < idx_ref) {
     result.reason = "endpoint_ordering";
+    log_failure();
     return result;
   }
 
@@ -217,11 +275,13 @@ CorrectionResult process_proposal_on_workspace(
 
   if (geom.decision == gmap_loop::RevalidationDecision::Reject) {
     result.reason = geom.reason;
+    log_failure();
     return result;
   }
   if (geom.decision == gmap_loop::RevalidationDecision::RequireRepnp) {
     if (prop.kind != gmap_loop::Kind::Visual) {
       result.reason = "tag_cannot_repnp:" + geom.reason;
+      log_failure();
       return result;
     }
     arma::vec::fixed<3> new_pnp;
@@ -229,9 +289,11 @@ CorrectionResult process_proposal_on_workspace(
     std::string rr;
     if (!authoritative_repnp(
           map, prop, idx_ref, cam, prop.closing_kf.radius_uncertainty,
-          config.xy_gate_m, config.reproj_thresh_px, new_pnp, new_t, rr))
+          config.xy_gate_m, config.reproj_thresh_px, new_pnp, new_t, rr,
+          shadow ? &shadow_fit : nullptr))
     {
       result.reason = rr;
+      log_failure();
       return result;
     }
     t_loop = new_t;
@@ -264,6 +326,19 @@ CorrectionResult process_proposal_on_workspace(
     }
   }
 
+  const int matched_for_shadow = shadow && prop.matched_historical_keyframe_id >= 0 ?
+    find_kf_index_by_id(map, static_cast<uint64_t>(prop.matched_historical_keyframe_id)) : -1;
+  if (shadow) {
+    const arma::vec::fixed<3> centre =
+      geom.decision == gmap_loop::RevalidationDecision::RequireRepnp ? pnp_for_diag :
+      arma::vec::fixed<3>(map.KeyFDATA[idx_ref].t_c2n - t_loop);
+    gmap_revisit_shadow::log_assessment(
+      map, prop, cam, *config.shadow_parameters, matched_for_shadow, idx_closing,
+      config.pose.update_z, centre, shadow_fit, result.reval, config.shadow_map_sequence,
+      config.shadow_map_lifetime, config.shadow_correction_epoch,
+      config.match.img_cols, config.match.img_rows);
+  }
+
   GLOBAL_MAP workspace = gmap_map_clone::deep_clone(map);
 
   gmap_graph_correction::PoseSlamInputs pin;
@@ -276,16 +351,28 @@ CorrectionResult process_proposal_on_workspace(
   std::vector<arma::vec::fixed<3>> deltas;
   std::vector<int> idx_opt;
   gmap_graph_correction::PoseSlamDiagnostics diag;
+  const auto graph_start = shadow ? std::chrono::steady_clock::now() :
+    std::chrono::steady_clock::time_point{};
   if (!gmap_graph_correction::run_pose_slam(
         workspace, pin, config.pose, deltas, idx_opt, &diag) ||
     deltas.empty())
   {
     result.state = gmap_loop::ProposalState::CorrectionFailed;
     result.reason = "pose_slam_empty";
+    log_failure();
     return result;
   }
 
   gmap_graph_correction::apply_pose_slam_geometry(workspace, deltas, idx_opt);
+  const double graph_ms = shadow ? std::chrono::duration<double, std::milli>(
+    std::chrono::steady_clock::now() - graph_start).count() : 0.;
+  arma::vec::fixed<3> graph_centre;
+  if (shadow) { graph_centre = workspace.KeyFDATA[idx_closing].t_c2n; }
+
+  bool matching_ran = false;
+  bool post_ba_accepted = false;
+  double shadow_matching_ms = 0, shadow_ba_ms = 0;
+  std::optional<uint64_t> conflicts;
 
   // Bump pose-graph reference like production (closing-1 or tip-1).
   if (workspace.KeyFDATA.size() >= 2) {
@@ -309,10 +396,19 @@ CorrectionResult process_proposal_on_workspace(
       gmap_vgraph_runtime_diag::write_snapshot("pre_loop_commit", workspace);
       gmap_vgraph_runtime_diag::begin_gmap_update();
       const auto txn_t0 = std::chrono::steady_clock::now();
+      const auto conflict_count = shadow && gmap_vgraph_runtime_diag::enabled() ?
+        std::optional<uint64_t>{gmap_vgraph_runtime_diag::insert_counters().conflict_uv} : std::nullopt;
       gmap_post_loop_refine::run_post_loop_matching(
         workspace, idx_closing, match_dec.index, cam, config.match,
         idx_vl_new, idx_vl_old);
       const auto match_t1 = std::chrono::steady_clock::now();
+      if (shadow) {
+        matching_ran = true;
+        if (conflict_count) {
+          conflicts = gmap_vgraph_runtime_diag::insert_counters().conflict_uv - *conflict_count;
+        }
+        shadow_matching_ms = std::chrono::duration<double, std::milli>(match_t1 - txn_t0).count();
+      }
       gmap_vgraph_runtime_diag::write_snapshot("post_loop_refine", workspace);
       double ba_ms = 0.0;
       if (config.enable_post_loop_ba) {
@@ -322,6 +418,10 @@ CorrectionResult process_proposal_on_workspace(
           workspace, idx_vl_new, idx_vl_old, cam, config.ba, &ba_diag);
         const auto ba_t1 = std::chrono::steady_clock::now();
         ba_ms = std::chrono::duration<double, std::milli>(ba_t1 - ba_t0).count();
+        if (shadow) {
+          post_ba_accepted = ba_diag.accepted;
+          shadow_ba_ms = ba_ms;
+        }
         refine_ran = true;
         // BA reject retains Pose_SLAM + Match_list observations (production).
       }
@@ -344,6 +444,7 @@ CorrectionResult process_proposal_on_workspace(
   if (idx_closing_after < 0) {
     result.state = gmap_loop::ProposalState::CorrectionFailed;
     result.reason = "closing_lost_after_correction";
+    log_failure();
     return result;
   }
 
@@ -354,6 +455,47 @@ CorrectionResult process_proposal_on_workspace(
   result.match_ba_refine_ran = refine_ran;
   result.committed = true;
   result.state = gmap_loop::ProposalState::GlobalCommitted;
+  if (shadow) {
+    gmap_revisit_shadow::log("workspace_outcome", [&](auto & record) {
+      using namespace gmap_revisit_shadow;
+      provenance(record, prop);
+      record.put("revalidation", gmap_loop::revalidation_name(result.reval));
+      record.put("authoritative_map_sequence", config.shadow_map_sequence);
+      record.put("state", "workspace_ready");
+      record.put("graph_attempted", true);
+      record.put("graph_success", true);
+      record.put("graph_initial_objective", diag.initial_error);
+      record.put("graph_final_objective", diag.final_error);
+      record.put("graph_ms", graph_ms);
+      record.put("optimized_kfs", idx_opt.size());
+      double max_delta = 0, squared_delta = 0;
+      for (const auto & delta : deltas) {
+        const auto length = arma::norm(delta);
+        max_delta = std::max(max_delta, length);
+        squared_delta += length * length;
+      }
+      record.put("graph_max_delta_m", max_delta);
+      record.put("graph_rms_delta_m", std::sqrt(squared_delta / deltas.size()));
+      record.put("graph_closing_delta_m", xyz_array(graph_centre - map.KeyFDATA[idx_closing].t_c2n));
+      record.put("final_closing_delta_m", xyz_array(p_g - map.KeyFDATA[idx_closing].t_c2n));
+      record.put("local_request_delta_m", xyz_array(result.delta_L));
+      record.put("post_matching_ran", matching_ran);
+      record.put("post_matching_ms", matching_ran ? shadow_matching_ms : missing);
+      record.put("post_ba_ran", refine_ran);
+      record.put("post_ba_accepted", refine_ran ? std::optional<bool>{post_ba_accepted} : std::nullopt);
+      record.put("post_ba_ms", refine_ran ? shadow_ba_ms : missing);
+      record.put("observation_conflicts", conflicts);
+      int64_t added = 0;
+      for (std::size_t i = 0; i < workspace.KeyFDATA.size(); ++i) {
+        added += static_cast<int64_t>(workspace.KeyFDATA[i].Matched_landmark_ids.size()) -
+          map.KeyFDATA[i].Matched_landmark_ids.size();
+      }
+      record.put("observations_added", added);
+      Object visibility(record.field("post_refinement_visibility"));
+      write_connectivity(visibility, workspace, connectivity(
+        workspace, matched_for_shadow, idx_closing));
+    });
+  }
   result.workspace = std::move(workspace);
   if (result.reason.empty()) {
     result.reason = "ok";

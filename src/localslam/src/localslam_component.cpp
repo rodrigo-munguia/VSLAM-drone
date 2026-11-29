@@ -17,6 +17,7 @@
 #include "dynamic_diag.hpp"
 
 #include <chrono>
+#include <cstdlib>
 #include <iostream>
 #include <memory>
 #include <utility>
@@ -74,6 +75,11 @@ EKFslam::EKFslam(const rclcpp::NodeOptions & options)
 : Node("lslam", options)
 {
   setParameters();
+  const char * revisit_shadow = std::getenv("GSLAM_REVISIT_SHADOW_DIR");
+  if (revisit_shadow && *revisit_shadow) {
+    RCLCPP_INFO(this->get_logger(), "REVISIT_SHADOW_LOCAL_LIMIT xy_enabled=%d xy_limit_m=%.17g",
+      PAR.CL_xy_update ? 1 : 0, PAR.CL_xy_update_max_delta);
+  }
 
   validate_range_acceptance_params(
     PAR.Range_assoc_min_m, PAR.Range_assoc_max_m, PAR.Range_init_min_m);

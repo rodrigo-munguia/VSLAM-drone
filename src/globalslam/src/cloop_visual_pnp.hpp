@@ -103,6 +103,8 @@ inline cv::Point2d project_undistorted_from_cv(
 struct SolveAcceptResult
 {
   bool accepted{false};
+  bool gates_evaluated{false};
+  int ransac_count{0};
   arma::vec::fixed<3> C_nav;
   arma::mat::fixed<3, 3> R_cv;
   arma::vec::fixed<3> t_cv;
@@ -163,6 +165,7 @@ inline SolveAcceptResult solve_and_accept(
     /*useExtrinsicGuess=*/true, 500, 1.0, 0.99, inliers,
     cv::SOLVEPNP_ITERATIVE);
 
+  out.ransac_count = inliers.rows;
   if (inliers.empty()) {
     out.reject_reason = "empty_inliers";
     return out;
@@ -222,6 +225,7 @@ inline SolveAcceptResult solve_and_accept(
   out.n_inliers = n_in;
   out.mean_reprojection_error = sum_e / static_cast<double>(n_in);
 
+  out.gates_evaluated = true;
   if (out.mean_reprojection_error < reproj_thresh_px &&
     out.d_xy < radius_uncertainty + xy_gate_m)
   {

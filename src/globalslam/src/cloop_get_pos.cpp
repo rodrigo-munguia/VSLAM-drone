@@ -1,28 +1,18 @@
 #include "cloop.hpp"
-#include "cloop_visual_pnp.hpp"
+#include "gmap_revisit_shadow_fit.hpp"
 #include "../../common/Transforms/Euler_to_Ra2b.hpp"
 
 #include <cstring>
-
-// Optional sink for last accepted visual PnP inlier correspondence indices
-// (into idx_pt_matches / image_points). Cleared on entry; filled on accept.
-static thread_local std::vector<int> * g_last_visual_inlier_indices = nullptr;
-
-void CLOOP_set_visual_inlier_sink(std::vector<int> * sink)
-{
-  g_last_visual_inlier_indices = sink;
-}
 
 bool CLOOP::Get_pos_of_current_kf(
   arma::vec::fixed<3> & pos,
   KEYFRAME & kf_cl,
   std::vector<int> & idx_pt_matches,
   std::vector<cv::Point2d> & image_points,
-  int step)
+  int step, int historical_slot, std::vector<int> & inliers,
+  std::optional<gmap_loop::VisualFit> & fit, std::optional<uint64_t> & attempt)
 {
-  if (g_last_visual_inlier_indices) {
-    g_last_visual_inlier_indices->clear();
-  }
+  inliers.clear();
   std::vector<cv::Point3f> Points3D;
   std::vector<cv::Point2f> Points2D;
   Points3D.reserve(idx_pt_matches.size());
@@ -53,6 +43,34 @@ bool CLOOP::Get_pos_of_current_kf(
     PAR.CL_xy_update_max_delta,
     PAR.CL_min_mean_reprojection_error);
 
+  if (gmap_revisit_shadow::directory()) {
+    attempt = gmap_revisit_shadow::next_fit_attempt++;
+    if (solved.accepted) {
+      fit = gmap_revisit_shadow::fit_info(solved, Points3D.size());
+    }
+    gmap_revisit_shadow::log("cloop_pnp", [&](auto & record) {
+      record.put("proposal", std::optional<uint64_t>{});
+      record.put("closing", kf_cl.keyframe_id);
+      record.put("historical", Gmap.KeyFDATA[historical_slot].keyframe_id);
+      if (Gmap.idx_ref_pose_slam >= 0 &&
+        static_cast<std::size_t>(Gmap.idx_ref_pose_slam) < Gmap.KeyFDATA.size())
+      {
+        record.put("reference", Gmap.KeyFDATA[Gmap.idx_ref_pose_slam].keyframe_id);
+      } else {
+        record.put("reference", std::optional<uint64_t>{});
+      }
+      record.put("map_lifetime", map_lifetime_);
+      record.put("correction_epoch", correction_epoch_);
+      record.put("query_generation", closing_query_generation_);
+      record.put("detection_map_sequence", detection_map_sequence_);
+      record.put("attempt", attempt);
+      record.put("revalidation", "not_applicable");
+      gmap_revisit_shadow::write_gate(
+        record, solved, Points3D.size(), kf_cl, PAR.CL_xy_update_max_delta,
+        PAR.CL_min_mean_reprojection_error);
+    });
+  }
+
   // Count an evaluation attempt whenever RANSAC returned a pose to score
   // (including gate failures); matches prior n_cloop_intents accounting.
   if (std::strcmp(solved.reject_reason, "insufficient_correspondences") != 0 &&
@@ -72,9 +90,7 @@ bool CLOOP::Get_pos_of_current_kf(
 
   // Downstream Pose_SLAM consumes camera centre in nav only (not PnP R).
   pos = solved.C_nav;
-  if (g_last_visual_inlier_indices) {
-    *g_last_visual_inlier_indices = solved.inlier_indices;
-  }
+  inliers = solved.inlier_indices;
 
   if (PAR.Stats) {
     CLOOP_Stat cloop_stat;

@@ -42,6 +42,7 @@ class CLOOP
          */
         GLOBAL_MAP Gmap;
         bool has_detection_extract_{false};
+        std::optional<uint64_t> detection_map_sequence_;
 
         parameters PAR; // parameters structure
         
@@ -116,7 +117,9 @@ class CLOOP
        
         void Get_matches(KEYFRAME &kf_cl, std::vector<int> &idx_pt_matches, std::vector<cv::Point2d> &image_points ,int &idx_kf_matched);
         
-        bool Get_pos_of_current_kf(arma::vec::fixed<3> &pos, KEYFRAME &kf_cl, std::vector<int> &idx_pt_matches, std::vector<cv::Point2d> &image_points, int step);
+        bool Get_pos_of_current_kf(arma::vec::fixed<3> &pos, KEYFRAME &kf_cl, std::vector<int> &idx_pt_matches, std::vector<cv::Point2d> &image_points, int step, int historical_slot,
+          std::vector<int> & inliers, std::optional<gmap_loop::VisualFit> & fit,
+          std::optional<uint64_t> & attempt);
         bool Get_pos_of_current_kf_from_Home_tag(arma::vec::fixed<3> &pos, KEYFRAME &kf_cl);
 
 
@@ -154,7 +157,7 @@ class CLOOP
          * M7.5: install owned detection extract for the next Step/Step2.
          * Must be a deep-owned map (no aliases into authoritative storage).
          */
-        void Install_detection_extract(GLOBAL_MAP && owned);
+        void Install_detection_extract(GLOBAL_MAP && owned, std::optional<uint64_t> map_sequence = {});
         void Clear_detection_extract();
         bool Has_detection_extract() const { return has_detection_extract_; }
 

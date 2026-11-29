@@ -48,10 +48,11 @@ void CLOOP::CLOOP_init()
 
 }
 
-void CLOOP::Install_detection_extract(GLOBAL_MAP && owned)
+void CLOOP::Install_detection_extract(GLOBAL_MAP && owned, std::optional<uint64_t> map_sequence)
 {
   Gmap = std::move(owned);
   has_detection_extract_ = true;
+  detection_map_sequence_ = map_sequence;
   gmap_identity_runtime_audit::log_snapshot_event(
     "cloop_install_detect", Gmap, "owned_detect");
   gmap_identity_runtime_audit::check_boundary("cloop_install_detect", Gmap);
@@ -64,6 +65,7 @@ void CLOOP::Clear_detection_extract()
   Gmap.KeyFDATA.clear();
   Gmap.Vgraph.clear();
   has_detection_extract_ = false;
+  detection_map_sequence_.reset();
 }
 
 //------------------------------------------
@@ -80,8 +82,6 @@ void CLOOP::Set_close_loop_state(bool state)
 {
   Close_loop = state;
 }
-
-void CLOOP_set_visual_inlier_sink(std::vector<int> * sink);  // cloop_get_pos.cpp
 
 bool CLOOP::Build_loop_proposal(
   arma::vec::fixed<3> & pos,
@@ -495,10 +495,11 @@ void CLOOP::Step(KEYFRAME &kf_cl)
 
         arma::vec::fixed<3> kf_cl_pos;
         std::vector<int> inlier_idx;
-        CLOOP_set_visual_inlier_sink(&inlier_idx);
+        std::optional<gmap_loop::VisualFit> fit;
+        std::optional<uint64_t> attempt;
         const bool get_pos = Get_pos_of_current_kf(
-          kf_cl_pos, kf_cl, cand.idx_pt_matches, cand.image_points, step);
-        CLOOP_set_visual_inlier_sink(nullptr);
+          kf_cl_pos, kf_cl, cand.idx_pt_matches, cand.image_points, step,
+          cand.idx_kf, inlier_idx, fit, attempt);
 
         if (!get_pos) {
           diag.last_pnp_reason = "pnp_or_gate_reject";
@@ -518,6 +519,12 @@ void CLOOP::Step(KEYFRAME &kf_cl)
         const bool submitted = Build_loop_proposal(
           kf_cl_pos, kf_cl, cand.idx_kf, gmap_loop::Kind::Visual,
           &inlier_idx, &cand.idx_pt_matches, &cand.image_points);
+        if (submitted && fit) {
+          pending_proposal_->visual_fit = fit;
+          pending_proposal_->detection_attempt = attempt;
+          pending_proposal_->detection_map_sequence = detection_map_sequence_;
+          pending_proposal_->detection_direct_weight = Gmap.Vgraph(idx_closing, cand.idx_kf);
+        }
         diag.committed = submitted;
         cout << "cloop-> visual LC: matched_kf=" << cand.idx_kf
              << " matches=" << cand.n_matches

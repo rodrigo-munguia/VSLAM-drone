@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <string>
 #include <vector>
+#include <optional>
 
 #include <armadillo>
 #include <opencv2/core.hpp>
@@ -55,6 +56,16 @@ inline const char * state_name(ProposalState s)
   return "unknown";
 }
 
+/** OpenCV's returned orientation and inlier-list provenance. */
+struct VisualFit
+{
+  arma::mat::fixed<3, 3> nav_to_camera;
+  std::size_t input_count{0};
+  std::size_t ransac_count{0};
+  std::size_t scored_count{0};
+  double mean_px{0};
+};
+
 struct LoopProposal
 {
   uint64_t proposal_id{0};
@@ -81,6 +92,11 @@ struct LoopProposal
   std::vector<LandmarkId> inlier_landmark_ids;
   std::vector<cv::Point2d> inlier_uvs;  // distorted image UVs (pairing preserved)
   std::vector<arma::vec::fixed<3>> inlier_xyz_at_verification;
+
+  std::optional<VisualFit> visual_fit;
+  std::optional<uint64_t> detection_map_sequence;
+  std::optional<double> detection_direct_weight;
+  std::optional<uint64_t> detection_attempt;
 
   Kind kind{Kind::Visual};
   std::string source_label{"visual_loop"};
