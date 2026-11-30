@@ -85,6 +85,22 @@ void GMAP::Set_GlobalMap(GLOBAL_MAP &Gmap_c)
   gmap_identity_runtime_audit::check_boundary("gmap_set_post", Gmap);
 }
 
+void GMAP::Commit_consolidated_observations(GLOBAL_MAP & staged, int closing_slot)
+{
+  // Both matrices own their storage. Swapping them and the observation vectors
+  // keeps this publication free of allocation and leaves all pose/identity data in place.
+  Gmap.Vgraph.swap(staged.Vgraph);
+  auto & current = Gmap.KeyFDATA[closing_slot];
+  auto & proposed = staged.KeyFDATA[closing_slot];
+  const auto previous_size = current.Matched_landmark_ids.size();
+  current.Matched_landmark_ids.swap(proposed.Matched_landmark_ids);
+  current.UV_Matched_points.swap(proposed.UV_Matched_points);
+  for (std::size_t i = previous_size; i < current.Matched_landmark_ids.size(); ++i) {
+    const auto slot = Gmap.id_to_index.find(current.Matched_landmark_ids[i])->second;
+    Gmap.AnchorsDATA[slot].n_kf_matched = staged.AnchorsDATA[slot].n_kf_matched;
+  }
+}
+
 void GMAP::Extract_detection_snapshot(GLOBAL_MAP & out) const
 {
   // Deep clone: OpenCV Mats must not alias authoritative storage after unlock.

@@ -296,6 +296,8 @@ inline CompareDiagnostics validate_map_against_reference(const GLOBAL_MAP & map)
   return compare_to_reference(map.Vgraph, ref);
 }
 
+inline constexpr double kObservationUvTolerancePx = 1.0;
+
 enum class InsertObservationResult
 {
   Inserted = 0,
@@ -330,7 +332,7 @@ inline InsertObservationResult try_insert_kf_observation(
   LandmarkId lid,
   const cv::Point2d & uv,
   bool increment_n_kf_matched,
-  double uv_conflict_tol_px = 1.0)
+  double uv_conflict_tol_px = kObservationUvTolerancePx)
 {
   if (idx_kf < 0 || static_cast<std::size_t>(idx_kf) >= map.KeyFDATA.size()) {
     return InsertObservationResult::Invalid;

@@ -427,6 +427,23 @@ if(BUILD_TESTING)
           GTSAM::gtsam ${BLAS_LIBRARIES} ${LAPACK_LIBRARIES} ${OpenCV_LIBS})
       endif()
     endif()
+    ament_add_gtest(test_gmap_revisit_consolidation_a4_1
+      test/test_gmap_revisit_consolidation_a4_1.cpp)
+    if(TARGET test_gmap_revisit_consolidation_a4_1)
+      target_include_directories(test_gmap_revisit_consolidation_a4_1 PRIVATE src ../common)
+      ament_target_dependencies(test_gmap_revisit_consolidation_a4_1
+        interfaces rclcpp OpenCV std_msgs std_srvs sensor_msgs geometry_msgs nav_msgs)
+      target_link_libraries(test_gmap_revisit_consolidation_a4_1
+        globalslam_component ${BLAS_LIBRARIES} ${LAPACK_LIBRARIES} ${OpenCV_LIBS})
+    endif()
+    ament_add_gtest(test_cloop_safety_a4_2b_0 test/test_cloop_safety_a4_2b_0.cpp)
+    if(TARGET test_cloop_safety_a4_2b_0)
+      target_include_directories(test_cloop_safety_a4_2b_0 PRIVATE src ../common)
+      ament_target_dependencies(test_cloop_safety_a4_2b_0
+        interfaces rclcpp OpenCV std_msgs std_srvs sensor_msgs geometry_msgs nav_msgs)
+      target_link_libraries(test_cloop_safety_a4_2b_0
+        globalslam_component ${BLAS_LIBRARIES} ${LAPACK_LIBRARIES} ${OpenCV_LIBS})
+    endif()
     # GSLAM-LC-POLICY-A1.1: exact visibility graph integrity.
     ament_add_gtest(test_gmap_visibility_graph_integrity_a1_1
       test/test_gmap_visibility_graph_integrity_a1_1.cpp

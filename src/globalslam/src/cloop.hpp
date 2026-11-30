@@ -66,6 +66,7 @@ class CLOOP
         uint64_t next_proposal_id_{1};
         uint64_t map_lifetime_{0};
         uint64_t correction_epoch_{0};
+        friend struct GmapConsolidationTestAccess;
         bool await_proposal_outcome_{false};
         /** M7.7.2: stamped onto proposals; must match component generation. */
         uint64_t closing_query_generation_{0};

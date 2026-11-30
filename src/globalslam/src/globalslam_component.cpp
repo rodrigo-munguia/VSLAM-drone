@@ -185,10 +185,10 @@ void Gslam::clear_pending_keyframes_locked()
     deferred_proposal_.reset();
     proposal_outcome_slot_.reset();
     deferred_active_cycles_ = 0;
+    last_processed_proposal_id_ = 0;
   }
   ++map_lifetime_;
   correction_epoch_ = 0;
-  last_processed_proposal_id_ = 0;
   admitted_cloop_q_.clear();
   {
     std::lock_guard<std::mutex> lock(mutex_cloop_processed_);
@@ -305,8 +305,96 @@ void Gslam::Drain_visual_sync_cmd(GMAP & gmap)
   }
 }
 
-bool Gslam::Try_submit_proposal(gmap_loop::LoopProposal && prop)
+std::optional<gmap_admitted_cloop::Eligibility> Gslam::Pop_visual_query(uint64_t lifetime)
 {
+  // Do not let a generation change and a fresh admission interleave with pop.
+  std::lock_guard<std::mutex> lock_gm(mutex_get_gm);
+  if (lifetime != map_lifetime_) {
+    return std::nullopt;
+  }
+  return admitted_cloop_q_.try_pop(lifetime, closing_query_generation_.load());
+}
+
+bool Gslam::Install_detection_for_query(
+  CLOOP & cloop, uint64_t lifetime, uint64_t epoch,
+  const gmap_admitted_cloop::Eligibility * visual)
+{
+  const uint64_t wait_start = gmap_m7_runtime_diag::now_ns();
+  uint64_t copy_start, copy_end, sequence;
+  std::size_t keyframes, landmarks, observations = 0;
+  {
+    std::lock_guard<std::mutex> lock_gm(mutex_get_gm);
+    copy_start = gmap_m7_runtime_diag::now_ns();
+    if (visual && (visual->map_lifetime != map_lifetime_ ||
+      visual->closing_query_generation != closing_query_generation_.load()))
+    {
+      gmap_m7_runtime_diag::log_funnel(
+        "eligibility_rejected", visual->keyframe_id, visual->map_lifetime,
+        visual->closing_query_generation, "obsolete_before_install");
+      return false;
+    }
+    if (auth_gmap_ == nullptr) {
+      return false;
+    }
+    GLOBAL_MAP owned;
+    auth_gmap_->Extract_detection_snapshot(owned);
+    sequence = cloop_last_extract_seq_ = auth_map_seq_;
+    keyframes = owned.KeyFDATA.size();
+    landmarks = owned.AnchorsDATA.size();
+    for (const auto & kf : owned.KeyFDATA) {
+      observations += kf.Matched_landmark_ids.size();
+    }
+    copy_end = gmap_m7_runtime_diag::now_ns();
+
+    // The Local-apply/reset boundary uses this same map lock. Install the
+    // popped provenance with its snapshot; PnP runs after releasing the lock.
+    cloop.Install_detection_extract(std::move(owned),
+      gmap_revisit_shadow::directory() ? std::optional<uint64_t>{sequence} : std::nullopt);
+    if (visual) {
+      cloop.Set_map_lifetime_and_epoch(visual->map_lifetime, epoch);
+      cloop.Set_closing_query_generation(visual->closing_query_generation);
+      std::lock_guard<std::mutex> lock_processed(mutex_cloop_processed_);
+      cloop_processed_closing_ids_.insert(visual->keyframe_id);
+    } else {
+      cloop.Set_map_lifetime_and_epoch(lifetime, epoch);
+      cloop.Set_closing_query_generation(closing_query_generation_.load());
+    }
+  }
+  gmap_m7_runtime_diag::log_extract(
+    "cloop_detection", copy_start - wait_start, copy_end - copy_start, keyframes,
+    landmarks, observations, sequence, visual ? visual->map_lifetime : lifetime);
+  return true;
+}
+
+bool Gslam::Publish_detection_result(CLOOP & cloop)
+{
+  cloop.Clear_detection_extract();
+  gmap_loop::LoopProposal prop;
+  bool submitted = false;
+  if (cloop.Take_pending_proposal(prop)) {
+    const uint64_t pid = prop.proposal_id;
+    const char * reason = "proposal_queue_busy_or_duplicate";
+    submitted = Try_submit_proposal(std::move(prop), &reason);
+    if (!submitted) {
+      gmap_loop::ProposalOutcome rej;
+      rej.proposal_id = pid;
+      rej.state = gmap_loop::ProposalState::Rejected;
+      rej.reason = reason;
+      cloop.Apply_proposal_outcome(rej);
+      RCLCPP_WARN(
+        this->get_logger(), "Dropped loop proposal %llu (%s)",
+        static_cast<unsigned long long>(pid), reason);
+    }
+  }
+  Deliver_proposal_outcomes(cloop);
+  cloop.Set_close_loop_state(false);
+  return submitted;
+}
+
+bool Gslam::Try_submit_proposal(gmap_loop::LoopProposal && prop, const char ** rejection_reason)
+{
+  // Serialize the validity check and publication against apply and reset.
+  std::lock_guard<std::mutex> lock_gm(mutex_get_gm);
   std::lock_guard<std::mutex> lock(mutex_proposal_);
   if (prop.proposal_id == 0) {
     return false;
@@ -319,8 +407,13 @@ bool Gslam::Try_submit_proposal(gmap_loop::LoopProposal && prop)
   }
   // M7.7.2: reject in-flight detection that crossed a Local sync boundary.
   if (prop.kind == gmap_loop::Kind::Visual &&
-    prop.closing_query_generation != closing_query_generation_.load())
+    (prop.closing_query_generation != closing_query_generation_.load() ||
+    prop.map_lifetime != map_lifetime_))
   {
+    if (rejection_reason) {
+      *rejection_reason = prop.map_lifetime != map_lifetime_ ?
+        "obsolete_map_lifetime" : "obsolete_closing_query_generation";
+    }
     RCLCPP_WARN(
       this->get_logger(),
       "Rejected obsolete closing-query proposal %llu cq_gen=%llu current=%llu",
@@ -329,7 +422,9 @@ bool Gslam::Try_submit_proposal(gmap_loop::LoopProposal && prop)
       static_cast<unsigned long long>(closing_query_generation_.load()));
     return false;
   }
-  prop.map_lifetime = map_lifetime_;
+  if (prop.kind != gmap_loop::Kind::Visual) {
+    prop.map_lifetime = map_lifetime_;
+  }
   prop.correction_epoch = correction_epoch_;
   proposal_slot_ = std::move(prop);
   return true;
@@ -350,8 +445,11 @@ void Gslam::Deliver_proposal_outcomes(CLOOP & cloop)
   }
 }
 
-void Gslam::Process_authoritative_proposals(GMAP & gmap, uint64_t step_gen)
+void Gslam::Process_authoritative_proposals(
+  GMAP & gmap, uint64_t step_gen, gmap_authoritative_loop::Route route,
+  gmap_authoritative_loop::ConsolidationStageCheck stage_check)
 {
+  const bool consolidate = route == gmap_authoritative_loop::Route::ConsolidateOnly;
   // Prefer deferred (waiting for closing KF), else new slot.
   std::optional<gmap_loop::LoopProposal> prop;
   bool from_deferred = false;
@@ -366,14 +464,11 @@ void Gslam::Process_authoritative_proposals(GMAP & gmap, uint64_t step_gen)
       proposal_slot_.reset();
       deferred_active_cycles_ = 0;
     }
+    if (!prop.has_value() || prop->proposal_id == last_processed_proposal_id_) {
+      return;
+    }
   }
   (void)from_deferred;
-  if (!prop.has_value()) {
-    return;
-  }
-  if (prop->proposal_id == last_processed_proposal_id_) {
-    return;
-  }
   const bool shadow = prop->kind == gmap_loop::Kind::Visual && gmap_revisit_shadow::directory();
   const auto lifecycle_log = [&](const char * reason) {
       if (shadow) {
@@ -381,6 +476,9 @@ void Gslam::Process_authoritative_proposals(GMAP & gmap, uint64_t step_gen)
           gmap_revisit_shadow::provenance(record, *prop);
           record.put("revalidation", "not_exercised");
           record.put("reason", reason);
+          if (consolidate) {
+            record.put("route", "consolidate_only");
+          }
         });
       }
     };
@@ -389,7 +487,8 @@ void Gslam::Process_authoritative_proposals(GMAP & gmap, uint64_t step_gen)
   {
     gmap_loop::ProposalOutcome out;
     out.proposal_id = prop->proposal_id;
-    out.state = gmap_loop::ProposalState::Rejected;
+    out.state = consolidate ? gmap_loop::ProposalState::ConsolidationRejectedObsolete :
+      gmap_loop::ProposalState::Rejected;
     out.reason = "obsolete_closing_query_generation";
     lifecycle_log("obsolete_closing_query_generation");
     {
@@ -408,6 +507,9 @@ void Gslam::Process_authoritative_proposals(GMAP & gmap, uint64_t step_gen)
   }
   GLOBAL_MAP auth;
   auto cfg = gmap_authoritative_loop::config_from_par(PAR);
+  cfg.route = route;
+  cfg.consolidation_stage_check = stage_check;
+  uint64_t seed_sequence = 0;
   {
     const uint64_t tw0 = gmap_m7_runtime_diag::now_ns();
     uint64_t tw1 = tw0;
@@ -417,6 +519,7 @@ void Gslam::Process_authoritative_proposals(GMAP & gmap, uint64_t step_gen)
       std::lock_guard<std::mutex> lock_gm(mutex_get_gm);
       tw1 = gmap_m7_runtime_diag::now_ns();
       gmap.Extract_detection_snapshot(auth);
+      seed_sequence = auth_map_seq_;
       if (shadow) {
         cfg.shadow_parameters = &PAR;
         cfg.shadow_map_sequence = auth_map_seq_;
@@ -469,7 +572,8 @@ void Gslam::Process_authoritative_proposals(GMAP & gmap, uint64_t step_gen)
   if (endpoint.action == gmap_deferred_proposal::DeferDecision::Action::Reject) {
     gmap_loop::ProposalOutcome out;
     out.proposal_id = prop->proposal_id;
-    out.state = gmap_loop::ProposalState::Rejected;
+    out.state = consolidate ? gmap_loop::ProposalState::ConsolidationRejectedObsolete :
+      gmap_loop::ProposalState::Rejected;
     out.reason = endpoint.reason;
     lifecycle_log(endpoint.reason.c_str());
     std::lock_guard<std::mutex> lock(mutex_proposal_);
@@ -513,6 +617,95 @@ void Gslam::Process_authoritative_proposals(GMAP & gmap, uint64_t step_gen)
   cam.fc[0] = PAR.Mono_cam_fc_u;
   cam.fc[1] = PAR.Mono_cam_fc_v;
   cam.alpha_c = PAR.Mono_cam_alpha_c;
+
+  if (consolidate) {
+    using gmap_loop::ProposalState;
+    const auto start = std::chrono::steady_clock::now();
+    gmap_authoritative_loop::CorrectionResult staged;
+    try {
+      staged = gmap_authoritative_loop::process_proposal_on_workspace(auth, *prop, cam, cfg);
+    } catch (const std::exception & error) {
+      staged.state = ProposalState::ConsolidationFailed;
+      staged.reason = "observation_staging_exception";
+      RCLCPP_WARN(this->get_logger(), "Consolidation staging failed: %s", error.what());
+    }
+
+    std::optional<uint64_t> committed_sequence;
+    double commit_ms = 0;
+    if (staged.state == ProposalState::ConsolidationStaged) {
+      const auto commit_start = std::chrono::steady_clock::now();
+      std::lock_guard<std::mutex> lock_ctrl(mutex_run_ctrl_);
+      std::lock_guard<std::mutex> lock_gm(mutex_get_gm);
+      const bool current = run_ctrl_.results_belong_to_generation(step_gen) &&
+        run_ctrl_.sources.processing_enabled && active_ref_.valid &&
+        slam_identity::equal(prop->closing_kf.session_id, active_ref_.session_id) &&
+        prop->closing_kf.epoch_id == active_ref_.epoch_id &&
+        prop->map_lifetime == map_lifetime_ &&
+        prop->closing_query_generation == closing_query_generation_.load() &&
+        seed_sequence == auth_map_seq_;
+      if (current) {
+        gmap.Commit_consolidated_observations(*staged.workspace, staged.consolidation.closing_slot);
+        committed_sequence = ++auth_map_seq_;
+        staged.state = ProposalState::ConsolidationCommitted;
+        staged.reason = "verified_observations_committed";
+      } else {
+        staged.state = ProposalState::ConsolidationRejectedObsolete;
+        staged.reason = "authoritative_seed_obsolete";
+      }
+      commit_ms = std::chrono::duration<double, std::milli>(
+        std::chrono::steady_clock::now() - commit_start).count();
+    }
+
+    {
+      std::lock_guard<std::mutex> lock(mutex_proposal_);
+      gmap_loop::ProposalOutcome outcome;
+      outcome.proposal_id = prop->proposal_id;
+      outcome.state = staged.state;
+      outcome.reason = staged.reason;
+      outcome.delta_L.zeros();
+      outcome.p_G_final_closing.zeros();
+      proposal_outcome_slot_ = std::move(outcome);
+      last_processed_proposal_id_ = prop->proposal_id;
+    }
+    const auto & stats = staged.consolidation;
+    if (shadow) {
+      gmap_revisit_shadow::log("consolidation_outcome", [&](auto & record) {
+        gmap_revisit_shadow::provenance(record, *prop);
+        record.put("route", "consolidate_only");
+        record.put("revalidation", gmap_loop::revalidation_name(staged.reval));
+        record.put("state", gmap_loop::state_name(staged.state));
+        record.put("reason", staged.reason);
+        record.put("authoritative_map_sequence", seed_sequence);
+        record.put("committed_content_sequence", committed_sequence);
+        record.put("proposed", stats.proposed);
+        record.put("candidates", stats.candidates);
+        record.put("staged_insertions", stats.inserted);
+        record.put("committed_insertions", committed_sequence ? stats.inserted : 0);
+        record.put("rejected_geometry", stats.rejected_geometry);
+        record.put("already_present", stats.already_present);
+        record.put("conflict_uv", stats.conflict_uv);
+        record.put("cross_identity", stats.cross_identity);
+        record.put("cross_identity_sample", stats.conflict_candidates);
+        record.put("invalid_identity", stats.invalid_identity);
+        record.put("invalid_observation", stats.invalid_observation);
+        record.put("excluded_by_repnp", stats.excluded_by_repnp);
+        record.put("missing_before_revalidation", stats.missing_before_revalidation);
+        record.put("direct_before", stats.direct_before);
+        record.put("direct_staged", stats.direct_after);
+        record.put("workspace_ms", stats.workspace_ms);
+        record.put("candidate_ms", stats.candidates_ms);
+        record.put("rebuild_ms", stats.rebuild_ms);
+        record.put("commit_ms", commit_ms);
+        record.put("duration_ms", std::chrono::duration<double, std::milli>(
+          std::chrono::steady_clock::now() - start).count());
+      });
+    }
+    RCLCPP_INFO(
+      this->get_logger(), "Consolidation proposal=%llu %s staged=%zu committed=%zu reason=%s",
+      static_cast<unsigned long long>(prop->proposal_id), gmap_loop::state_name(staged.state),
+      stats.inserted, committed_sequence ? stats.inserted : 0, staged.reason.c_str());
+    return;
+  }
 
   auto corr = gmap_authoritative_loop::process_proposal_on_workspace(
     auth, *prop, cam, cfg);
@@ -565,7 +758,10 @@ void Gslam::Process_authoritative_proposals(GMAP & gmap, uint64_t step_gen)
       run_ctrl_.sources.processing_enabled &&
       active_ref_.valid &&
       slam_identity::equal(prop->closing_kf.session_id, active_ref_.session_id) &&
-      prop->closing_kf.epoch_id == active_ref_.epoch_id;
+      prop->closing_kf.epoch_id == active_ref_.epoch_id &&
+      (prop->kind != gmap_loop::Kind::Visual ||
+      (prop->closing_query_generation == closing_query_generation_.load() &&
+      prop->map_lifetime == map_lifetime_));
     if (!commit_ok) {
       outcome.state = gmap_loop::ProposalState::Rejected;
       outcome.reason = "generation_or_ref_mismatch";
@@ -873,7 +1069,7 @@ void Gslam::CLOOP_LOOP()
         run_vis_gate = run_ctrl_.sources.should_run_visual_loop();
       }
       if (run_vis_gate) {
-        auto e = admitted_cloop_q_.try_pop(life, closing_query_generation_.load());
+        auto e = Pop_visual_query(life);
         if (e.has_value()) {
           elig = *e;
           have_admitted_visual = true;
@@ -1007,7 +1203,8 @@ void Gslam::CLOOP_LOOP()
       }
     }
 
-    auto run_detection_step = [&](bool do_tag, bool do_vis, KEYFRAME & kf_query) {
+    auto run_detection_step = [&](KEYFRAME & kf_query,
+        const gmap_admitted_cloop::Eligibility * visual) {
       {
         std::lock_guard<std::mutex> lock_ac(mutex_activate_CL);
         if (activate_CL_flag) {
@@ -1015,70 +1212,18 @@ void Gslam::CLOOP_LOOP()
           cloop.Set_Activate_Deactivate_CL(true);
         }
       }
-      if (!do_tag && !do_vis) {
+      if (!Install_detection_for_query(cloop, life, epoch, visual)) {
         return;
       }
-      GLOBAL_MAP extract;
-      bool got = false;
-      const uint64_t tw0 = gmap_m7_runtime_diag::now_ns();
-      uint64_t tw1 = tw0;
-      uint64_t tc1 = tw0;
-      std::size_t n_obs = 0;
-      {
-        std::lock_guard<std::mutex> lock_gm(mutex_get_gm);
-        tw1 = gmap_m7_runtime_diag::now_ns();
-        if (auth_gmap_ != nullptr) {
-          auth_gmap_->Extract_detection_snapshot(extract);
-          cloop_last_extract_seq_ = auth_map_seq_;
-          got = true;
-          for (const auto & kf : extract.KeyFDATA) {
-            n_obs += kf.Matched_landmark_ids.size();
-          }
-        }
-        tc1 = gmap_m7_runtime_diag::now_ns();
-      }
-      if (!got) {
-        return;
-      }
-      gmap_m7_runtime_diag::log_extract(
-        "cloop_detection", tw1 - tw0, tc1 - tw1, extract.KeyFDATA.size(),
-        extract.AnchorsDATA.size(), n_obs, cloop_last_extract_seq_, life);
-      cloop.Install_detection_extract(std::move(extract),
-        gmap_revisit_shadow::directory() ? std::optional<uint64_t>{cloop_last_extract_seq_} :
-        std::nullopt);
-      cloop.Set_map_lifetime_and_epoch(life, epoch);
-      cloop.Set_closing_query_generation(closing_query_generation_.load());
-      if (do_tag) {
-        cloop.Step2(kf_query);
-      } else {
+      if (visual) {
         cloop.Step(kf_query);
+      } else {
+        cloop.Step2(kf_query);
       }
-      cloop.Clear_detection_extract();
-
-      gmap_loop::LoopProposal prop;
-      if (cloop.Take_pending_proposal(prop)) {
-        const uint64_t pid = prop.proposal_id;
-        if (!Try_submit_proposal(std::move(prop))) {
-          gmap_loop::ProposalOutcome rej;
-          rej.proposal_id = pid;
-          rej.state = gmap_loop::ProposalState::Rejected;
-          rej.reason = "proposal_queue_busy_or_duplicate";
-          cloop.Apply_proposal_outcome(rej);
-          RCLCPP_WARN(
-            this->get_logger(),
-            "Dropped loop proposal %llu (queue busy / duplicate)",
-            static_cast<unsigned long long>(pid));
-        }
-      }
-      Deliver_proposal_outcomes(cloop);
-      cloop.Set_close_loop_state(false);
+      Publish_detection_result(cloop);
     };
 
     if (have_admitted_visual) {
-      {
-        std::lock_guard<std::mutex> lock(mutex_cloop_processed_);
-        cloop_processed_closing_ids_.insert(elig.keyframe_id);
-      }
       gmap_m7_runtime_diag::log_funnel(
         "eligible_consume", elig.keyframe_id, elig.map_lifetime,
         elig.closing_query_generation, "visual_query");
@@ -1088,7 +1233,7 @@ void Gslam::CLOOP_LOOP()
         kf_admitted_visual.t_c2n_local_original = elig.p_L_original;
         kf_admitted_visual.local_original_valid = true;
       }
-      run_detection_step(false, true, kf_admitted_visual);
+      run_detection_step(kf_admitted_visual, &elig);
       gmap_m7_runtime_diag::log_funnel(
         "after_step", elig.keyframe_id, cloop.Diag_pnp_attempts(),
         cloop.Diag_verified_proposals(), "pnp_attempts_cum,verified_cum");
@@ -1102,7 +1247,7 @@ void Gslam::CLOOP_LOOP()
         run_tag = run_ctrl_.sources.should_run_tag_loop();
       }
       if (run_tag) {
-        run_detection_step(true, false, kf_cl);
+        run_detection_step(kf_cl, nullptr);
       }
     }
 

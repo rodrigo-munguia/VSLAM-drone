@@ -454,22 +454,13 @@ void CLOOP::Match_a_points_with_b_points(std::vector<int64> &idx_a_points,std::v
 
 
 //---------------------------------------------------------------------------------------------------------
-#define RATIO    0.85
-//#define RATIO    0.85
-void matchFeatures4(const cv::Mat &query, const cv::Mat &target,std::vector<cv::DMatch> &goodMatches) 
+void matchFeatures4(
+  const cv::Mat & query, const cv::Mat & target, std::vector<cv::DMatch> & good_matches)
 {
-    std::vector<std::vector<cv::DMatch>> matches;
-    
-    cv::FlannBasedMatcher matcher = cv::FlannBasedMatcher(cv::makePtr<cv::flann::LshIndexParams>(12, 20, 2));
-    
-    matcher.knnMatch(query, target, matches, 2);
-    // Second neighbor ratio test.
-    for (unsigned int i = 0; i < matches.size(); ++i) 
-    {   
-        if (!matches[i].empty())
-            if (matches[i][0].distance < matches[i][1].distance * RATIO)
-                goodMatches.push_back(matches[i][0]);
-    }
+  std::vector<std::vector<cv::DMatch>> matches;
+  cv::FlannBasedMatcher matcher(cv::makePtr<cv::flann::LshIndexParams>(12, 20, 2));
+  matcher.knnMatch(query, target, matches, 2);
+  globalslam::cloop_visual_retrieve::append_ratio_matches(matches, good_matches);
 }
 
 //------------------------------------------------------------------------------

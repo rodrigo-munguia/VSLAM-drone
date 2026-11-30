@@ -75,6 +75,8 @@ public:
   ~Gslam();
 
 private:
+  friend struct GslamConsolidationTestAccess;
+  friend struct ClosingQueryTestAccess;
   rclcpp::Subscription<interfaces::msg::Kf>::SharedPtr sub_Kf_;
   rclcpp::Subscription<interfaces::msg::Kf>::SharedPtr sub_Kf_cl_;
   rclcpp::Subscription<interfaces::msg::EstimatorReference>::SharedPtr sub_estimator_ref_;
@@ -248,8 +250,17 @@ private:
   uint64_t last_processed_proposal_id_{0};
   uint64_t map_lifetime_{0};
   uint64_t correction_epoch_{0};
-  bool Try_submit_proposal(gmap_loop::LoopProposal && prop);
-  void Process_authoritative_proposals(GMAP & gmap, uint64_t step_gen);
+  std::optional<gmap_admitted_cloop::Eligibility> Pop_visual_query(uint64_t lifetime);
+  bool Install_detection_for_query(
+    CLOOP & cloop, uint64_t lifetime, uint64_t epoch,
+    const gmap_admitted_cloop::Eligibility * visual);
+  bool Publish_detection_result(CLOOP & cloop);
+  bool Try_submit_proposal(
+    gmap_loop::LoopProposal && prop, const char ** rejection_reason = nullptr);
+  void Process_authoritative_proposals(
+    GMAP & gmap, uint64_t step_gen,
+    gmap_authoritative_loop::Route route = gmap_authoritative_loop::Route::RunGraphCorrection,
+    gmap_authoritative_loop::ConsolidationStageCheck stage_check = nullptr);
   void Deliver_proposal_outcomes(CLOOP & cloop);
 
   /**

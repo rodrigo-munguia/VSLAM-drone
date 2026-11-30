@@ -22,6 +22,20 @@ namespace gmap_revisit_shadow { struct RepnpFit; }
 namespace gmap_authoritative_loop
 {
 
+enum class Route { RunGraphCorrection, ConsolidateOnly };
+using ConsolidationStageCheck = bool (*)(const GLOBAL_MAP &);
+
+struct ConsolidationStats
+{
+  std::size_t proposed{0}, candidates{0}, inserted{0}, rejected_geometry{0};
+  std::size_t already_present{0}, conflict_uv{0}, cross_identity{0}, invalid_identity{0};
+  std::size_t invalid_observation{0}, excluded_by_repnp{0}, missing_before_revalidation{0};
+  std::vector<uint64_t> conflict_candidates;  // bounded diagnostic sample
+  int closing_slot{-1};
+  double direct_before{0}, direct_after{0};
+  double workspace_ms{0}, candidates_ms{0}, rebuild_ms{0};
+};
+
 struct ProcessConfig
 {
   gmap_graph_correction::PoseSlamConfig pose;
@@ -35,6 +49,8 @@ struct ProcessConfig
   std::optional<uint64_t> shadow_map_sequence;
   uint64_t shadow_map_lifetime{0};
   uint64_t shadow_correction_epoch{0};
+  Route route{Route::RunGraphCorrection};
+  ConsolidationStageCheck consolidation_stage_check{nullptr};
   double significant_hist_path_m{0.0};  // 0 = skip re-eval (use proposal as verified)
 };
 
@@ -83,7 +99,8 @@ bool authoritative_repnp(
   arma::vec::fixed<3> & new_pnp_C_nav,
   arma::vec::fixed<3> & new_t_loop,
   std::string & reason,
-  gmap_revisit_shadow::RepnpFit * shadow = nullptr);
+  gmap_revisit_shadow::RepnpFit * shadow = nullptr,
+  std::vector<std::size_t> * final_offsets = nullptr);
 
 struct CorrectionResult
 {
@@ -97,6 +114,7 @@ struct CorrectionResult
     gmap_loop::RevalidationDecision::Reject};
   /** Populated on success: corrected workspace ready to commit. */
   std::optional<GLOBAL_MAP> workspace;
+  ConsolidationStats consolidation;
 };
 
 /**

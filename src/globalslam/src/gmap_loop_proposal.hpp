@@ -37,6 +37,12 @@ enum class ProposalState : uint8_t
   LocalSyncApplied = 7,
   LocalSyncNotApplied = 8,
   LocalSyncUnknown = 9,
+  ConsolidationStaged,
+  ConsolidationCommitted,
+  ConsolidationNoChange,
+  ConsolidationRejectedObsolete,
+  ConsolidationRejectedGeometry,
+  ConsolidationFailed,
 };
 
 inline const char * state_name(ProposalState s)
@@ -52,6 +58,12 @@ inline const char * state_name(ProposalState s)
     case ProposalState::LocalSyncApplied: return "local_sync_applied";
     case ProposalState::LocalSyncNotApplied: return "local_sync_not_applied";
     case ProposalState::LocalSyncUnknown: return "local_sync_unknown";
+    case ProposalState::ConsolidationStaged: return "consolidation_staged";
+    case ProposalState::ConsolidationCommitted: return "consolidation_committed";
+    case ProposalState::ConsolidationNoChange: return "consolidation_no_change";
+    case ProposalState::ConsolidationRejectedObsolete: return "consolidation_rejected_obsolete";
+    case ProposalState::ConsolidationRejectedGeometry: return "consolidation_rejected_geometry";
+    case ProposalState::ConsolidationFailed: return "consolidation_failed";
   }
   return "unknown";
 }

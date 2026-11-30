@@ -51,6 +51,18 @@ struct AttemptDiag
   double t_pnp_s{0};
 };
 
+/** Preserve the ranked FLANN output order and the legacy strict ratio test. */
+inline void append_ratio_matches(
+  const std::vector<std::vector<cv::DMatch>> & matches, std::vector<cv::DMatch> & accepted)
+{
+  constexpr double ratio = 0.85;
+  for (const auto & neighbors : matches) {
+    if (neighbors.size() >= 2 && neighbors[0].distance < neighbors[1].distance * ratio) {
+      accepted.push_back(neighbors[0]);
+    }
+  }
+}
+
 /** All historically unlinked KFs before BA window; does not stop at first link. */
 inline std::vector<int> enumerate_unlinked_historical(
   const arma::mat & Vgraph, int idx_current_kf, int idx_kf_sup_limit)

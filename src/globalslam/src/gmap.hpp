@@ -29,6 +29,7 @@ class GMAP
         
               
 
+        friend struct GmapConsolidationTestAccess;
         GLOBAL_MAP Gmap; // Global map structure
 
         parameters PAR; // parameters structure
@@ -101,6 +102,8 @@ class GMAP
 
         void Get_GlobalMap(GLOBAL_MAP &Gmap_c);
         void Set_GlobalMap(GLOBAL_MAP &Gmap_c);
+        // GMAP writer only, with a validated workspace and unchanged content revision.
+        void Commit_consolidated_observations(GLOBAL_MAP & staged, int closing_slot);
 
         /**
          * M7.5: owned deep detection extract (caller holds auth-map mutex).

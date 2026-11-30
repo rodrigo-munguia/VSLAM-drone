@@ -34,6 +34,8 @@ namespace globalslam
 namespace cloop_visual_pnp
 {
 
+inline constexpr double kRansacReprojectionErrorPx = 1.0;
+
 /** Explicit Armadillo (column-major) → OpenCV row-major 3×3 copy. */
 inline cv::Mat arma_Rn2c_to_cv_R(const arma::mat::fixed<3, 3> & Rn2c)
 {
@@ -162,7 +164,7 @@ inline SolveAcceptResult solve_and_accept(
 
   cv::solvePnPRansac(
     Points3D, Points2D, A, distCoeffs, rvec, tvec,
-    /*useExtrinsicGuess=*/true, 500, 1.0, 0.99, inliers,
+    /*useExtrinsicGuess=*/true, 500, kRansacReprojectionErrorPx, 0.99, inliers,
     cv::SOLVEPNP_ITERATIVE);
 
   out.ransac_count = inliers.rows;

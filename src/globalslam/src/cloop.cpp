@@ -208,7 +208,9 @@ void CLOOP::Apply_proposal_outcome(const gmap_loop::ProposalOutcome & outcome)
          << " reason=" << outcome.reason << endl;
   } else {
     last_pose_slam_committed_ = false;
-    cout << "cloop-> proposal rejected/failed "
+    const bool consolidated = outcome.state == gmap_loop::ProposalState::ConsolidationCommitted ||
+      outcome.state == gmap_loop::ProposalState::ConsolidationNoChange;
+    cout << (consolidated ? "cloop-> proposal outcome " : "cloop-> proposal rejected/failed ")
          << gmap_loop::state_name(outcome.state)
          << " id=" << outcome.proposal_id
          << " reason=" << outcome.reason << endl;
