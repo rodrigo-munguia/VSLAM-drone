@@ -154,6 +154,11 @@ if(BUILD_TESTING)
       target_include_directories(test_pressure_altitude PRIVATE src)
     endif()
 
+    ament_add_gtest(test_lc_test_a1_drift_inject test/test_lc_test_a1_drift_inject.cpp)
+    if(TARGET test_lc_test_a1_drift_inject)
+      target_include_directories(test_lc_test_a1_drift_inject PRIVATE src)
+    endif()
+
     ament_add_gtest(test_ls_pos_update_policy test/test_ls_pos_update_policy.cpp)
     if(TARGET test_ls_pos_update_policy)
       target_include_directories(test_ls_pos_update_policy PRIVATE src ../common)

@@ -1,5 +1,7 @@
 #include "cloop.hpp"
 #include "gmap_revisit_shadow_fit.hpp"
+#include "gmap_revisit_shadow_geometry.hpp"
+#include "gmap_consensus_acquisition.hpp"
 #include "../../common/Transforms/Euler_to_Ra2b.hpp"
 
 #include <cstring>
@@ -10,7 +12,7 @@ bool CLOOP::Get_pos_of_current_kf(
   std::vector<int> & idx_pt_matches,
   std::vector<cv::Point2d> & image_points,
   int step, int historical_slot, std::vector<int> & inliers,
-  std::optional<gmap_loop::VisualFit> & fit, std::optional<uint64_t> & attempt)
+  std::optional<gmap_loop::VisualFit> & fit, std::optional<uint64_t> & attempt, gmap_consensus_acquisition::Fit * acquisition)
 {
   inliers.clear();
   std::vector<cv::Point3f> Points3D;
@@ -33,6 +35,7 @@ bool CLOOP::Get_pos_of_current_kf(
 
   // A2b: seed R_cv=Rn2c, t_cv=-Rn2c*C; gate on PnP extrinsics; C=-R^T t;
   // inliers as OpenCV4 index list. See cloop_visual_pnp.hpp.
+  if (acquisition) { acquisition->start_ns = gmap_consensus_acquisition::ns(); }
   const auto solved = globalslam::cloop_visual_pnp::solve_and_accept(
     Points3D,
     Points2D,
@@ -43,7 +46,68 @@ bool CLOOP::Get_pos_of_current_kf(
     PAR.CL_xy_update_max_delta,
     PAR.CL_min_mean_reprojection_error);
 
-  if (gmap_revisit_shadow::directory()) {
+  if (acquisition) {
+    using namespace gmap_revisit_shadow;
+    auto & out = *acquisition;
+    out.finish_ns = gmap_consensus_acquisition::ns();
+    out.accepted = solved.accepted;
+    out.update_z = PAR.CL_update_z;
+    out.gates_evaluated = solved.gates_evaluated;
+    out.reason = solved.reject_reason;
+    out.fitted_centre = solved.C_nav;
+    out.fitted_cv_translation = solved.t_cv;
+    out.fitted_rotation = solved.R_cv;
+    out.returned_count = solved.ransac_count;
+    out.scored_count = solved.n_inliers;
+    out.total_input = Points3D.size();
+    out.mean_px = solved.mean_reprojection_error;
+    out.d_xy = solved.d_xy;
+    out.radius_m = kf_cl.radius_uncertainty;
+    out.xy_gate_m = PAR.CL_xy_update_max_delta;
+    out.mean_px_limit = PAR.CL_min_mean_reprojection_error;
+    out.calibration = {cam_parameters.fc[0], cam_parameters.fc[1],
+      cam_parameters.cc[0], cam_parameters.cc[1], cam_parameters.alpha_c,
+      cam_parameters.distortions[0], cam_parameters.distortions[1]};
+    try {
+      const auto limit = std::min(out.total_input, gmap_consensus_acquisition::pair_limit);
+      out.input.reserve(limit);
+      for (std::size_t i = 0; i < limit; ++i) {
+        const auto & anchor = Gmap.AnchorsDATA[idx_pt_matches[i]];
+        out.input.push_back({anchor.id.value, image_points[i], Points2D[i], Points3D[i], anchor.AnchorState});
+      }
+      for (const auto index : solved.inlier_indices) {
+        if (static_cast<std::size_t>(index) < limit) { out.scored_offsets.push_back(index); }
+      }
+      if (solved.accepted && !out.defer_diagnostics && out.total_input == limit) {
+        Vec supported = solved.C_nav;
+        if (!PAR.CL_update_z) { supported[2] = kf_cl.t_c2n[2]; }
+        const std::array<Pose, 3> poses{Pose{kf_cl.Rn2c, kf_cl.t_c2n},
+          Pose{solved.R_cv, solved.C_nav}, Pose{kf_cl.Rn2c, supported}};
+        std::vector<Pair> pairs;
+        pairs.reserve(solved.inlier_indices.size());
+        for (const auto i : solved.inlier_indices) {
+          const auto & anchor = Gmap.AnchorsDATA[idx_pt_matches[i]];
+          pairs.push_back({anchor.id, image_points[i], anchor.AnchorState});
+        }
+        const auto geo = evaluate(pairs, poses, cam_parameters, out.image_width, out.image_height);
+        const auto cond = condition(pairs, poses[1], cam_parameters);
+        out.qc = geo.shift.median;
+        out.gc = geo.g_mean;
+        out.rg = geo.residuals[0].median;
+        out.rp = geo.residuals[1].median;
+        out.rc = geo.residuals[2].median;
+        out.common = geo.common;
+        out.condition = cond.condition;
+        if (!cond.singular.empty()) { out.rank = cond.rank; }
+      }
+    } catch (...) {
+      out.input.clear();
+      out.scored_offsets.clear();
+    }
+    out.diagnostic_ns = gmap_consensus_acquisition::ns() - out.finish_ns;
+  }
+
+  if (PAR.Adaptive_revisit_shadow_enabled || gmap_revisit_shadow::directory()) {
     attempt = gmap_revisit_shadow::next_fit_attempt++;
     if (solved.accepted) {
       fit = gmap_revisit_shadow::fit_info(solved, Points3D.size());

@@ -27,6 +27,12 @@ inline const char * directory() noexcept
   return dir && *dir ? dir : nullptr;
 }
 
+inline bool calibration_enabled() noexcept
+{
+  const char * value = std::getenv("GSLAM_CALIBRATION_TRACE");
+  return value && value[0] == '1' && value[1] == '\0';
+}
+
 inline void json(std::ostream & out, const std::string & value)
 {
   out << '"';
@@ -108,10 +114,11 @@ inline void append_record(const char * dir, const std::string & bytes)
 }
 
 template<typename Render>
-void log(const char * stage, Render render) noexcept
+double log(const char * stage, Render render, bool fallback_stderr = false, double * output_us = nullptr) noexcept
 {
   const char * dir = directory();
-  if (!dir) { return; }
+  if (!dir && !fallback_stderr) { return 0; }
+  const auto start = std::chrono::steady_clock::now();
   try {
     std::ostringstream line;
     line.imbue(std::locale::classic());
@@ -127,11 +134,18 @@ void log(const char * stage, Render render) noexcept
     }
     // Serialize each record outside the writer mutex. No map lock is acquired here.
     const auto bytes = line.str();
-    append_record(dir, bytes);
+    const auto output_start = std::chrono::steady_clock::now();
+    if (dir) { append_record(dir, bytes); }
+    else { std::fprintf(stderr, "%s\n", bytes.c_str()); }
+    if (output_us) {
+      *output_us = std::chrono::duration<double, std::micro>(
+        std::chrono::steady_clock::now() - output_start).count();
+    }
   } catch (...) {
     ++dropped_records;
     std::fputs("GSLAM revisit shadow: dropped diagnostic record\n", stderr);
   }
+  return std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - start).count();
 }
 
 inline void provenance(Object & record, const gmap_loop::LoopProposal & prop)

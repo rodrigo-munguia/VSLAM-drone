@@ -335,6 +335,14 @@ void GMAP::Bundle_adjustment()
     }    
   }
 
+  if (adaptive_progress_) {
+    try {
+      adaptive_progress_->ordinary_ba(Gmap, problem, f_valid_update);
+    } catch (...) {
+      std::fputs("Adaptive shadow ordinary BA progress unavailable\n", stderr);
+    }
+  }
+
   // BA-D5: log poses after accept/reject decision (post-commit state for accepts).
   if (gmap_ba_d5::enabled()) {
     static int ba_d5_id = 0;

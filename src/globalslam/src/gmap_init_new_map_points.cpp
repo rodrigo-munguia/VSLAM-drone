@@ -6,6 +6,7 @@
 #include "../../common/Vision/vision.hpp"
 #include "../../common/anms/anms.h"
 #include "gmap_birth_reproj.hpp"
+#include "gmap_init_epipolar.hpp"
 #include "gmap_landmark_audit_log.hpp"
 #include "gmap_map_mgmt_audit.hpp"
 #include "gmap_landmark_identity.hpp"
@@ -161,16 +162,14 @@ std::vector<int64> GMAP::Init_new_map_points()
           Points_m2.push_back(point_idx_m2);
           Points_m1.push_back(point_idx_m1);
         }
-    cv::Mat status;
-    //cv::Mat H = cv::findHomography(Points_m2,Points_m1,cv::RANSAC,10,status);
-    cv::Mat H = cv::findFundamentalMat(Points_m2, Points_m1, cv::RANSAC, 3, 0.99, status );
+    const cv::Mat status = gmap_init_epipolar::inlier_mask(Points_m2, Points_m1);
     // obtain inliers
         std::vector<cv::DMatch> inliers;   // Store correct matches in "inliers"
 
-    if(status.rows > 0)
+    if(!status.empty())
         for(size_t i = 0; i < Points_m2.size(); i++)
             {
-                if(status.at<char>(i) != 0)
+                if(status.at<unsigned char>(i) != 0)
                 {
                     inliers.push_back(matches[i]);
                 }
@@ -224,6 +223,7 @@ std::vector<int64> GMAP::Init_new_map_points()
     //----------------------------------------------------------------------
 
     #ifndef NOTHAVE_SFM
+        if (!Matches_final.empty()) {
             // Triangulation by using OpenCV SFM module ----------------------------------------------------------
 
 
@@ -426,6 +426,7 @@ std::vector<int64> GMAP::Init_new_map_points()
                       }
                     }
                 }
+        }
     #else  // if sfm is not found
 
       //--------------------------------------------------------
@@ -598,7 +599,7 @@ void matchFeatures2b(const cv::Mat &query, const cv::Mat &target,std::vector<cv:
     // Second neighbor ratio test.
     for (unsigned int i = 0; i < matches.size(); ++i)
     {
-        if (!matches[i].empty())
+        if (matches[i].size() >= 2)
             if (matches[i][0].distance < matches[i][1].distance * RATIO)
                 goodMatches.push_back(matches[i][0]);
     }

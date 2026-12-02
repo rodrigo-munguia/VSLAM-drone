@@ -13,6 +13,7 @@
 #include "globalslam_component.hpp"
 #include "gmap_landmark_identity.hpp"
 #include "gmap_ordinary_ba_problem.hpp"
+#include "gmap_revisit_shadow.hpp"
 #include "gmap_visibility_graph_exact.hpp"
 
 using gmap_authoritative_loop::Route;
@@ -65,6 +66,12 @@ struct GslamConsolidationTestAccess
     node.Process_authoritative_proposals(map,node.run_ctrl_.reset_generation,
       Route::ConsolidateOnly,check);
   }
+  static void process_graph(Gslam & node, GMAP & map)
+  {
+    node.Process_authoritative_proposals(map, node.run_ctrl_.reset_generation);
+  }
+  static auto outcome(const Gslam & node) { return node.proposal_outcome_slot_; }
+  static auto correction_sequence(const Gslam & node) { return node.next_correction_seq_.load(); }
   static auto & buffer(Gslam & node) { return node.Kf_buffer; }
   static void submit(Gslam & node, const gmap_loop::LoopProposal & proposal)
   {
@@ -638,6 +645,184 @@ TEST(RevisitConsolidation, StagingTimingSamples)
                 << d.workspace_ms << ',' << d.candidates_ms << ',' << d.rebuild_ms << ',' << total << '\n';
     }
   }
+}
+
+parameters adaptive_parameters()
+{
+  auto par = params();
+  par.Adaptive_revisit_shadow_enabled = true;
+  par.CL_odo_sigma_kf_att = .0001;
+  par.CL_odo_sigma_kf_xy = par.CL_odo_sigma_kf_z = .05;
+  par.CL_clo_sigma_kf_att = .00001;
+  par.CL_clo_sigma_kf_xy = par.CL_clo_sigma_kf_z = .005;
+  return par;
+}
+
+void add_fit(gmap_loop::LoopProposal & p)
+{
+  gmap_loop::VisualFit fit;
+  fit.nav_to_camera.eye();
+  fit.input_count = fit.ransac_count = fit.scored_count = p.inlier_landmark_ids.size();
+  p.visual_fit = fit;
+}
+
+TEST(AdaptiveShadowIntegration, FeasibilityMatchesStagingAndOverlay)
+{
+  auto map = scene();
+  auto p = proposal(map, 1, map.KeyFDATA.back().t_c2n);
+  // Two distinct historical IDs claim one raw pixel; another fails geometry.
+  p.inlier_uvs[0] = p.inlier_uvs[1];
+  p.inlier_uvs[2].x += 60;
+  add_fit(p);
+  const auto before = map;
+  const auto staged = stage(map, p);
+  ASSERT_TRUE(staged.workspace);
+  auto par = adaptive_parameters();
+  auto cfg = gmap_authoritative_loop::config_from_par(par);
+  const gmap_adaptive_shadow::Progress progress;
+  cfg.shadow_parameters = &par;
+  cfg.adaptive_progress = &progress;
+  gmap_authoritative_loop::CorrectionResult result;
+  result.reval = gmap_loop::RevalidationDecision::ReuseCoherent;
+  gmap_authoritative_loop::assess_revalidated_visual(map,p,camera,cfg,
+    map.KeyFDATA.size()-1,p.pnp_C_nav,{},result);
+  ASSERT_TRUE(result.adaptive_feasibility);
+  const auto & plan = *result.adaptive_feasibility;
+  EXPECT_EQ(plan.inserted, staged.consolidation.inserted);
+  EXPECT_EQ(plan.rejected_geometry, staged.consolidation.rejected_geometry);
+  EXPECT_EQ(plan.cross_identity, staged.consolidation.cross_identity);
+  EXPECT_EQ(plan.conflict_uv, staged.consolidation.conflict_uv);
+  const auto & ids = staged.workspace->KeyFDATA.back().Matched_landmark_ids;
+  const auto start = map.KeyFDATA.back().Matched_landmark_ids.size();
+  EXPECT_EQ(plan.insertable_ids, (std::vector<LandmarkId>(ids.begin()+start, ids.end())));
+  const gmap_ordinary_ba::AddedObservations added{int(map.KeyFDATA.size()-1),plan.insertable_ids};
+  const auto projected = gmap_ordinary_ba::describe(map, par, [](LandmarkId){}, &added);
+  const auto exact = gmap_ordinary_ba::describe(*staged.workspace,par);
+  ASSERT_EQ(projected.poses.size(),exact.poses.size());
+  EXPECT_EQ(projected.visibility_added,exact.visibility_added);
+  EXPECT_EQ(projected.landmark_slots,exact.landmark_slots);
+  for (std::size_t i=0;i<exact.poses.size();++i) {
+    const auto & a=projected.poses[i];
+    const auto & b=exact.poses[i];
+    EXPECT_EQ(a.slot,b.slot);
+    ASSERT_EQ(a.observations.size(),b.observations.size());
+    for (std::size_t j=0;j<a.observations.size();++j) {
+      EXPECT_EQ(a.observations[j].landmark_id,b.observations[j].landmark_id);
+      EXPECT_EQ(a.observations[j].uv_index,b.observations[j].uv_index);
+    }
+  }
+  expect_preserved(before,map,0,"adaptive_no_mutation");
+}
+
+TEST_F(ConsolidationComponent, AdaptiveRecommendationsLeaveGraphAndLocalRequestUnchanged)
+{
+  using gmap_adaptive_shadow::Category;
+  for (const auto category : {Category::Graph,Category::Consolidation,Category::NoOp,Category::Undetermined}) {
+    auto initial=scene();
+    const bool significant=category == Category::Graph || category == Category::Undetermined;
+    auto p=proposal(initial,1,significant ? true_closing : initial.KeyFDATA.back().t_c2n);
+    if (category == Category::NoOp) {
+      for (std::size_t i=0;i<p.inlier_landmark_ids.size();++i) {
+        observe(initial, initial.KeyFDATA.size()-1,p.inlier_landmark_ids[i],p.inlier_uvs[i]);
+      }
+      gmap_visibility_graph_exact::rebuild_exact_visibility_graph(initial);
+    }
+    if (category != Category::Undetermined) { add_fit(p); }
+    auto par=adaptive_parameters();
+    auto cfg=gmap_authoritative_loop::config_from_par(par);
+    const gmap_adaptive_shadow::Progress progress;
+    cfg.adaptive_progress=&progress;
+    cfg.shadow_parameters=&par;
+    const auto result=gmap_authoritative_loop::process_proposal_on_workspace(initial,p,camera,cfg);
+    ASSERT_TRUE(result.adaptive_decision);
+    EXPECT_EQ(result.adaptive_decision->category,category);
+    ASSERT_TRUE(result.committed);
+    std::optional<GLOBAL_MAP> baseline;
+    std::optional<gmap_loop::ProposalOutcome> baseline_outcome;
+    for (bool enabled : {false,true}) {
+      par.Adaptive_revisit_shadow_enabled=enabled;
+      rclcpp::NodeOptions options;
+      if (enabled) {
+        options.parameter_overrides({rclcpp::Parameter("Adaptive_revisit_shadow_enabled", true)});
+      }
+      globalslam::Gslam node(options);
+      EXPECT_EQ(node.get_parameter("Adaptive_revisit_shadow_enabled").as_bool(), enabled);
+      GMAP map(par);
+      map.Set_GlobalMap(initial);
+      Access::prepare(node,par,p.closing_kf);
+      EXPECT_EQ(map.Adaptive_progress()!=nullptr,enabled);
+      Access::submit(node,p);
+      Access::process_graph(node,map);
+      auto outcome=Access::outcome(node);
+      ASSERT_TRUE(outcome);
+      EXPECT_EQ(outcome->state,ProposalState::LocalSyncPending);
+      EXPECT_EQ(Access::correction_sequence(node),2u);
+      if (!enabled) {
+        baseline=map.Authoritative_map();
+        baseline_outcome=outcome;
+      } else {
+        EXPECT_EQ(map.Adaptive_progress()->graph.size(),1u);
+        expect_preserved(*baseline,map.Authoritative_map(),0,"adaptive_graph_route");
+        EXPECT_EQ(outcome->reason,baseline_outcome->reason);
+        EXPECT_EQ(outcome->match_ba_refine_ran,baseline_outcome->match_ba_refine_ran);
+        EXPECT_TRUE(arma::approx_equal(outcome->delta_L,baseline_outcome->delta_L,"absdiff",0));
+      }
+    }
+  }
+}
+
+TEST_F(ConsolidationComponent, AdaptiveProgressTracksOnlyActuallyCommittedFactors)
+{
+  auto seed=scene();
+  const auto p=proposal(seed);
+  for (bool accept : {false,true}) {
+    auto par=adaptive_parameters();
+    if (!accept) { par.BA_max_delta_kf_pos=1e-10; }
+    globalslam::Gslam node(rclcpp::NodeOptions{});
+    GMAP gmap(par);
+    gmap.Set_GlobalMap(seed);
+    Access::prepare(node,par,p.closing_kf);
+    Access::submit(node,p);
+    Access::process(node,gmap);
+    auto & progress=*gmap.Adaptive_progress();
+    ASSERT_EQ(progress.consolidated.size(),1u);
+    auto & entry=progress.consolidated.front();
+    EXPECT_EQ(entry.ids.size(),24u);
+    EXPECT_TRUE(entry.executed.empty());
+    EXPECT_TRUE(entry.accepted.empty());
+    MapAccess::ba(gmap);
+    EXPECT_EQ(entry.executed.size(),24u);
+    EXPECT_EQ(entry.last_accepted,accept);
+    EXPECT_EQ(entry.accepted.size(),accept ? 24u : 0u);
+  }
+}
+
+TEST(AdaptiveShadowIntegration, RevalidationRefreshesPairPopulationAndScope)
+{
+  auto map=scene();
+  auto p=proposal(map);
+  add_fit(p);
+  const auto dead=p.inlier_landmark_ids.front();
+  const auto bad=p.inlier_landmark_ids[1];
+  gmap_landmark_id::erase_landmark_at_storage_index(map,map.id_to_index.at(dead),nullptr);
+  gmap_landmark_id::rebuild_id_to_index(map);
+  p.inlier_uvs[1].x += 60;
+  gmap_visibility_graph_exact::rebuild_exact_visibility_graph(map);
+  auto par=adaptive_parameters();
+  const gmap_adaptive_shadow::Progress progress;
+  auto cfg=gmap_authoritative_loop::config_from_par(par);
+  cfg.shadow_parameters=&par;
+  cfg.adaptive_progress=&progress;
+  cv::setRNGSeed(420);
+  const auto result=gmap_authoritative_loop::process_proposal_on_workspace(map,p,camera,cfg);
+  ASSERT_TRUE(result.committed) << result.reason;
+  ASSERT_EQ(result.reval,gmap_loop::RevalidationDecision::RequireRepnp);
+  ASSERT_TRUE(result.adaptive_feasibility);
+  const auto & feasible=*result.adaptive_feasibility;
+  EXPECT_EQ(feasible.candidates,p.inlier_uvs.size()-2);
+  EXPECT_EQ(feasible.inserted,p.inlier_uvs.size()-2);
+  EXPECT_EQ(std::count(feasible.insertable_ids.begin(),feasible.insertable_ids.end(),dead),0);
+  EXPECT_EQ(std::count(feasible.insertable_ids.begin(),feasible.insertable_ids.end(),bad),0);
 }
 
 }  // namespace

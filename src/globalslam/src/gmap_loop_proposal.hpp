@@ -115,6 +115,26 @@ struct LoopProposal
 
   /** Closing KF snapshot for deferred admission / same-KF identity checks. */
   KEYFRAME closing_kf{};
+
+  /**
+   * Compact CLOOP consensus authorization (A4a). Present only for operational
+   * consensus proposals. Authoritative revalidation must preserve relative
+   * agreement with authorized_innovation_xy or reject for reconsideration.
+   */
+  struct ConsensusAuthorization
+  {
+    uint64_t fit_id{0};
+    uint64_t selected_closing{0};
+    std::vector<uint64_t> supporting_closings;
+    arma::vec::fixed<3> authorized_innovation_xy{};
+    arma::vec::fixed<3> authorized_pnp_C_nav{};
+    double tau_rel{0.50};
+    double epsilon_mag_m{0.05};
+    uint64_t correction_epoch{0};
+    uint64_t map_lifetime{0};
+    uint64_t closing_query_generation{0};
+  };
+  std::optional<ConsensusAuthorization> consensus_authorization;
 };
 
 struct ProposalOutcome

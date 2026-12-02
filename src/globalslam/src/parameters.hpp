@@ -96,6 +96,7 @@ struct parameters
 
     // G6d: global processing per source (feedback flags on G2RunControl.sources)
     bool Enable_global_ba;
+    bool Adaptive_revisit_shadow_enabled{false};
     bool Enable_tag_loop_closure;
     bool Enable_visual_loop_closure;
 

@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "gmap_graph_correction.hpp"
+#include "gmap_adaptive_shadow.hpp"
 #include "gmap_loop_proposal.hpp"
 #include "gmap_post_loop_refine.hpp"
 #include "globalslam_types.hpp"
@@ -27,6 +28,8 @@ using ConsolidationStageCheck = bool (*)(const GLOBAL_MAP &);
 
 struct ConsolidationStats
 {
+  std::size_t novel{0}, projection_feasible{0};
+  std::vector<LandmarkId> insertable_ids;
   std::size_t proposed{0}, candidates{0}, inserted{0}, rejected_geometry{0};
   std::size_t already_present{0}, conflict_uv{0}, cross_identity{0}, invalid_identity{0};
   std::size_t invalid_observation{0}, excluded_by_repnp{0}, missing_before_revalidation{0};
@@ -49,6 +52,7 @@ struct ProcessConfig
   std::optional<uint64_t> shadow_map_sequence;
   uint64_t shadow_map_lifetime{0};
   uint64_t shadow_correction_epoch{0};
+  const gmap_adaptive_shadow::Progress * adaptive_progress{nullptr};
   Route route{Route::RunGraphCorrection};
   ConsolidationStageCheck consolidation_stage_check{nullptr};
   double significant_hist_path_m{0.0};  // 0 = skip re-eval (use proposal as verified)
@@ -115,7 +119,17 @@ struct CorrectionResult
   /** Populated on success: corrected workspace ready to commit. */
   std::optional<GLOBAL_MAP> workspace;
   ConsolidationStats consolidation;
+  std::optional<gmap_adaptive_shadow::Decision> adaptive_decision;
+  double adaptive_total_us{0};
+  double adaptive_output_us{0};
+  std::optional<ConsolidationStats> adaptive_feasibility;
 };
+
+// Called with an already-authorized population and coherent pre-correction geometry.
+void assess_revalidated_visual(
+  const GLOBAL_MAP & map, const gmap_loop::LoopProposal & prop, const CAM & cam,
+  const ProcessConfig & config, int idx_closing, const arma::vec::fixed<3> & centre,
+  const gmap_revisit_shadow::RepnpFit & fit, CorrectionResult & result);
 
 /**
  * Validate + correct on a deep-cloned workspace of `map`.

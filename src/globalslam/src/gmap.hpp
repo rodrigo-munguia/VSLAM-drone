@@ -1,10 +1,13 @@
 #ifndef GMAP_H
 #define GMAP_H
 
+#include <functional>
 #include <armadillo>
 #include "parameters.hpp"
 #include "gmap_relative_kf_init.hpp"
 #include "gmap_visual_sync.hpp"
+#include "gmap_adaptive_shadow.hpp"
+#include <optional>
 #include "../../common/Vision/vision.hpp"
 #include "globalslam_types.hpp"
 #include <opencv2/opencv.hpp>
@@ -30,6 +33,7 @@ class GMAP
               
 
         friend struct GmapConsolidationTestAccess;
+        std::optional<gmap_adaptive_shadow::Progress> adaptive_progress_;
         GLOBAL_MAP Gmap; // Global map structure
 
         parameters PAR; // parameters structure
@@ -88,9 +92,12 @@ class GMAP
     public:
         void InitGmap();
 
+        auto * Adaptive_progress() { return adaptive_progress_ ? &*adaptive_progress_ : nullptr; }
+
         void  Add_Kf(KEYFRAME &kf);
 
         void  Update();
+        void  Update(const std::function<void(const KEYFRAME &)> & capture_original);
 
         /** Drain ids admitted by the most recent Update() (FIFO order). */
         std::vector<uint64_t> Take_newly_admitted_keyframe_ids()

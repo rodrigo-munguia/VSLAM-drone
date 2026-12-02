@@ -80,7 +80,15 @@
     CL_min_n_not_vl_kf: 10
     CL_min_n_matches: 40
     CL_min_mean_reprojection_error: 70.0
-    CL_xy_update_max_delta: 6.0
+    CL_xy_update_max_delta: 100.0
+    # Family C operational consensus (LC-CONSENSUS-A7 production default).
+    Experimental_revisit_enabled: true
+    Consensus_operational_enabled: true
+    Consensus_agreement_mode: direction_median
+    Consensus_direction_max_deg: 25.0
+    Consensus_magnitude_factor: 3.0
+    Consensus_shadow_enabled: false
+    Consensus_acquisition_enabled: false
     CL_odo_sigma_kf_att: 0.0001
     CL_odo_sigma_kf_xy: 0.05
     CL_odo_sigma_kf_z: 0.05

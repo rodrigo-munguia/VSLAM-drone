@@ -420,6 +420,7 @@ void EKFslam::EKF_LOOP()
             dat = getData();  // get data from dataset/actual robot           
             
             ekf.ekf_step(dat); // perform a filter step
+            (void)ekf.maybe_apply_lc_test_a1(lc_test_a1_fired_);
             if (ekf.consume_altitude_home_latched_event()) {
               publish_estimator_reference_from_ekf(ekf, dat);
             }

@@ -263,6 +263,7 @@ private:
   uint64_t last_odometry_snapshot_seq_{0};
   /** Carried on OdometryMeta until next applied correction or reset. */
   uint64_t last_published_correction_id_{0};
+  bool lc_test_a1_fired_{false};
 
   void log_data(STORE &data);
   void mean_std(std::vector<double> &data, double &mean, double &std, double &sum);

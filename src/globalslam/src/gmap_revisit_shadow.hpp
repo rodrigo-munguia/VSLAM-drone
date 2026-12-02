@@ -1,6 +1,8 @@
 #ifndef GMAP_REVISIT_SHADOW_HPP
 #define GMAP_REVISIT_SHADOW_HPP
 
+#include <functional>
+
 #include <unordered_map>
 #include <unordered_set>
 
@@ -419,13 +421,18 @@ inline void write_replay(Object & record, const GLOBAL_MAP & map,
   factors << ']';
 }
 
-inline void log_assessment(const GLOBAL_MAP & map, const gmap_loop::LoopProposal & prop,
+using AdaptiveAssessment = std::function<void(Object &, const Geometry &, const Conditioning &,
+  const Connectivity &, const gmap_ordinary_ba::Problem &, const Coverage &, const IdSet &,
+  const std::vector<Sample> &, std::size_t, const Vec &)>;
+
+inline double log_assessment(const GLOBAL_MAP & map, const gmap_loop::LoopProposal & prop,
   const CAM & cam, const parameters & live_ba, int h, int k, bool z, const Vec & centre,
   const RepnpFit & repnp, gmap_loop::RevalidationDecision revalidation,
   std::optional<uint64_t> map_sequence, uint64_t authority_lifetime, uint64_t authority_epoch,
-  int width, int height)
+  int width, int height, AdaptiveAssessment adaptive = {}, double * output_us = nullptr)
 {
-  log("authoritative_pre", [&](Object & record) {
+  const bool legacy = directory() != nullptr;
+  return log(legacy ? "authoritative_pre" : "adaptive_pre", [&](Object & record) {
     const auto begin = std::chrono::steady_clock::now();
     const auto elapsed = [](auto mark) {
         return std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - mark).count();
@@ -451,10 +458,20 @@ inline void log_assessment(const GLOBAL_MAP & map, const gmap_loop::LoopProposal
       (!fresh && n != fit->scored_count))
     {
       record.put("status", "unavailable_fit_or_pairing");
+      if (adaptive) {
+        record.put("policy", "directional_v1");
+        record.put("recommendation", "UNDETERMINED");
+        record.put("decision_reason", "unavailable_fit_or_pairing");
+      }
       return;
     }
     if (n > 4096) {
       record.put("status", "assessment_pair_limit");
+      if (adaptive) {
+        record.put("policy", "directional_v1");
+        record.put("recommendation", "UNDETERMINED");
+        record.put("decision_reason", "assessment_pair_limit");
+      }
       return;
     }
 
@@ -466,6 +483,11 @@ inline void log_assessment(const GLOBAL_MAP & map, const gmap_loop::LoopProposal
       const std::size_t i = fresh ? repnp.final_offsets[j] : j;
       if (i >= n) {
         record.put("status", "invalid_pair_offset");
+      if (adaptive) {
+        record.put("policy", "directional_v1");
+        record.put("recommendation", "UNDETERMINED");
+        record.put("decision_reason", "invalid_pair_offset");
+      }
         return;
       }
       const auto id = prop.inlier_landmark_ids[i];
@@ -515,6 +537,12 @@ inline void log_assessment(const GLOBAL_MAP & map, const gmap_loop::LoopProposal
     const auto regional_new = verified.size() - shared(verified, conn.recent).size();
     record.put("novelty_us", elapsed(start));
     record.put("status", "evaluated");
+    if (adaptive) {
+      record.put("reused_analysis_us", elapsed(begin));
+      adaptive(record, geo, fit_condition, conn, ba, coverage, verified, samples,
+        direct_new, Vec(hypotheses[2].C - hypotheses[0].C));
+      if (!legacy) { return; }
+    }
     {
       Object reliability(record.field("reliability"));
       write_reliability(reliability, *fit, geo, fit_condition, pairs.size() - verified.size());
@@ -563,7 +591,7 @@ inline void log_assessment(const GLOBAL_MAP & map, const gmap_loop::LoopProposal
     }
     record.put("dropped_replays", dropped_replays.load());
     record.put("render_us", elapsed(begin));
-  });
+  }, bool(adaptive), output_us);
 }
 
 }  // namespace gmap_revisit_shadow

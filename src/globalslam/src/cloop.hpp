@@ -9,6 +9,8 @@
 #include "g6b_home_tag_capture.hpp"
 #include "cloop_visual_retrieve.hpp"
 #include "gmap_loop_proposal.hpp"
+
+namespace gmap_consensus_acquisition {struct Fit;}
 #include <opencv2/opencv.hpp>
 #include <opencv2/aruco.hpp>
 #include <optional>
@@ -120,7 +122,7 @@ class CLOOP
         
         bool Get_pos_of_current_kf(arma::vec::fixed<3> &pos, KEYFRAME &kf_cl, std::vector<int> &idx_pt_matches, std::vector<cv::Point2d> &image_points, int step, int historical_slot,
           std::vector<int> & inliers, std::optional<gmap_loop::VisualFit> & fit,
-          std::optional<uint64_t> & attempt);
+          std::optional<uint64_t> & attempt, gmap_consensus_acquisition::Fit * acquisition = nullptr);
         bool Get_pos_of_current_kf_from_Home_tag(arma::vec::fixed<3> &pos, KEYFRAME &kf_cl);
 
 
@@ -164,6 +166,17 @@ class CLOOP
 
         void Step(KEYFRAME &kf_cl);
         void Step2(KEYFRAME &kf_cl);
+        void Extract_query_features(
+          const cv::Mat & frame, std::vector<cv::KeyPoint> & points, cv::Mat & descriptors) const;
+        std::vector<cv::DMatch> Match_historical_descriptors(
+          const cv::Mat & historical, const cv::Mat & query) const;
+        bool Can_verify_retained() const
+        {
+          return !await_proposal_outcome_ && !pending_proposal_.has_value();
+        }
+        bool Verify_retained(
+          std::vector<int> & indices, std::vector<cv::Point2d> & pixels, int step,
+          gmap_consensus_acquisition::Fit * acquisition = nullptr, bool observation_only = true);
 
         arma::vec::fixed<3>  Get_delta_pos();
 
@@ -181,6 +194,9 @@ class CLOOP
 
         /** M7.4: take ownership of a verified proposal (if any). */
         bool Take_pending_proposal(gmap_loop::LoopProposal & out);
+        /** A4a: install a consensus-selected native proposal into the existing pending slot. */
+        bool Install_pending_proposal(gmap_loop::LoopProposal prop);
+        uint64_t Allocate_proposal_id() { return next_proposal_id_++; }
         /** Apply authoritative GMAP outcome to detection bookkeeping. */
         void Apply_proposal_outcome(const gmap_loop::ProposalOutcome & outcome);
         void Set_map_lifetime_and_epoch(uint64_t lifetime, uint64_t epoch);

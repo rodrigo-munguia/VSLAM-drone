@@ -1,0 +1,10 @@
+TakeOff
+pointa,0,0,10,0
+StartSLAM
+ActivateVisualUpdate
+pointa,100,0,10,0
+pointa,100,-100,10,0
+pointa,0,-100,10,0
+pointa,0,0,10,0
+pointa,80,0,10,0
+StopSLAM

@@ -252,6 +252,63 @@ TEST(VisualLoopA2b, CaseD_TvecVsCameraCentre)
   EXPECT_GT(arma::norm(r.C_nav - t_cv), 0.5);
 }
 
+TEST(VisualLoopA2b, CaseF_ProductionGateAcceptsLargeValidCorrection)
+{
+  CAM cam = make_cam({0, 0, 0, 0, 0});
+  const PoseNav gt = make_gt_pose();
+  const Corr corr = project_landmarks(make_landmarks(), gt, cam);
+  ASSERT_GE(corr.pts3d.size(), 8u);
+
+  PoseNav seed = gt;
+  seed.t_c2n = {gt.t_c2n(0) + 8.0, gt.t_c2n(1) + 1.5, gt.t_c2n(2)};
+  const double prod_gate = 100.0;
+  const auto r = solve_and_accept(
+    corr.pts3d, corr.pts2d_undist, seed.Rn2c, seed.t_c2n, cam,
+    kRadiusUncM, prod_gate, kReprojAcceptPx);
+  print_result("CaseF_LargeValidCorrection", gt, r);
+
+  EXPECT_TRUE(r.accepted);
+  EXPECT_GT(r.d_xy, 6.0);
+  EXPECT_LT(r.d_xy, prod_gate);
+  EXPECT_LT(arma::norm(r.C_nav - gt.t_c2n), 0.08);
+}
+
+TEST(VisualLoopA2b, CaseG_LegacySixMeterGateRejectsMagnitudeOnly)
+{
+  CAM cam = make_cam({0, 0, 0, 0, 0});
+  const PoseNav gt = make_gt_pose();
+  const Corr corr = project_landmarks(make_landmarks(), gt, cam);
+  ASSERT_GE(corr.pts3d.size(), 8u);
+
+  PoseNav seed = gt;
+  seed.t_c2n = {gt.t_c2n(0) + 8.0, gt.t_c2n(1) + 1.5, gt.t_c2n(2)};
+  const auto r = solve_and_accept(
+    corr.pts3d, corr.pts2d_undist, seed.Rn2c, seed.t_c2n, cam,
+    kRadiusUncM, kXyGateM, kReprojAcceptPx);
+
+  EXPECT_FALSE(r.accepted);
+  EXPECT_GT(r.d_xy, kXyGateM);
+  EXPECT_STREQ(r.reject_reason, "gate_failed");
+}
+
+TEST(VisualLoopA2b, CaseH_ConfiguredGateRejectsBeyondBound)
+{
+  CAM cam = make_cam({0, 0, 0, 0, 0});
+  const PoseNav gt = make_gt_pose();
+  const Corr corr = project_landmarks(make_landmarks(), gt, cam);
+  ASSERT_GE(corr.pts3d.size(), 8u);
+
+  PoseNav seed = gt;
+  seed.t_c2n = {gt.t_c2n(0) + 120.0, gt.t_c2n(1), gt.t_c2n(2)};
+  const auto r = solve_and_accept(
+    corr.pts3d, corr.pts2d_undist, seed.Rn2c, seed.t_c2n, cam,
+    kRadiusUncM, 100.0, kReprojAcceptPx);
+
+  EXPECT_FALSE(r.accepted);
+  EXPECT_GT(r.d_xy, 100.0);
+  EXPECT_STREQ(r.reject_reason, "gate_failed");
+}
+
 TEST(VisualLoopA2b, CaseE_NonzeroDistortion)
 {
   // Mild radial distortion supported by Undistort/Projection_model (Bouguet).

@@ -94,6 +94,24 @@ int CLOOP::Find_keyframe_index(uint64_t keyframe_id) const
   return -1;
 }
 
+void CLOOP::Extract_query_features(
+  const cv::Mat & frame, std::vector<cv::KeyPoint> & points, cv::Mat & descriptors) const
+{
+  cv::Ptr<cv::FeatureDetector> detector = cv::ORB::create(
+    PAR.Init_number_candidate_points_per_kf * 4, 1.2f, 8, 16, 0, 2,
+    cv::ORB::FAST_SCORE, 31, 5);
+  detector->detectAndCompute(
+    frame, cv::Mat(), points, descriptors);
+}
+
+std::vector<cv::DMatch> CLOOP::Match_historical_descriptors(
+  const cv::Mat & historical, const cv::Mat & query) const
+{
+  std::vector<cv::DMatch> matches;
+  matchFeatures4(historical, query, matches);
+  return matches;
+}
+
 // A3g: optional hist-travel gate before ORB (visual only; tag passes false).
 // M7.7.2: when idx_closing_in_map >= 0 the closing KF is already authoritative.
 std::vector<globalslam::cloop_visual_retrieve::RankedCandidate>
@@ -202,11 +220,7 @@ CLOOP::Collect_ranked_visual_candidates(
 
   std::vector<cv::KeyPoint> keyPoints_KF_cl;
   cv::Mat Descriptors_KF_cl;
-  cv::Ptr<cv::FeatureDetector> detector = cv::ORB::create(
-    PAR.Init_number_candidate_points_per_kf * 4, 1.2f, 8, 16, 0, 2,
-    cv::ORB::FAST_SCORE, 31, 5);
-  detector->detectAndCompute(
-    kf_cl.frame, cv::Mat(), keyPoints_KF_cl, Descriptors_KF_cl);
+  Extract_query_features(kf_cl.frame, keyPoints_KF_cl, Descriptors_KF_cl);
 
   for (int idx_kf : idx_nvl_kf) {
     if (idx_kf < 0 || idx_kf >= static_cast<int>(Gmap.KeyFDATA.size())) {
@@ -227,8 +241,7 @@ CLOOP::Collect_ranked_visual_candidates(
       continue;
     }
 
-    std::vector<cv::DMatch> matches;
-    matchFeatures4(Descriptors_C, Descriptors_KF_cl, matches);
+    const auto matches = Match_historical_descriptors(Descriptors_C, Descriptors_KF_cl);
     if (static_cast<int>(matches.size()) <= PAR.CL_min_n_matches) {
       continue;
     }

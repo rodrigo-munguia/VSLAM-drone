@@ -267,7 +267,7 @@ void matchFeatures3(const cv::Mat &query, const cv::Mat &target,std::vector<cv::
     // Second neighbor ratio test.
     for (unsigned int i = 0; i < matches.size(); ++i) 
     {   
-        if (!matches[i].empty())
+        if (matches[i].size() >= 2)
             if (matches[i][0].distance < matches[i][1].distance * RATIO)
                 goodMatches.push_back(matches[i][0]);
     }

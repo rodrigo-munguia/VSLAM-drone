@@ -111,7 +111,7 @@ void EKFslam::setParameters()
    this->declare_parameter<double>("GS_z_update_max_delta",0.1);
    this->declare_parameter<bool>("CL_xy_update",true);
    this->declare_parameter<bool>("CL_z_update",true);
-   this->declare_parameter<double>("CL_xy_update_max_delta",5.0);
+   this->declare_parameter<double>("CL_xy_update_max_delta",100.0);
    this->declare_parameter<double>("CL_z_update_max_delta",1.0);
    this->declare_parameter<double>("CL_Sigma_x",0.062);
    this->declare_parameter<double>("CL_Sigma_y",0.062);
@@ -239,7 +239,20 @@ void EKFslam::setParameters()
    this->get_parameter("CL_min_vel_cl_uncertainty_update",PAR.CL_min_vel_cl_uncertainty_update);   
    this->get_parameter("Stats",PAR.Stats);
    this->get_parameter("CL_Compute_Cp_from_start",PAR.CL_Compute_Cp_from_start);
-       
+   this->declare_parameter<bool>("Diagnostic_lc_a1_enabled", false);
+   this->declare_parameter<double>("Diagnostic_lc_a1_dx", 4.0);
+   this->declare_parameter<double>("Diagnostic_lc_a1_dy", 0.0);
+   this->declare_parameter<double>("Diagnostic_lc_a1_trigger_x", 100.0);
+   this->declare_parameter<double>("Diagnostic_lc_a1_trigger_y", 0.0);
+   this->declare_parameter<double>("Diagnostic_lc_a1_trigger_radius_m", 8.0);
+   this->declare_parameter<double>("Diagnostic_lc_a1_min_travel_x_m", 60.0);
+   this->get_parameter("Diagnostic_lc_a1_enabled", PAR.Diagnostic_lc_a1_enabled);
+   this->get_parameter("Diagnostic_lc_a1_dx", PAR.Diagnostic_lc_a1_dx);
+   this->get_parameter("Diagnostic_lc_a1_dy", PAR.Diagnostic_lc_a1_dy);
+   this->get_parameter("Diagnostic_lc_a1_trigger_x", PAR.Diagnostic_lc_a1_trigger_x);
+   this->get_parameter("Diagnostic_lc_a1_trigger_y", PAR.Diagnostic_lc_a1_trigger_y);
+   this->get_parameter("Diagnostic_lc_a1_trigger_radius_m", PAR.Diagnostic_lc_a1_trigger_radius_m);
+   this->get_parameter("Diagnostic_lc_a1_min_travel_x_m", PAR.Diagnostic_lc_a1_min_travel_x_m);
 
 }
 

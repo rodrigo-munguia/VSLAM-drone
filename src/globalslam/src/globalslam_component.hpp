@@ -42,6 +42,7 @@
 #include <atomic>
 #include <condition_variable>
 #include <deque>
+#include <functional>
 #include <mutex>
 #include <thread>
 #include <unordered_set>
@@ -49,6 +50,10 @@
 #include "cloop.hpp"
 #include "gmap_loop_proposal.hpp"
 #include "gmap_admitted_cloop_queue.hpp"
+#include "cloop_revisit_scheduler.hpp"
+
+namespace gmap_consensus_acquisition {class Run;}
+namespace cloop_consensus_shadow {class Shadow;}
 #include "gmap_authoritative_loop.hpp"
 #include <optional>
 
@@ -77,6 +82,7 @@ public:
 private:
   friend struct GslamConsolidationTestAccess;
   friend struct ClosingQueryTestAccess;
+  friend struct ExperimentalRevisitTestAccess;
   rclcpp::Subscription<interfaces::msg::Kf>::SharedPtr sub_Kf_;
   rclcpp::Subscription<interfaces::msg::Kf>::SharedPtr sub_Kf_cl_;
   rclcpp::Subscription<interfaces::msg::EstimatorReference>::SharedPtr sub_estimator_ref_;
@@ -254,7 +260,29 @@ private:
   bool Install_detection_for_query(
     CLOOP & cloop, uint64_t lifetime, uint64_t epoch,
     const gmap_admitted_cloop::Eligibility * visual);
-  bool Publish_detection_result(CLOOP & cloop);
+  bool Publish_detection_result(CLOOP & cloop, uint64_t * proposal_id = nullptr);
+  // Experiment settings are immutable after startup. State is guarded by the map mutex.
+  bool experimental_revisit_{false};
+  int revisit_match_budget_{2};
+  int revisit_pnp_budget_{1};
+  int revisit_appearance_ms_{25};
+  int revisit_pnp_ms_{20};
+  cloop_revisit::State revisit_;
+  std::unique_ptr<gmap_consensus_acquisition::Run> consensus_acquisition_;
+  void Offer_revisit_query(const GLOBAL_MAP & map, const gmap_admitted_cloop::Eligibility & e);
+  void Update_ordinary_gmap(GMAP & gmap);
+  void Offer_admitted_visual_queries(GMAP & gmap);
+  std::unique_ptr<cloop_consensus_shadow::Shadow> consensus_shadow_;
+  bool consensus_operational_{false};
+  void Flush_consensus_shadow();
+  void Try_submit_operational_consensus(CLOOP & cloop);
+  void Run_revisit_turn(CLOOP & cloop);
+  void Run_revisit_appearance(CLOOP & cloop, cloop_revisit::LaunchBudget budget,
+    const std::function<void()> & after_match = {});
+  void Run_revisit_verification(CLOOP & cloop, cloop_revisit::LaunchBudget budget,
+    const std::function<void()> & after_fit = {});
+  void Flush_revisit_events();
+  bool Revisit_current(const gmap_admitted_cloop::Eligibility & e) const;
   bool Try_submit_proposal(
     gmap_loop::LoopProposal && prop, const char ** rejection_reason = nullptr);
   void Process_authoritative_proposals(

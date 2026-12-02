@@ -123,6 +123,9 @@ endif()
 
 set(GLOBALSLAM_COMPONENT_SOURCES
   src/globalslam_component.cpp
+  src/globalslam_revisit.cpp
+  src/gmap_consensus_acquisition.cpp
+  src/cloop_consensus_shadow.cpp
   src/parameters.cpp
   ../common/Transforms/quat2R.cpp
   ../common/Transforms/Ra2b_TO_Quat_a2b.cpp
@@ -436,12 +439,56 @@ if(BUILD_TESTING)
       target_link_libraries(test_gmap_revisit_consolidation_a4_1
         globalslam_component ${BLAS_LIBRARIES} ${LAPACK_LIBRARIES} ${OpenCV_LIBS})
     endif()
+    ament_add_gtest(test_gmap_adaptive_shadow_a4_2c_1 test/test_gmap_adaptive_shadow_a4_2c_1.cpp)
+    if(TARGET test_gmap_adaptive_shadow_a4_2c_1)
+      target_include_directories(test_gmap_adaptive_shadow_a4_2c_1 PRIVATE src ../common)
+      ament_target_dependencies(test_gmap_adaptive_shadow_a4_2c_1 OpenCV)
+      target_link_libraries(test_gmap_adaptive_shadow_a4_2c_1
+        ${BLAS_LIBRARIES} ${LAPACK_LIBRARIES} ${OpenCV_LIBS})
+    endif()
     ament_add_gtest(test_cloop_safety_a4_2b_0 test/test_cloop_safety_a4_2b_0.cpp)
     if(TARGET test_cloop_safety_a4_2b_0)
       target_include_directories(test_cloop_safety_a4_2b_0 PRIVATE src ../common)
       ament_target_dependencies(test_cloop_safety_a4_2b_0
         interfaces rclcpp OpenCV std_msgs std_srvs sensor_msgs geometry_msgs nav_msgs)
       target_link_libraries(test_cloop_safety_a4_2b_0
+        globalslam_component ${BLAS_LIBRARIES} ${LAPACK_LIBRARIES} ${OpenCV_LIBS})
+    endif()
+    ament_add_gtest(test_gmap_matcher_safety_a4_2b_0_1 test/test_gmap_matcher_safety_a4_2b_0_1.cpp)
+    if(TARGET test_gmap_matcher_safety_a4_2b_0_1)
+      ament_target_dependencies(test_gmap_matcher_safety_a4_2b_0_1 OpenCV)
+      target_link_libraries(test_gmap_matcher_safety_a4_2b_0_1
+        globalslam_component ${OpenCV_LIBS})
+    endif()
+    ament_add_gtest(test_cloop_revisit_a4_2b_1 test/test_cloop_revisit_a4_2b_1.cpp)
+    if(TARGET test_cloop_revisit_a4_2b_1)
+      target_include_directories(test_cloop_revisit_a4_2b_1 PRIVATE src ../common)
+      ament_target_dependencies(test_cloop_revisit_a4_2b_1
+        interfaces rclcpp OpenCV std_msgs std_srvs sensor_msgs geometry_msgs nav_msgs)
+      target_link_libraries(test_cloop_revisit_a4_2b_1
+        globalslam_component ${BLAS_LIBRARIES} ${LAPACK_LIBRARIES} ${OpenCV_LIBS})
+    endif()
+    ament_add_gtest(test_gmap_consensus_acquisition_a6_3a
+      test/test_gmap_consensus_acquisition_a6_3a.cpp)
+    if(TARGET test_gmap_consensus_acquisition_a6_3a)
+      target_include_directories(test_gmap_consensus_acquisition_a6_3a PRIVATE src ../common)
+      ament_target_dependencies(test_gmap_consensus_acquisition_a6_3a
+        interfaces rclcpp OpenCV std_msgs std_srvs sensor_msgs geometry_msgs nav_msgs)
+      target_link_libraries(test_gmap_consensus_acquisition_a6_3a
+        globalslam_component ${BLAS_LIBRARIES} ${LAPACK_LIBRARIES} ${OpenCV_LIBS})
+    endif()
+    ament_add_gtest(test_gmap_init_matcher_safety_a4_2b_1_1
+      test/test_gmap_init_matcher_safety_a4_2b_1_1.cpp)
+    if(TARGET test_gmap_init_matcher_safety_a4_2b_1_1)
+      ament_target_dependencies(test_gmap_init_matcher_safety_a4_2b_1_1 OpenCV)
+      target_link_libraries(test_gmap_init_matcher_safety_a4_2b_1_1
+        globalslam_component ${OpenCV_LIBS})
+    endif()
+    ament_add_gtest(test_gmap_init_epipolar_a4_2b_1_2 test/test_gmap_init_epipolar_a4_2b_1_2.cpp)
+    if(TARGET test_gmap_init_epipolar_a4_2b_1_2)
+      target_include_directories(test_gmap_init_epipolar_a4_2b_1_2 PRIVATE src ../common)
+      ament_target_dependencies(test_gmap_init_epipolar_a4_2b_1_2 OpenCV)
+      target_link_libraries(test_gmap_init_epipolar_a4_2b_1_2
         globalslam_component ${BLAS_LIBRARIES} ${LAPACK_LIBRARIES} ${OpenCV_LIBS})
     endif()
     # GSLAM-LC-POLICY-A1.1: exact visibility graph integrity.

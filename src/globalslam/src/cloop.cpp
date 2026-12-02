@@ -186,6 +186,19 @@ bool CLOOP::Take_pending_proposal(gmap_loop::LoopProposal & out)
   return true;
 }
 
+bool CLOOP::Install_pending_proposal(gmap_loop::LoopProposal prop)
+{
+  if (await_proposal_outcome_ || pending_proposal_.has_value() || prop.proposal_id == 0) {
+    return false;
+  }
+  last_loop_source_ = prop.source_label;
+  last_pose_slam_committed_ = false;
+  Close_loop = false;
+  ++diag_verified_proposals_;
+  pending_proposal_ = std::move(prop);
+  return true;
+}
+
 void CLOOP::Apply_proposal_outcome(const gmap_loop::ProposalOutcome & outcome)
 {
   await_proposal_outcome_ = false;
@@ -378,6 +391,34 @@ void CLOOP::Set_Activate_Deactivate_CL(bool value)
 //------------------------------------------
 // Visual loop Step (A2d): autonomous commit (no 'c'/GoHome), ranked historical
 // retrieval, bounded PnP fallback. Tag Step2 activation unchanged.
+bool CLOOP::Verify_retained(
+  std::vector<int> & indices, std::vector<cv::Point2d> & pixels, int step,
+  gmap_consensus_acquisition::Fit * acquisition, bool observation_only)
+{
+  // The sparse extract starts with closing and historical KFs, then the graph reference.
+  auto & closing = Gmap.KeyFDATA.front();
+  arma::vec::fixed<3> camera;
+  std::vector<int> inliers;
+  std::optional<gmap_loop::VisualFit> fit;
+  std::optional<uint64_t> attempt;
+  ++diag_pnp_attempts_;
+  const bool verified = Get_pos_of_current_kf(
+    camera, closing, indices, pixels, step, 1, inliers, fit, attempt, acquisition);
+  if ((acquisition && observation_only) || !verified) {
+    return verified;
+  }
+  if (!Build_loop_proposal(camera, closing, 1, gmap_loop::Kind::Visual, &inliers, &indices, &pixels)) {
+    return false;
+  }
+  if (fit) {
+    pending_proposal_->visual_fit = fit;
+    pending_proposal_->detection_attempt = attempt;
+    pending_proposal_->detection_map_sequence = detection_map_sequence_;
+    pending_proposal_->detection_direct_weight = 0;
+  }
+  return true;
+}
+
 void CLOOP::Step(KEYFRAME &kf_cl)
 {
     static double total_comp_time = 0;

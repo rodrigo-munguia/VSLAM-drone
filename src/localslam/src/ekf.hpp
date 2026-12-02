@@ -163,6 +163,17 @@ class EKF
         };
         PosDeltaApplyResult Update_pos_with_delta(
           arma::vec::fixed<3> delta_pos, string type);
+        struct CoherentNavShiftResult
+        {
+          bool applied{false};
+          double dx{0.0};
+          double dy{0.0};
+          double cam_x_before{0.0};
+          double cam_y_before{0.0};
+        };
+        /** TEST-A1: shift nav camera + landmarks; does not touch P or Pc. */
+        CoherentNavShiftResult apply_diagnostic_coherent_nav_xy_shift(double dx, double dy);
+        bool maybe_apply_lc_test_a1(bool & fired_once);
         void SetCompute_Pc_flag(bool state);
         void set_ekf_visual_update(bool state);
 

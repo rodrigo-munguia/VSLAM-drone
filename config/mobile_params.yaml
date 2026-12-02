@@ -115,7 +115,7 @@
     # Position update from the close loop process carried out by the global slam
     CL_xy_update: true
     CL_z_update: false
-    CL_xy_update_max_delta: 3.0
+    CL_xy_update_max_delta: 100.0
     CL_z_update_max_delta: 1.0
     # Activate/Deactivate statistics 
     Stats: true      

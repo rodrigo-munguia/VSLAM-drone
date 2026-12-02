@@ -190,6 +190,15 @@ struct parameters
 
     bool Stats;
 
+    // GSLAM-LC-TEST-A1 (disabled by default): one-shot coherent Local nav XY shift.
+    bool Diagnostic_lc_a1_enabled{false};
+    double Diagnostic_lc_a1_dx{4.0};
+    double Diagnostic_lc_a1_dy{0.0};
+    double Diagnostic_lc_a1_trigger_x{100.0};
+    double Diagnostic_lc_a1_trigger_y{0.0};
+    double Diagnostic_lc_a1_trigger_radius_m{8.0};
+    double Diagnostic_lc_a1_min_travel_x_m{60.0};
+
 } ;   
 
 

@@ -29,6 +29,8 @@
 #include "gmap_deferred_proposal.hpp"
 #include "gmap_loop_proposal.hpp"
 #include "gmap_revisit_shadow_log.hpp"
+#include "gmap_consensus_acquisition.hpp"
+#include "cloop_consensus_shadow.hpp"
 #include "../../common/Transforms/Ra2b_TO_Quat_a2b.hpp"
 #include "aux_functions.hpp"
 #include "../../common/ros_slam_identity.hpp"
@@ -49,6 +51,99 @@ Gslam::Gslam(const rclcpp::NodeOptions & options)
 : Node("gslam", options)
 {
   setParameters();
+
+  rcl_interfaces::msg::ParameterDescriptor startup;
+  startup.read_only = true;
+  PAR.Adaptive_revisit_shadow_enabled =
+    declare_parameter("Adaptive_revisit_shadow_enabled", false, startup);
+  if (PAR.Adaptive_revisit_shadow_enabled) {
+    RCLCPP_INFO(get_logger(), "Adaptive revisit shadow enabled: directional_v1, operational graph retained");
+  }
+  experimental_revisit_ = declare_parameter("Experimental_revisit_enabled", true, startup);
+  const bool acquisition_multi_candidate =
+    declare_parameter("Consensus_acquisition_multi_candidate_enabled", false, startup);
+  if (declare_parameter("Consensus_acquisition_enabled", false, startup)) {
+    if (!experimental_revisit_) {
+      throw std::invalid_argument("Consensus_acquisition_enabled requires Experimental_revisit_enabled");
+    }
+    const auto * path = std::getenv("GSLAM_CONSENSUS_ACQUISITION_DIR");
+    if (!path || !*path) {
+      throw std::invalid_argument("Consensus_acquisition_enabled requires GSLAM_CONSENSUS_ACQUISITION_DIR");
+    }
+    gmap_consensus_acquisition::Options acquisition_options;
+    acquisition_options.multi_candidate = acquisition_multi_candidate;
+    consensus_acquisition_ = std::make_unique<gmap_consensus_acquisition::Run>(
+      std::filesystem::path(path) / "consensus_acquisition.jsonl",
+      gmap_consensus_acquisition::output_limit_bytes, acquisition_options);
+    RCLCPP_INFO(get_logger(),
+      "Consensus acquisition enabled: visual transactions suppressed%s",
+      acquisition_multi_candidate ? " (multi-candidate coherent window)" : "");
+  } else if (acquisition_multi_candidate) {
+    throw std::invalid_argument(
+      "Consensus_acquisition_multi_candidate_enabled requires Consensus_acquisition_enabled");
+  }
+  // A7: Family C direction_median default; "relative" remains selectable (A5d legacy).
+  cloop_consensus_shadow::AgreementConfig agreement_config;
+  const auto agreement_mode =
+    declare_parameter<std::string>("Consensus_agreement_mode", "direction_median", startup);
+  agreement_config.theta_max_deg =
+    declare_parameter<double>("Consensus_direction_max_deg", 25.0, startup);
+  agreement_config.magnitude_factor =
+    declare_parameter<double>("Consensus_magnitude_factor", 3.0, startup);
+  if (agreement_mode == "relative") {
+    agreement_config.mode = cloop_consensus_shadow::AgreementMode::Relative;
+  } else if (agreement_mode == "direction_median") {
+    agreement_config.mode = cloop_consensus_shadow::AgreementMode::DirectionMedian;
+  } else {
+    throw std::invalid_argument(
+      "Consensus_agreement_mode must be 'relative' or 'direction_median'");
+  }
+  agreement_config.validate();
+
+  if (declare_parameter("Consensus_shadow_enabled", false, startup)) {
+    if (!experimental_revisit_) {
+      throw std::invalid_argument("Consensus_shadow_enabled requires Experimental_revisit_enabled");
+    }
+    consensus_shadow_ = std::make_unique<cloop_consensus_shadow::Shadow>(
+      std::getenv("GSLAM_CONSENSUS_SHADOW_DIR"), agreement_config);
+    RCLCPP_INFO(get_logger(), "CLOOP consensus shadow enabled (%s, agreement=%s)",
+      consensus_acquisition_ ? "acquisition" : "normal graph dispatch",
+      agreement_config.mode_name());
+  }
+  consensus_operational_ = declare_parameter("Consensus_operational_enabled", true, startup);
+  if (consensus_operational_) {
+    if (!experimental_revisit_) {
+      throw std::invalid_argument("Consensus_operational_enabled requires Experimental_revisit_enabled");
+    }
+    if (consensus_acquisition_) {
+      throw std::invalid_argument(
+        "Consensus_operational_enabled is incompatible with Consensus_acquisition_enabled");
+    }
+    if (!consensus_shadow_) {
+      consensus_shadow_ = std::make_unique<cloop_consensus_shadow::Shadow>(
+        std::getenv("GSLAM_CONSENSUS_SHADOW_DIR"), agreement_config);
+    }
+    RCLCPP_INFO(get_logger(),
+      "CLOOP operational consensus enabled: min_support=3, immediate, agreement=%s",
+      agreement_config.mode_name());
+  }
+  const auto budget = [&](const char * name, int value, int limit) {
+      return static_cast<int>(std::clamp<int64_t>(declare_parameter<int>(name, value, startup), 1, limit));
+    };
+  revisit_match_budget_ = budget("Experimental_revisit_match_count", 2, 16);
+  revisit_pnp_budget_ = budget("Experimental_revisit_pnp_count", 1, 8);
+  revisit_appearance_ms_ = budget("Experimental_revisit_appearance_ms", 25, 500);
+  revisit_pnp_ms_ = budget("Experimental_revisit_pnp_ms", 20, 500);
+  revisit_.trace = experimental_revisit_ && (consensus_acquisition_ || gmap_revisit_shadow::directory());
+  if (experimental_revisit_) {
+    RCLCPP_INFO(get_logger(),
+      "Experimental revisit enabled: matches=%d appearance_ms=%d pnp=%d pnp_ms=%d "
+      "queries=%zu candidates=%zu retry=%zu expiry_kf=%llu expiry_s=%lld",
+      revisit_match_budget_, revisit_appearance_ms_, revisit_pnp_budget_, revisit_pnp_ms_,
+      cloop_revisit::query_capacity, cloop_revisit::candidate_capacity, cloop_revisit::retry_capacity,
+      static_cast<unsigned long long>(cloop_revisit::max_age),
+      static_cast<long long>(cloop_revisit::residence.count()));
+  }
 
   sub_Kf_ = this->create_subscription<interfaces::msg::Kf>(
     "Kf_topic", 10, std::bind(&Gslam::Kf_callback, this, _1));
@@ -160,6 +255,10 @@ Gslam::Gslam(const rclcpp::NodeOptions & options)
 Gslam::~Gslam()
 {
   stop_workers();
+  if (consensus_acquisition_) {
+    Flush_revisit_events();
+    consensus_acquisition_->summary(revisit_.lost_trace_rows);
+  }
 }
 
 void Gslam::stop_workers()
@@ -188,6 +287,9 @@ void Gslam::clear_pending_keyframes_locked()
     last_processed_proposal_id_ = 0;
   }
   ++map_lifetime_;
+  if (experimental_revisit_) {
+    revisit_.invalidate();
+  }
   correction_epoch_ = 0;
   admitted_cloop_q_.clear();
   {
@@ -195,6 +297,12 @@ void Gslam::clear_pending_keyframes_locked()
     cloop_processed_closing_ids_.clear();
   }
   closing_query_generation_.fetch_add(1);
+  if (consensus_acquisition_) {
+    try {
+      consensus_acquisition_->invalidate(
+        {map_lifetime_, closing_query_generation_.load(), correction_epoch_, auth_map_seq_}, "reset");
+    } catch (...) { consensus_acquisition_->loss(); }
+  }
 }
 
 void Gslam::clear_for_reference_change(const char * reason)
@@ -286,6 +394,15 @@ void Gslam::Drain_visual_sync_cmd(GMAP & gmap)
       const uint64_t cq =
         closing_query_generation_.fetch_add(1) + 1;
       admitted_cloop_q_.invalidate_all_as_obsolete();
+      if (experimental_revisit_) {
+        revisit_.invalidate();
+        if (consensus_acquisition_) {
+          try {
+            consensus_acquisition_->invalidate(
+              {map_lifetime_, cq, correction_epoch_, auth_map_seq_}, "local_sync");
+          } catch (...) { consensus_acquisition_->loss(); }
+        }
+      }
       {
         std::lock_guard<std::mutex> lock(mutex_cloop_processed_);
         cloop_processed_closing_ids_.clear();
@@ -366,13 +483,16 @@ bool Gslam::Install_detection_for_query(
   return true;
 }
 
-bool Gslam::Publish_detection_result(CLOOP & cloop)
+bool Gslam::Publish_detection_result(CLOOP & cloop, uint64_t * proposal_id)
 {
   cloop.Clear_detection_extract();
   gmap_loop::LoopProposal prop;
   bool submitted = false;
   if (cloop.Take_pending_proposal(prop)) {
     const uint64_t pid = prop.proposal_id;
+    if (proposal_id) {
+      *proposal_id = pid;
+    }
     const char * reason = "proposal_queue_busy_or_duplicate";
     submitted = Try_submit_proposal(std::move(prop), &reason);
     if (!submitted) {
@@ -396,6 +516,10 @@ bool Gslam::Try_submit_proposal(gmap_loop::LoopProposal && prop, const char ** r
   // Serialize the validity check and publication against apply and reset.
   std::lock_guard<std::mutex> lock_gm(mutex_get_gm);
   std::lock_guard<std::mutex> lock(mutex_proposal_);
+  if (consensus_acquisition_ && prop.kind == gmap_loop::Kind::Visual) {
+    if (rejection_reason) { *rejection_reason = "acquisition_visual_suppressed"; }
+    return false;
+  }
   if (prop.proposal_id == 0) {
     return false;
   }
@@ -441,6 +565,20 @@ void Gslam::Deliver_proposal_outcomes(CLOOP & cloop)
     }
   }
   if (out.has_value()) {
+    if (experimental_revisit_) {
+      std::lock_guard<std::mutex> lock(mutex_get_gm);
+      revisit_.note(cloop_revisit::EventType::AuthoritativeOutcome, {}, 0, 0, 0,
+        auth_map_seq_, out->proposal_id, 0, gmap_loop::state_name(out->state));
+    }
+    if (consensus_operational_ && consensus_shadow_) {
+      using gmap_loop::ProposalState;
+      if (out->state == ProposalState::Rejected ||
+        out->state == ProposalState::CorrectionFailed)
+      {
+        consensus_shadow_->note_operational_rejection(
+          out->reason.empty() ? gmap_loop::state_name(out->state) : out->reason.c_str());
+      }
+    }
     cloop.Apply_proposal_outcome(*out);
   }
 }
@@ -469,6 +607,18 @@ void Gslam::Process_authoritative_proposals(
     }
   }
   (void)from_deferred;
+  if (consensus_acquisition_ && prop->kind == gmap_loop::Kind::Visual) {
+    gmap_loop::ProposalOutcome out;
+    out.proposal_id = prop->proposal_id;
+    out.state = gmap_loop::ProposalState::Rejected;
+    out.reason = "acquisition_visual_suppressed";
+    std::lock_guard<std::mutex> lock(mutex_proposal_);
+    proposal_outcome_slot_ = out;
+    last_processed_proposal_id_ = prop->proposal_id;
+    deferred_active_cycles_ = 0;
+    return;
+  }
+
   const bool shadow = prop->kind == gmap_loop::Kind::Visual && gmap_revisit_shadow::directory();
   const auto lifecycle_log = [&](const char * reason) {
       if (shadow) {
@@ -520,11 +670,12 @@ void Gslam::Process_authoritative_proposals(
       tw1 = gmap_m7_runtime_diag::now_ns();
       gmap.Extract_detection_snapshot(auth);
       seed_sequence = auth_map_seq_;
-      if (shadow) {
+      if (shadow || gmap.Adaptive_progress()) {
         cfg.shadow_parameters = &PAR;
         cfg.shadow_map_sequence = auth_map_seq_;
         cfg.shadow_map_lifetime = map_lifetime_;
         cfg.shadow_correction_epoch = correction_epoch_;
+        cfg.adaptive_progress = gmap.Adaptive_progress();
       }
       tc1 = gmap_m7_runtime_diag::now_ns();
       for (const auto & kf : auth.KeyFDATA) {
@@ -667,6 +818,19 @@ void Gslam::Process_authoritative_proposals(
       proposal_outcome_slot_ = std::move(outcome);
       last_processed_proposal_id_ = prop->proposal_id;
     }
+    if (committed_sequence && gmap.Adaptive_progress()) {
+      try {
+        auto & progress = *gmap.Adaptive_progress();
+        const auto slot = staged.consolidation.closing_slot;
+        const auto & committed_ids = gmap.Authoritative_map().KeyFDATA[slot].Matched_landmark_ids;
+        const auto start = auth.KeyFDATA[slot].Matched_landmark_ids.size();
+        progress.remember(progress.consolidated, prop->proposal_id, prop->closing_keyframe_id,
+          prop->matched_historical_keyframe_id,
+          std::vector<LandmarkId>(committed_ids.begin() + start, committed_ids.end()));
+      } catch (...) {
+        RCLCPP_WARN(get_logger(), "Adaptive shadow consolidation history unavailable");
+      }
+    }
     const auto & stats = staged.consolidation;
     if (shadow) {
       gmap_revisit_shadow::log("consolidation_outcome", [&](auto & record) {
@@ -718,7 +882,23 @@ void Gslam::Process_authoritative_proposals(
   outcome.p_G_final_closing = corr.p_G_final_closing;
   outcome.match_ba_refine_ran = corr.match_ba_refine_ran;
 
+  const auto log_adaptive_outcome = [&](uint64_t correction_id) {
+      if (!corr.adaptive_decision) { return; }
+      gmap_revisit_shadow::log("adaptive_outcome", [&](auto & record) {
+        gmap_revisit_shadow::provenance(record, *prop);
+        record.put("recommendation", gmap_adaptive_shadow::name(corr.adaptive_decision->category));
+        record.put("actual_route", "graph");
+        record.put("state", gmap_loop::state_name(outcome.state));
+        record.put("post_loop_refine", outcome.match_ba_refine_ran);
+        record.put("seed_sequence", seed_sequence);
+        record.put("total_evaluation_and_sink_us", corr.adaptive_total_us);
+        record.put("output_us", corr.adaptive_output_us);
+        record.put("correction_id", correction_id ? std::optional<uint64_t>{correction_id} : std::nullopt);
+      }, true);
+    };
+
   if (!corr.committed || !corr.workspace.has_value()) {
+    log_adaptive_outcome(0);
     if (corr.state == gmap_loop::ProposalState::DeferredPendingEndpoint) {
       std::lock_guard<std::mutex> lock(mutex_proposal_);
       deferred_proposal_ = std::move(*prop);
@@ -751,6 +931,9 @@ void Gslam::Process_authoritative_proposals(
     ? g6d::CorrectionSource::VisualLoop
     : g6d::CorrectionSource::TagLoop;
 
+  const bool measure_commit = shadow && gmap_revisit_shadow::calibration_enabled();
+  const auto commit_start = measure_commit ? std::chrono::steady_clock::now() :
+    std::chrono::steady_clock::time_point{};
   {
     std::lock_guard<std::mutex> lock_ctrl(mutex_run_ctrl_);
     std::lock_guard<std::mutex> lock_gm(mutex_get_gm);
@@ -790,6 +973,8 @@ void Gslam::Process_authoritative_proposals(
     }
     }  // commit_ok
   }
+  const double commit_ms = measure_commit ? std::chrono::duration<double, std::milli>(
+    std::chrono::steady_clock::now() - commit_start).count() : 0.;
 
   {
     std::lock_guard<std::mutex> lock(mutex_proposal_);
@@ -797,6 +982,16 @@ void Gslam::Process_authoritative_proposals(
     last_processed_proposal_id_ = prop->proposal_id;
   }
 
+  log_adaptive_outcome(send_correction ? send_prov.correction_id : 0);
+  if (publish_committed_event && prop->kind == gmap_loop::Kind::Visual && gmap.Adaptive_progress()) {
+    try {
+      auto & progress = *gmap.Adaptive_progress();
+      progress.remember(progress.graph, prop->proposal_id, prop->closing_keyframe_id,
+        prop->matched_historical_keyframe_id);
+    } catch (...) {
+      RCLCPP_WARN(get_logger(), "Adaptive shadow graph history unavailable");
+    }
+  }
   if (shadow) {
     gmap_revisit_shadow::log("commit_outcome", [&](auto & record) {
       gmap_revisit_shadow::provenance(record, *prop);
@@ -808,6 +1003,7 @@ void Gslam::Process_authoritative_proposals(
         std::optional<uint64_t>{map_revision} : std::nullopt);
       record.put("correction_id", send_correction ?
         std::optional<uint64_t>{send_prov.correction_id} : std::nullopt);
+      if (measure_commit) { record.put("commit_ms", commit_ms); }
     });
   }
 
@@ -850,6 +1046,54 @@ void Gslam::Process_authoritative_proposals(
     static_cast<unsigned long long>(prop->closing_keyframe_id),
     corr.delta_L[0], corr.delta_L[1],
     corr.match_ba_refine_ran ? 1 : 0);
+}
+
+void Gslam::Update_ordinary_gmap(GMAP & gmap)
+{
+  if (!consensus_acquisition_) {
+    gmap.Update();
+    return;
+  }
+  gmap.Update([this](const KEYFRAME & frame) {
+    try { consensus_acquisition_->remember_original(frame); }
+    catch (...) { consensus_acquisition_->loss(); }
+  });
+}
+
+void Gslam::Offer_admitted_visual_queries(GMAP & gmap)
+{
+  const auto admitted_ids = gmap.Take_newly_admitted_keyframe_ids();
+  const uint64_t life = map_lifetime_;
+  const uint64_t cq_gen = closing_query_generation_.load();
+  const GLOBAL_MAP & am = gmap.Authoritative_map();
+  for (uint64_t kid : admitted_ids) {
+    if (!experimental_revisit_) {
+      std::lock_guard<std::mutex> lock(mutex_cloop_processed_);
+      if (cloop_processed_closing_ids_.count(kid) != 0) {
+        continue;
+      }
+    }
+    gmap_admitted_cloop::Eligibility e;
+    e.keyframe_id = kid;
+    e.map_lifetime = life;
+    e.closing_query_generation = cq_gen;
+    for (const auto & kf : am.KeyFDATA) {
+      if (kf.keyframe_id == kid) {
+        if (kf.local_original_valid) {
+          e.p_L_original = kf.t_c2n_local_original;
+          e.p_L_original_valid = true;
+        }
+        break;
+      }
+    }
+    if (experimental_revisit_) {
+      Offer_revisit_query(am, e);
+    } else if (admitted_cloop_q_.push(e)) {
+      gmap_m7_runtime_diag::log_funnel(
+        "eligible_push", kid, life, cq_gen,
+        "admitted_map_kf");
+    }
+  }
 }
 
 void Gslam::GMAP_LOOP()
@@ -901,7 +1145,6 @@ void Gslam::GMAP_LOOP()
     }
 
     if (new_kf) {
-      std::vector<uint64_t> admitted_ids;
       {
         std::lock_guard<std::mutex> lock_gm(mutex_get_gm);
         for (size_t i = 0; i < kf_batch.size(); i++) {
@@ -911,38 +1154,27 @@ void Gslam::GMAP_LOOP()
           step_prov.epoch_id = kf_batch[i].epoch_id;
           step_prov.keyframe_id = kf_batch[i].keyframe_id;
         }
-        gmap.Update();
+        Update_ordinary_gmap(gmap);
         ++auth_map_seq_;
-        admitted_ids = gmap.Take_newly_admitted_keyframe_ids();
-        const uint64_t life = map_lifetime_;
-        const uint64_t cq_gen = closing_query_generation_.load();
-        const GLOBAL_MAP & am = gmap.Authoritative_map();
-        for (uint64_t kid : admitted_ids) {
-          {
-            std::lock_guard<std::mutex> lock(mutex_cloop_processed_);
-            if (cloop_processed_closing_ids_.count(kid) != 0) {
-              continue;
-            }
-          }
-          gmap_admitted_cloop::Eligibility e;
-          e.keyframe_id = kid;
-          e.map_lifetime = life;
-          e.closing_query_generation = cq_gen;
-          for (const auto & kf : am.KeyFDATA) {
-            if (kf.keyframe_id == kid) {
-              if (kf.local_original_valid) {
-                e.p_L_original = kf.t_c2n_local_original;
-                e.p_L_original_valid = true;
-              }
-              break;
-            }
-          }
-          if (admitted_cloop_q_.push(e)) {
-            gmap_m7_runtime_diag::log_funnel(
-              "eligible_push", kid, life, cq_gen,
-              "admitted_map_kf");
-          }
+        Offer_admitted_visual_queries(gmap);
+      }
+
+      if (auto * progress = gmap.Adaptive_progress()) {
+        for (const auto & entry : progress->consolidated) {
+          if (entry.last_ba <= progress->last_reported_ba) { continue; }
+          gmap_revisit_shadow::log("adaptive_executed_ba", [&](auto & record) {
+            record.put("proposal", entry.proposal);
+            record.put("closing", entry.closing);
+            record.put("historical", entry.historical);
+            record.put("ba_sequence", entry.last_ba);
+            record.put("writeback_accepted", entry.last_accepted);
+            record.put("cumulative_executed_observations", entry.executed.size());
+            record.put("cumulative_accepted_observations", entry.accepted.size());
+            record.put("tracking_truncated", entry.truncated);
+            record.put("bookkeeping_us", progress->ba_bookkeeping_us);
+          }, true);
         }
+        progress->last_reported_ba = progress->ba_sequence;
       }
 
       // Validate generation+enable and commit shared state under one critical
@@ -1060,6 +1292,7 @@ void Gslam::CLOOP_LOOP()
 
     // M7.7.2: visual LC consumes admitted-KF eligibility (not CLOSE_LOOP stream).
     bool have_admitted_visual = false;
+    bool run_revisit = false;
     KEYFRAME kf_admitted_visual;
     gmap_admitted_cloop::Eligibility elig{};
     if (processing) {
@@ -1069,10 +1302,14 @@ void Gslam::CLOOP_LOOP()
         run_vis_gate = run_ctrl_.sources.should_run_visual_loop();
       }
       if (run_vis_gate) {
-        auto e = Pop_visual_query(life);
-        if (e.has_value()) {
-          elig = *e;
-          have_admitted_visual = true;
+        if (experimental_revisit_) {
+          run_revisit = true;
+        } else {
+          auto e = Pop_visual_query(life);
+          if (e.has_value()) {
+            elig = *e;
+            have_admitted_visual = true;
+          }
         }
       }
     }
@@ -1239,6 +1476,13 @@ void Gslam::CLOOP_LOOP()
         cloop.Diag_verified_proposals(), "pnp_attempts_cum,verified_cum");
     }
 
+    if (run_revisit) {
+      Run_revisit_turn(cloop);
+    }
+    if (experimental_revisit_) {
+      Flush_revisit_events();
+    }
+
     // Tag loop: CLOSE_LOOP stream only (not authoritative visual queries).
     if (have_cl_kf) {
       bool run_tag = false;
@@ -1253,6 +1497,10 @@ void Gslam::CLOOP_LOOP()
 
     // Always deliver outcomes (e.g. after GMAP processed a deferred proposal).
     Deliver_proposal_outcomes(cloop);
+    if (consensus_shadow_) {
+      Flush_consensus_shadow();
+      if (consensus_operational_) { Try_submit_operational_consensus(cloop); }
+    }
 
     {
       std::lock_guard<std::mutex> lock_log(mutex_log_cloop);

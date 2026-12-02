@@ -56,7 +56,7 @@ void Gslam::setParameters()
   this->declare_parameter<int>("CL_min_n_not_vl_kf", 2);
   this->declare_parameter<int>("CL_min_n_matches", 10);
   this->declare_parameter<double>("CL_min_mean_reprojection_error", 25.0);
-  this->declare_parameter<double>("CL_xy_update_max_delta", 6.0);
+  this->declare_parameter<double>("CL_xy_update_max_delta", 100.0);
   this->declare_parameter<double>("CL_odo_sigma_kf_att", 0.0001);
   this->declare_parameter<double>("CL_odo_sigma_kf_xy", 0.05);
   this->declare_parameter<double>("CL_odo_sigma_kf_z", 0.05);

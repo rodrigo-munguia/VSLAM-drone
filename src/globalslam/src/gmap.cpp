@@ -13,6 +13,7 @@
 // Init Gmap
 void GMAP::InitGmap()
 {
+    if (PAR.Adaptive_revisit_shadow_enabled) { adaptive_progress_.emplace(); }
     Gmap.idx_ref_pose_slam = 0;
     // Preserve next_landmark_id high-watermark across reset (obsolete snapshots).
     gmap_landmark_id::clear_landmark_storage(Gmap);
@@ -122,6 +123,11 @@ arma::vec::fixed<3>  GMAP::Get_delta_pos()
 // Rodrigo M. 20222
 void GMAP::Update()
 {
+    Update({});
+}
+
+void GMAP::Update(const std::function<void(const KEYFRAME &)> & capture_original)
+{
     static double total_comp_time = 0;
     static double step = 0;
     step++;
@@ -170,6 +176,7 @@ void GMAP::Update()
           kf_new.local_original_valid = true;
         }
         gmap_ba_d5::dump_kf_pose("ekf_admit", idx_new, kf_new);
+        if (capture_original) { capture_original(kf_new); }
 
         // BA-D6 / CONFIG-A1 / KF-Z-A5: hybrid XY-rel/Z-abs is production default.
         // Must run before match / triangulation so the pipeline uses T_GS.

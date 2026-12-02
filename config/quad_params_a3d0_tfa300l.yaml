@@ -241,7 +241,7 @@
     # Position update from the close loop process carried out by the global slam
     CL_xy_update: true
     CL_z_update: false
-    CL_xy_update_max_delta: 15.0
+    CL_xy_update_max_delta: 100.0
     CL_z_update_max_delta: 1.0
     # Robot x-y uncertainty (used for exploration home area)
     CL_Sigma_x: 0.2
@@ -355,7 +355,15 @@
     # "CL_min_mean_reprojection_error" is used as treshold for the reprojection test used for validating the PnP pose.
     # The bigger de value the most permisive is the test (more loops are detected), but the computed pose can be less accurate.
     CL_min_mean_reprojection_error: 70.0
-    CL_xy_update_max_delta: 6.0
+    CL_xy_update_max_delta: 100.0
+    # LC-CONSENSUS-A7: Family C operational consensus production defaults
+    Experimental_revisit_enabled: true
+    Consensus_operational_enabled: true
+    Consensus_agreement_mode: direction_median
+    Consensus_direction_max_deg: 25.0
+    Consensus_magnitude_factor: 3.0
+    Consensus_shadow_enabled: false
+    Consensus_acquisition_enabled: false
     # Noise
     CL_odo_sigma_kf_att: 0.0001
     CL_odo_sigma_kf_xy: 0.05

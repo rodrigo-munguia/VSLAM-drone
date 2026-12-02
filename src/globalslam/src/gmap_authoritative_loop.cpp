@@ -21,6 +21,12 @@ namespace gmap_authoritative_loop
 namespace
 {
 
+arma::vec::fixed<3> calibration_body_position(const KEYFRAME & kf)
+{
+  const arma::mat::fixed<3, 3> Rn2r = kf.Rr2c.t() * kf.Rn2c;
+  return kf.t_c2n - Rn2r.t() * kf.t_c2r;
+}
+
 bool nearly_equal_vec(
   const arma::vec::fixed<3> & a, const arma::vec::fixed<3> & b, double tol)
 {
@@ -280,14 +286,36 @@ double ms_since(Clock::time_point begin)
 void stage_consolidation(
   const GLOBAL_MAP & map, const gmap_loop::LoopProposal & prop, const CAM & cam,
   const ProcessConfig & config, int historical_slot, int closing_slot,
-  const std::vector<std::size_t> & offsets, CorrectionResult & result)
+  const std::vector<std::size_t> & offsets, CorrectionResult & result, bool feasibility_only = false)
 {
   auto & stats = result.consolidation;
   stats.closing_slot = closing_slot;
   stats.candidates = offsets.size();
   stats.excluded_by_repnp = stats.proposed - offsets.size();
   auto start = Clock::now();
-  GLOBAL_MAP workspace = gmap_map_clone::deep_clone(map);
+  GLOBAL_MAP workspace{};
+  const int staged_slot = feasibility_only ? 0 : closing_slot;
+  if (feasibility_only) {
+    workspace.KeyFDATA.resize(1);
+    const auto & source = map.KeyFDATA[closing_slot];
+    workspace.KeyFDATA[0].Matched_landmark_ids = source.Matched_landmark_ids;
+    workspace.KeyFDATA[0].UV_Matched_points = source.UV_Matched_points;
+    for (const auto i : offsets) {
+      const auto lid = prop.inlier_landmark_ids[i];
+      std::size_t slot = 0;
+      if (gmap_landmark_id::resolve_landmark_index(map, lid, slot) &&
+        !workspace.id_to_index.count(lid))
+      {
+        G_ANCHOR anchor{};
+        anchor.id = lid;
+        anchor.n_kf_matched = map.AnchorsDATA[slot].n_kf_matched;
+        workspace.id_to_index.emplace(lid, workspace.AnchorsDATA.size());
+        workspace.AnchorsDATA.push_back(std::move(anchor));
+      }
+    }
+  } else {
+    workspace = gmap_map_clone::deep_clone(map);
+  }
   stats.workspace_ms = ms_since(start);
   start = Clock::now();
   const auto & closing = map.KeyFDATA[closing_slot];
@@ -306,9 +334,12 @@ void stage_consolidation(
   const auto insert = [&](std::size_t i) {
       const auto lid = prop.inlier_landmark_ids[i];
       switch (gmap_visibility_graph_exact::try_insert_kf_observation(
-          workspace, closing_slot, lid, prop.inlier_uvs[i], true))
+          workspace, staged_slot, lid, prop.inlier_uvs[i], true))
       {
-        case InsertObservationResult::Inserted: ++stats.inserted; break;
+        case InsertObservationResult::Inserted:
+          ++stats.inserted;
+          if (feasibility_only) { stats.insertable_ids.push_back(lid); }
+          break;
         case InsertObservationResult::AlreadyPresent: ++stats.already_present; break;
         case InsertObservationResult::ConflictUv: ++stats.conflict_uv; break;
         case InsertObservationResult::Invalid: ++stats.invalid_identity; break;
@@ -326,12 +357,14 @@ void stage_consolidation(
       ++stats.invalid_observation;
     } else if (kf_observes_landmark(closing, lid)) {
       insert(i);
-    } else if (!compatible_observation(closing, map.AnchorsDATA[slot].AnchorState, uv, cam,
-        config.match))
-    {
-      ++stats.rejected_geometry;
     } else {
-      novel.push_back(i);
+      ++stats.novel;
+      if (compatible_observation(closing, map.AnchorsDATA[slot].AnchorState, uv, cam, config.match)) {
+        novel.push_back(i);
+        ++stats.projection_feasible;
+      } else {
+        ++stats.rejected_geometry;
+      }
     }
   }
 
@@ -354,7 +387,7 @@ void stage_consolidation(
       }
       continue;
     }
-    const auto slot = map.id_to_index.at(lid);
+    const auto slot = workspace.id_to_index.at(lid);
     if (workspace.AnchorsDATA[slot].n_kf_matched == std::numeric_limits<int>::max()) {
       result.state = ProposalState::ConsolidationFailed;
       result.reason = "observer_count_overflow";
@@ -369,18 +402,24 @@ void stage_consolidation(
     return;
   }
 
-  const auto & staged_kf = workspace.KeyFDATA[closing_slot];
+  const auto & staged_kf = workspace.KeyFDATA[staged_slot];
   for (auto j = closing.Matched_landmark_ids.size(); j < staged_kf.Matched_landmark_ids.size(); ++j) {
     const auto lid = staged_kf.Matched_landmark_ids[j];
-    const auto observers = std::count_if(workspace.KeyFDATA.begin(), workspace.KeyFDATA.end(),
+    const auto & frames = feasibility_only ? map.KeyFDATA : workspace.KeyFDATA;
+    const auto observers = std::count_if(frames.begin(), frames.end(),
       [&](const KEYFRAME & kf) { return kf_observes_landmark(kf, lid); });
-    if (workspace.AnchorsDATA[workspace.id_to_index.at(lid)].n_kf_matched != observers) {
+    if (workspace.AnchorsDATA[workspace.id_to_index.at(lid)].n_kf_matched != observers + (feasibility_only ? 1 : 0)) {
       result.state = ProposalState::ConsolidationFailed;
       result.reason = "affected_observer_count_mismatch";
       return;
     }
   }
 
+  if (feasibility_only) {
+    result.state = ProposalState::ConsolidationStaged;
+    result.reason = "observation_batch_validated";
+    return;
+  }
   const auto rebuild = gmap_visibility_graph_exact::rebuild_exact_visibility_graph(workspace);
   stats.rebuild_ms = rebuild.duration_ms;
   if (!rebuild.ok || rebuild.n_duplicate_obs_entries || rebuild.n_unresolvable_obs ||
@@ -398,6 +437,159 @@ void stage_consolidation(
 
 }  // namespace
 
+void assess_revalidated_visual(
+  const GLOBAL_MAP & map, const gmap_loop::LoopProposal & prop, const CAM & cam,
+  const ProcessConfig & config, int idx_closing, const arma::vec::fixed<3> & centre,
+  const gmap_revisit_shadow::RepnpFit & shadow_fit, CorrectionResult & result)
+{
+  const bool adaptive = config.adaptive_progress && config.route == Route::RunGraphCorrection;
+  const int matched_for_shadow = prop.matched_historical_keyframe_id >= 0 ?
+    find_kf_index_by_id(map, prop.matched_historical_keyframe_id) : -1;
+  gmap_revisit_shadow::AdaptiveAssessment assess;
+  if (adaptive) {
+    result.adaptive_decision.emplace();
+    assess = [&](auto & record, const auto & geo, const auto & condition, const auto & conn,
+        const auto & ba, const auto & coverage, const auto & verified, const auto & samples,
+        std::size_t direct_new, const auto & supported_delta) {
+      namespace view = gmap_revisit_shadow;
+      const auto decision_start = Clock::now();
+      const auto feasibility_start = Clock::now();
+      CorrectionResult candidate;
+      if (matched_for_shadow >= 0 && matched_for_shadow < idx_closing && !samples.empty() &&
+        config.match.vm_max_inov_error > 0 && config.match.img_cols > 0 && config.match.img_rows > 0)
+      {
+        std::vector<std::size_t> offsets;
+        offsets.reserve(samples.size());
+        for (const auto & sample : samples) { offsets.push_back(sample.original_offset); }
+        candidate.consolidation.proposed = prop.inlier_landmark_ids.size();
+        stage_consolidation(map, prop, cam, config, matched_for_shadow, idx_closing,
+          offsets, candidate, true);
+      }
+      const double feasibility_us = ms_since(feasibility_start) * 1000;
+      result.adaptive_feasibility = std::move(candidate.consolidation);
+      const auto & f = *result.adaptive_feasibility;
+      const bool complete = candidate.state == ProposalState::ConsolidationStaged ||
+        candidate.state == ProposalState::ConsolidationNoChange;
+      const bool region = !conn.regions.historical.empty() && !conn.regions.recent.empty();
+      const auto cross = view::shared(verified, view::shared(coverage.old, coverage.recent)).size();
+      const bool reliable = condition.rank == 6 && geo.common == samples.size() &&
+        geo.common == verified.size() && geo.common >= 4 && std::isfinite(condition.condition);
+      const auto choose_start = Clock::now();
+      result.adaptive_decision = gmap_adaptive_shadow::recommend({
+        geo.shift.median, geo.g_mean, geo.residuals[0].median, geo.residuals[1].median,
+        geo.residuals[2].median, reliable, region, cross, complete, f.novel, f.inserted, f.already_present == samples.size(),
+        geo.orientation_deg == 0 && arma::approx_equal(centre,
+          map.KeyFDATA[idx_closing].t_c2n, "absdiff", 0)});
+      const double choose_us = ms_since(choose_start) * 1000;
+      const auto ba_start = Clock::now();
+      std::optional<std::size_t> prospective_closing, prospective_cross;
+      if (complete && !f.insertable_ids.empty()) {
+        const gmap_ordinary_ba::AddedObservations overlay{idx_closing, f.insertable_ids};
+        const auto staged = gmap_ordinary_ba::describe(map, *config.shadow_parameters,
+          [](LandmarkId) {}, &overlay);
+        const auto after = view::measure_coverage(staged, conn.regions, idx_closing);
+        const view::IdSet added(f.insertable_ids.begin(), f.insertable_ids.end());
+        prospective_closing = view::shared(added, after.closing).size();
+        prospective_cross = view::shared(added, view::shared(after.old, after.recent)).size();
+      }
+      const double hypothetical_ba_us = ms_since(ba_start) * 1000;
+      const auto history_start = Clock::now();
+      std::optional<uint64_t> prior;
+      for (const auto & entry : config.adaptive_progress->graph) {
+        if (entry.historical == static_cast<uint64_t>(prop.matched_historical_keyframe_id)) {
+          prior = entry.proposal;
+        }
+      }
+      const gmap_adaptive_shadow::Progress::Entry * progress = nullptr;
+      for (const auto & entry : config.adaptive_progress->consolidated) {
+        if (entry.historical == static_cast<uint64_t>(prop.matched_historical_keyframe_id)) {
+          progress = &entry;
+        }
+      }
+      const double context_us = ms_since(history_start) * 1000;
+      const auto encode_start = Clock::now();
+      record.put("policy", "directional_v1");
+      record.put("recommendation", gmap_adaptive_shadow::name(result.adaptive_decision->category));
+      record.put("decision_reason", result.adaptive_decision->reason);
+      record.put("closing_ordinal", idx_closing + 1);
+      record.put("prior_same_endpoint_graph", prior);
+      record.put("endpoint_context", prior ? "previous_graph_in_history" : "no_prior_in_bounded_history");
+      record.put("region_history", "unknown_endpoint_context_only");
+      record.put("qc_px", geo.shift.median);
+      record.put("gc", geo.g_mean);
+      record.put("rg_px", geo.residuals[0].median);
+      record.put("rp_px", geo.residuals[1].median);
+      record.put("rc_px", geo.residuals[2].median);
+      record.put("median_depth_m", geo.depth.median);
+      record.put("supported_delta", view::xyz_array(supported_delta));
+      record.put("common_inliers", geo.common);
+      record.put("conditioning_rank", condition.rank);
+      record.put("condition", condition.condition);
+      record.put("reliable_support", reliable);
+      record.put("geometry_available", std::isfinite(geo.shift.median));
+      record.put("direct_visibility", matched_for_shadow < 0 ? std::optional<double>{} :
+        std::optional<double>{conn.direct});
+      record.put("historical_region", view::kf_ids(map, conn.regions.historical));
+      record.put("recent_region", view::kf_ids(map, conn.regions.recent));
+      record.put("regional_jaccard", region ? view::ratio(conn.cross.size(),
+        conn.older.size() + conn.recent.size() - conn.cross.size()) : view::missing);
+      record.put("new_direct", direct_new);
+      record.put("feasibility", complete ? "complete_observation_checks" : "unavailable_or_invalid");
+      record.put("feasibility_reason", candidate.reason);
+      record.put("verified_pairs", samples.size());
+      record.put("novel_pairs", complete ? std::optional<std::size_t>{f.novel} : std::nullopt);
+      record.put("projection_feasible", complete ?
+        std::optional<std::size_t>{f.projection_feasible} : std::nullopt);
+      record.put("insertable", complete ? std::optional<std::size_t>{f.inserted} : std::nullopt);
+      record.put("geometry_rejected", f.rejected_geometry);
+      record.put("cross_identity", f.cross_identity);
+      record.put("same_id_conflict", f.conflict_uv);
+      record.put("already_present", f.already_present);
+      record.put("invalid_identity", f.invalid_identity);
+      record.put("invalid_observation", f.invalid_observation);
+      record.put("ordinary_ba_enabled", config.shadow_parameters->Enable_global_ba);
+      record.put("prospective_pose_count", ba.poses.size());
+      record.put("prospective_landmark_count", ba.landmark_slots.size());
+      for (const auto & [key, slots] : {std::pair{"selected_historical", &conn.regions.historical},
+                                       std::pair{"selected_recent", &conn.regions.recent}}) {
+        std::vector<int> selected;
+        for (const auto & pose : ba.poses) {
+          if (std::find(slots->begin(), slots->end(), pose.slot) != slots->end()) {
+            selected.push_back(pose.slot);
+          }
+        }
+        record.put(key, view::kf_ids(map, selected));
+      }
+      record.put("verified_cross_factors", region ? std::optional<std::size_t>{cross} : std::nullopt);
+      record.put("new_prospective_closing", prospective_closing);
+      record.put("new_prospective_cross", prospective_cross);
+      record.put("last_consolidation", progress ? std::optional<uint64_t>{progress->proposal} : std::nullopt);
+      if (progress) {
+        record.put("tracked_observations", progress->ids.size());
+        record.put("tracking_truncated", progress->truncated);
+        record.put("executed_observations", progress->executed.size());
+        record.put("accepted_observations", progress->accepted.size());
+        record.put("last_linked_ba", progress->last_ba);
+        record.put("last_linked_ba_accepted", progress->last_accepted);
+      }
+      record.put("feasibility_us", feasibility_us);
+      record.put("compact_workspace_us", f.workspace_ms * 1000);
+      record.put("hypothetical_ba_us", hypothetical_ba_us);
+      record.put("context_us", context_us);
+      record.put("recommendation_us", choose_us);
+      record.put("encode_us", ms_since(encode_start) * 1000);
+      record.put("additional_intrinsic_us", feasibility_us + hypothetical_ba_us + context_us + choose_us);
+      record.put("adaptive_callback_us", ms_since(decision_start) * 1000);
+    };
+  }
+  result.adaptive_total_us = gmap_revisit_shadow::log_assessment(
+    map, prop, cam, *config.shadow_parameters, matched_for_shadow, idx_closing,
+    config.pose.update_z, centre, shadow_fit, result.reval, config.shadow_map_sequence,
+    config.shadow_map_lifetime, config.shadow_correction_epoch,
+    config.match.img_cols, config.match.img_rows, std::move(assess),
+    adaptive ? &result.adaptive_output_us : nullptr);
+}
+
 CorrectionResult process_proposal_on_workspace(
   const GLOBAL_MAP & map,
   const gmap_loop::LoopProposal & prop,
@@ -409,6 +601,10 @@ CorrectionResult process_proposal_on_workspace(
 
   const bool shadow = prop.kind == gmap_loop::Kind::Visual &&
     config.shadow_parameters && gmap_revisit_shadow::directory();
+  const bool calibration = shadow && gmap_revisit_shadow::calibration_enabled();
+  const bool consolidate = config.route == Route::ConsolidateOnly;
+  const bool adaptive = prop.kind == gmap_loop::Kind::Visual && !consolidate &&
+    config.adaptive_progress && config.shadow_parameters;
   gmap_revisit_shadow::RepnpFit shadow_fit;
   const auto log_failure = [&]() {
       if (!shadow) { return; }
@@ -424,7 +620,6 @@ CorrectionResult process_proposal_on_workspace(
       });
     };
 
-  const bool consolidate = config.route == Route::ConsolidateOnly;
   if (consolidate) {
     result.state = ProposalState::ConsolidationRejectedGeometry;
     result.consolidation.proposed = prop.inlier_landmark_ids.size();
@@ -482,6 +677,7 @@ CorrectionResult process_proposal_on_workspace(
       [&](LandmarkId lid) { return !gmap_landmark_id::contains_landmark(map, lid); });
   }
   const int idx_tip = static_cast<int>(map.KeyFDATA.size()) - 1;
+  const auto revalidation_start = calibration ? Clock::now() : Clock::time_point{};
   auto geom = compare_relevant_geometry(map, prop, idx_ref, config.reval);
   result.reval = geom.decision;
 
@@ -505,11 +701,38 @@ CorrectionResult process_proposal_on_workspace(
     if (!authoritative_repnp(
           map, prop, idx_ref, cam, prop.closing_kf.radius_uncertainty,
           config.xy_gate_m, config.reproj_thresh_px, new_pnp, new_t, rr,
-          shadow ? &shadow_fit : nullptr, consolidate ? &final_offsets : nullptr))
+          (shadow || adaptive) ? &shadow_fit : nullptr, consolidate ? &final_offsets : nullptr))
     {
       result.reason = rr;
       log_failure();
       return result;
+    }
+    // A4a: preserve consensus authorization — a materially changed re-PnP
+    // correction that no longer agrees relatively with the authorized native
+    // innovation must not silently commit.
+    if (prop.consensus_authorization) {
+      const auto & auth = *prop.consensus_authorization;
+      arma::vec::fixed<3> new_innovation =
+        new_pnp - map.KeyFDATA[static_cast<std::size_t>(idx_closing)].t_c2n;
+      new_innovation[2] = 0.;
+      arma::vec::fixed<3> prior = auth.authorized_innovation_xy;
+      prior[2] = 0.;
+      const double mag_new = arma::norm(new_innovation);
+      const double mag_prior = arma::norm(prior);
+      const bool neg_new = mag_new < auth.epsilon_mag_m;
+      const bool neg_prior = mag_prior < auth.epsilon_mag_m;
+      bool agrees = false;
+      if (neg_new && neg_prior) {
+        agrees = true;
+      } else if (!neg_new && !neg_prior) {
+        const double denom = std::max(mag_new, mag_prior);
+        agrees = denom > 0. && arma::norm(new_innovation - prior) / denom <= auth.tau_rel;
+      }
+      if (!agrees) {
+        result.reason = "consensus_authorization_invalidated_by_repnp";
+        log_failure();
+        return result;
+      }
     }
     t_loop = new_t;
     pnp_for_diag = new_pnp;
@@ -546,17 +769,17 @@ CorrectionResult process_proposal_on_workspace(
     }
   }
 
+  const double revalidation_ms = calibration ? ms_since(revalidation_start) : 0.;
   const int matched_for_shadow = shadow && prop.matched_historical_keyframe_id >= 0 ?
-    find_kf_index_by_id(map, static_cast<uint64_t>(prop.matched_historical_keyframe_id)) : -1;
-  if (shadow) {
-    const arma::vec::fixed<3> centre =
-      geom.decision == gmap_loop::RevalidationDecision::RequireRepnp ? pnp_for_diag :
-      arma::vec::fixed<3>(map.KeyFDATA[idx_ref].t_c2n - t_loop);
-    gmap_revisit_shadow::log_assessment(
-      map, prop, cam, *config.shadow_parameters, matched_for_shadow, idx_closing,
-      config.pose.update_z, centre, shadow_fit, result.reval, config.shadow_map_sequence,
-      config.shadow_map_lifetime, config.shadow_correction_epoch,
-      config.match.img_cols, config.match.img_rows);
+    find_kf_index_by_id(map, prop.matched_historical_keyframe_id) : -1;
+  if (shadow || adaptive) {
+    const arma::vec::fixed<3> centre = geom.decision == gmap_loop::RevalidationDecision::RequireRepnp ?
+      pnp_for_diag : arma::vec::fixed<3>(map.KeyFDATA[idx_ref].t_c2n - t_loop);
+    try {
+      assess_revalidated_visual(map, prop, cam, config, idx_closing, centre, shadow_fit, result);
+    } catch (...) {
+      if (adaptive) { result.adaptive_decision = gmap_adaptive_shadow::Decision{}; }
+    }
   }
 
   if (consolidate) {
@@ -588,11 +811,39 @@ CorrectionResult process_proposal_on_workspace(
     return result;
   }
 
+  const auto landmark_start = calibration ? Clock::now() : Clock::time_point{};
   gmap_graph_correction::apply_pose_slam_geometry(workspace, deltas, idx_opt);
+  const double landmark_ms = calibration ? ms_since(landmark_start) : 0.;
   const double graph_ms = shadow ? std::chrono::duration<double, std::milli>(
     std::chrono::steady_clock::now() - graph_start).count() : 0.;
   arma::vec::fixed<3> graph_centre;
   if (shadow) { graph_centre = workspace.KeyFDATA[idx_closing].t_c2n; }
+
+  struct GraphPose
+  {
+    std::size_t index;
+    arma::vec::fixed<3> camera;
+    arma::vec::fixed<3> body;
+  };
+  constexpr std::size_t calibration_pose_limit = 512;
+  std::vector<GraphPose> calibration_poses;
+  if (calibration) {
+    try {
+      calibration_poses.reserve(std::min(calibration_pose_limit, workspace.KeyFDATA.size()));
+      const auto capture = [&](std::size_t index) {
+          const auto & kf = workspace.KeyFDATA[index];
+          calibration_poses.push_back({index, kf.t_c2n, calibration_body_position(kf)});
+        };
+      capture(idx_closing);
+      for (std::size_t i = 0; i < workspace.KeyFDATA.size() &&
+        calibration_poses.size() < calibration_pose_limit; ++i)
+      {
+        if (i != static_cast<std::size_t>(idx_closing)) { capture(i); }
+      }
+    } catch (...) {
+      calibration_poses.clear();
+    }
+  }
 
   bool matching_ran = false;
   bool post_ba_accepted = false;
@@ -680,6 +931,55 @@ CorrectionResult process_proposal_on_workspace(
   result.match_ba_refine_ran = refine_ran;
   result.committed = true;
   result.state = gmap_loop::ProposalState::GlobalCommitted;
+  if (calibration) {
+    gmap_revisit_shadow::log("calibration_geometry", [&](auto & record) {
+      using namespace gmap_revisit_shadow;
+      provenance(record, prop);
+      record.put("revalidation_ms", revalidation_ms);
+      record.put("graph_optimization_ms", graph_ms - landmark_ms);
+      record.put("landmark_geometry_ms", landmark_ms);
+      record.put("map_keyframes", map.KeyFDATA.size());
+      record.put("pose_buffer_bytes", calibration_poses.capacity() * sizeof(GraphPose));
+      record.put("complete", calibration_poses.size() == map.KeyFDATA.size());
+      if (result.adaptive_feasibility) {
+        std::vector<uint64_t> insertable;
+        for (const auto id : result.adaptive_feasibility->insertable_ids) {
+          insertable.push_back(id.value);
+        }
+        record.put("hypothetical_insertable_landmarks", insertable);
+      }
+      const auto closing_owners = [](const KEYFRAME & kf) {
+          std::vector<uint64_t> ids;
+          for (const auto id : kf.Matched_landmark_ids) { ids.push_back(id.value); }
+          return ids;
+        };
+      record.put("closing_owners_pre", closing_owners(map.KeyFDATA[idx_closing]));
+      record.put("closing_owners_post", closing_owners(workspace.KeyFDATA[idx_closing_after]));
+      auto & rows = record.field("poses");
+      rows << '[';
+      const char * separator = "";
+      for (const auto & graph : calibration_poses) {
+        const auto & pre = map.KeyFDATA[graph.index];
+        const auto & post = workspace.KeyFDATA[graph.index];
+        if (pre.keyframe_id != post.keyframe_id) { continue; }
+        rows << separator;
+        separator = ",";
+        Object pose(rows);
+        pose.put("kf", pre.keyframe_id);
+        pose.put("source_time_ms", pre.source_stamp_valid && post.source_stamp_valid &&
+          pre.source_time_ms == post.source_time_ms ?
+          std::optional<long>{pre.source_time_ms} : std::nullopt);
+        pose.put("graph_scope", std::find(idx_opt.begin(), idx_opt.end(), graph.index) != idx_opt.end());
+        pose.put("pre_camera", xyz_array(pre.t_c2n));
+        pose.put("graph_camera", xyz_array(graph.camera));
+        pose.put("post_camera", xyz_array(post.t_c2n));
+        pose.put("pre_body", xyz_array(calibration_body_position(pre)));
+        pose.put("graph_body", xyz_array(graph.body));
+        pose.put("post_body", xyz_array(calibration_body_position(post)));
+      }
+      rows << ']';
+    });
+  }
   if (shadow) {
     gmap_revisit_shadow::log("workspace_outcome", [&](auto & record) {
       using namespace gmap_revisit_shadow;

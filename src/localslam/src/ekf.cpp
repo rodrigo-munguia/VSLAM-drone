@@ -1,6 +1,10 @@
 #include "ekf.hpp"
 #include "ls_pos_apply_policy.hpp"
 #include "dynamic_diag.hpp"
+#include "lc_test_a1_drift_inject.hpp"
+#include <cstdio>
+#include <cstdlib>
+#include <string>
 #include "../../common/Transforms/Euler_to_Ra2b.hpp"
 #include "../../common/Transforms/Ra2b_TO_Quat_a2b.hpp"
 #include "../../common/Transforms/AngleWrap.hpp"
@@ -582,6 +586,92 @@ EKF::PosDeltaApplyResult EKF::Update_pos_with_delta(
   NewRobotState_available = true;
   return out;
 }
+
+EKF::CoherentNavShiftResult EKF::apply_diagnostic_coherent_nav_xy_shift(
+  double dx, double dy)
+{
+  CoherentNavShiftResult out;
+  out.cam_x_before = x[7];
+  out.cam_y_before = x[8];
+  out.dx = dx;
+  out.dy = dy;
+  x[7] += dx;
+  x[8] += dy;
+  for (size_t i = 0; i < FeatsDATA.size(); ++i) {
+    const int idx_i = FeatsDATA[i].idx_i_state;
+    x[idx_i] += dx;
+    x[idx_i + 1] += dy;
+    FeatsDATA[i].AnchorState[0] += dx;
+    FeatsDATA[i].AnchorState[1] += dy;
+    FeatsDATA[i].CameraState[0] += dx;
+    FeatsDATA[i].CameraState[1] += dy;
+  }
+  for (size_t i = 0; i < AnchorsDATA.size(); ++i) {
+    AnchorsDATA[i].AnchorState[0] += dx;
+    AnchorsDATA[i].AnchorState[1] += dy;
+    AnchorsDATA[i].CameraState[0] += dx;
+    AnchorsDATA[i].CameraState[1] += dy;
+  }
+  out.applied = true;
+  NewRobotState_available = true;
+  return out;
+}
+
+bool EKF::maybe_apply_lc_test_a1(bool & fired_once)
+{
+  using localslam::lc_test_a1::Config;
+  using localslam::lc_test_a1::should_fire;
+  using localslam::lc_test_a1::State;
+  if (!PAR.Diagnostic_lc_a1_enabled || fired_once || !initialized) {
+    return false;
+  }
+  Config cfg;
+  cfg.enabled = true;
+  cfg.dx = PAR.Diagnostic_lc_a1_dx;
+  cfg.dy = PAR.Diagnostic_lc_a1_dy;
+  cfg.trigger_x = PAR.Diagnostic_lc_a1_trigger_x;
+  cfg.trigger_y = PAR.Diagnostic_lc_a1_trigger_y;
+  cfg.trigger_radius_m = PAR.Diagnostic_lc_a1_trigger_radius_m;
+  cfg.min_travel_x_m = PAR.Diagnostic_lc_a1_min_travel_x_m;
+  State st;
+  st.fired = fired_once;
+  if (!should_fire(st, x[7], x[8], cfg)) {
+    return false;
+  }
+  const auto applied = apply_diagnostic_coherent_nav_xy_shift(cfg.dx, cfg.dy);
+  fired_once = true;
+  std::fprintf(
+    stderr,
+    "LC-TEST-A1 coherent nav shift at corner xy=(%.3f,%.3f) dx=%.3f dy=%.3f "
+    "feats=%zu anchors=%zu kf_id=%llu\n",
+  st.observed_x,
+  st.observed_y,
+  applied.dx,
+  applied.dy,
+  FeatsDATA.size(),
+  AnchorsDATA.size(),
+  static_cast<unsigned long long>(last_generated_keyframe_id()));
+  const char * log_dir = std::getenv("GSLAM_LC_TEST_A1_LOG_DIR");
+  if (log_dir != nullptr && log_dir[0] != '\0') {
+    const auto path = std::string(log_dir) + "/lc_test_a1_inject.json";
+    FILE * fh = std::fopen(path.c_str(), "w");
+    if (fh != nullptr) {
+      std::fprintf(
+        fh,
+        "{\"observed_x\":%.6f,\"observed_y\":%.6f,\"dx\":%.6f,\"dy\":%.6f,"
+        "\"cam_x_before\":%.6f,\"cam_y_before\":%.6f}\n",
+        st.observed_x,
+        st.observed_y,
+        applied.dx,
+        applied.dy,
+        applied.cam_x_before,
+        applied.cam_y_before);
+      std::fclose(fh);
+    }
+  }
+  return true;
+}
+
 //--------------------------------------
 void EKF::SetCompute_Pc_flag(bool state)
 {
