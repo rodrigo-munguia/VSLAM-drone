@@ -96,6 +96,23 @@ find_package(Eigen3 REQUIRED)
 find_package(Boost REQUIRED)
 
 find_package(GTSAM QUIET)
+if(GTSAM_FOUND AND DEFINED GTSAM_DIR)
+  # GTSAM_DIR is <prefix>/lib/cmake/GTSAM. Tests and the component must find
+  # libgtsam and libmetis-gtsam without a caller LD_LIBRARY_PATH.
+  get_filename_component(_gtsam_libdir "${GTSAM_DIR}/../.." ABSOLUTE)
+  if(EXISTS "${_gtsam_libdir}/libgtsam.so.4" OR EXISTS "${_gtsam_libdir}/libgtsam.so")
+    list(APPEND CMAKE_BUILD_RPATH "${_gtsam_libdir}")
+    list(APPEND CMAKE_INSTALL_RPATH "${_gtsam_libdir}")
+    set(CMAKE_BUILD_WITH_INSTALL_RPATH FALSE)
+    # libgtsam NEEDs libmetis-gtsam with no RPATH of its own. DT_RUNPATH on
+    # the test binary is not searched for that transitive dependency;
+    # DT_RPATH is. --disable-new-dtags is not a machine-specific path.
+    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -Wl,--disable-new-dtags")
+    set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -Wl,--disable-new-dtags")
+    message(STATUS "globalslam: GTSAM runtime RPATH ${_gtsam_libdir}")
+  endif()
+endif()
+
 if(NOT GTSAM_FOUND)
   message(FATAL_ERROR [[
 globalslam: GTSAM is required to build the runtime component

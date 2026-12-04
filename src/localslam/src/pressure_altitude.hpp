@@ -60,6 +60,7 @@
 
 #include "builtin_interfaces/msg/time.hpp"
 #include "sensor_msgs/msg/fluid_pressure.hpp"
+#include "timestamp.hpp"
 
 namespace localslam
 {
@@ -142,12 +143,12 @@ struct RelativeAltObs
 {
   double altitude{0.0};
   long int time{0};
+  TimestampNs time_ns{};
 };
 
 inline long int stamp_to_ms(const builtin_interfaces::msg::Time & stamp)
 {
-  return static_cast<long int>(stamp.sec) * 1000L +
-         static_cast<long int>(stamp.nanosec) / 1000000L;
+  return ::TimestampNs::FromRos(stamp).to_ms();
 }
 
 struct ConvertResult
@@ -271,7 +272,8 @@ public:
     out.h_rel_m = h_rel;
     out.latched_new_reference = latched;
     out.alt.altitude = h_rel;
-    out.alt.time = stamp_to_ms(msg.header.stamp);
+    out.alt.time_ns = ::TimestampNs::FromRos(msg.header.stamp);
+    out.alt.time = out.alt.time_ns.to_ms();
     out.ok = true;
     (void)has_ref;
     return out;

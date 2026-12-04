@@ -15,6 +15,7 @@ Get data from data base
 #include <algorithm>
 #include <sstream>
 #include <armadillo>
+#include "timestamp.hpp"
 //#include "parameters.hpp"
 
 using namespace std;
@@ -25,7 +26,8 @@ using namespace cv;
 // gps data
 struct GPS
 {
-   long int time;
+   long int time{0};
+   TimestampNs time_ns{};  // TIME-B1 acquisition precision
    double lat;
    double lon;
    double alt;
@@ -35,14 +37,16 @@ struct GPS
 // barometer (raw) data
 struct BAR 
 {
-    long int time;
+    long int time{0};
+    TimestampNs time_ns{};
     double pressure;
     double temp;
 };
 // Altitude  data
 struct ALT
 {
-    long int time;
+    long int time{0};
+    TimestampNs time_ns{};
     double altitude; //  (meters)
 };
 
@@ -50,7 +54,8 @@ struct ALT
 // Range (sonar) data
 struct RANGE
 {
-    long int time;
+    long int time{0};
+    TimestampNs time_ns{};
     double range;
     double volt;
 };
@@ -58,7 +63,8 @@ struct RANGE
 // Visual data
 struct FRAME
 {
-    long int time;
+    long int time{0};
+    TimestampNs time_ns{};
     string image_file;
     cv::Mat image;
     double range;
@@ -67,7 +73,8 @@ struct FRAME
 
 struct ATT
 {
-    long int time;
+    long int time{0};
+    TimestampNs time_ns{};
     float roll; //  
     float pitch;
     float yaw;
@@ -75,7 +82,8 @@ struct ATT
 
 struct SPD
 {
-    long int time;
+    long int time{0};
+    TimestampNs time_ns{};
     float speedX; //  
     float speedY;
     float speedZ;
@@ -83,14 +91,16 @@ struct SPD
 
 struct ODOD
 {
-    long int time;
+    long int time{0};
+    TimestampNs time_ns{};
     int TicksRight;
     int TicksLeft;
 };
 
 struct ODOV
 {
-    long int time;
+    long int time{0};
+    TimestampNs time_ns{};
     float linear_vel;
     float angular_vel;
     
@@ -98,28 +108,75 @@ struct ODOV
 
 struct RANGETOBASE
 {
-    long int time;
+    long int time{0};
+    TimestampNs time_ns{};
     double range; //  (meters)
 };
 
-
+/** Assign legacy ms + ns acquisition fields together. */
+inline void assign_acquisition_time(long int & ms, TimestampNs & ns, TimestampNs t)
+{
+  ns = t;
+  ms = t.valid ? t.to_ms() : 0;
+}
 
 // struct for storing data from sensors
 struct DATA
 {   
-    string data_type;     
-    long int time;
-    GPS gps;
-    BAR bar;
-    RANGE range;
-    FRAME frame;
-    ALT alt;
-    ATT att;
-    SPD spd;
-    ODOD odod;
-    ODOV odov;
-    RANGETOBASE rangetobase;
+   string data_type;
+   long int time{0};           // legacy ms (compatibility)
+   TimestampNs time_ns{};      // TIME-B1 full-precision acquisition time
+   GPS gps;
+   BAR bar;
+   RANGE range;
+   FRAME frame;
+   ALT alt;
+   ATT att;
+   SPD spd;
+   ODOD odod;
+   ODOV odov;
+   RANGETOBASE rangetobase;
 };
+
+/** Prefer modality time_ns when valid; else DATA.time_ns; else FromMs(DATA.time). */
+inline TimestampNs data_acquisition_time(const DATA & dat)
+{
+  if (dat.data_type == "frame" && dat.frame.time_ns.valid) {
+    return dat.frame.time_ns;
+  }
+  if (dat.data_type == "attitude" && dat.att.time_ns.valid) {
+    return dat.att.time_ns;
+  }
+  if (dat.data_type == "alt" && dat.alt.time_ns.valid) {
+    return dat.alt.time_ns;
+  }
+  if (dat.data_type == "range" && dat.range.time_ns.valid) {
+    return dat.range.time_ns;
+  }
+  if (dat.data_type == "speed" && dat.spd.time_ns.valid) {
+    return dat.spd.time_ns;
+  }
+  if (dat.data_type == "rangetobase" && dat.rangetobase.time_ns.valid) {
+    return dat.rangetobase.time_ns;
+  }
+  if (dat.data_type == "odometry_diff" && dat.odod.time_ns.valid) {
+    return dat.odod.time_ns;
+  }
+  if (dat.data_type == "odometry_vw" && dat.odov.time_ns.valid) {
+    return dat.odov.time_ns;
+  }
+  if (dat.data_type == "gps" && dat.gps.time_ns.valid) {
+    return dat.gps.time_ns;
+  }
+  if (dat.time_ns.valid) {
+    return dat.time_ns;
+  }
+  // Ms-only fallback: treat carried ms as valid (including zero) when data_type set.
+  if (!dat.data_type.empty() && dat.data_type != "null") {
+    return TimestampNs::FromMs(dat.time);
+  }
+  return TimestampNs::Invalid();
+}
 
 struct POINT3d
 {

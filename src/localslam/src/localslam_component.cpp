@@ -15,8 +15,13 @@
 #include "localslam_component.hpp"
 #include "visual_profile.hpp"
 #include "dynamic_diag.hpp"
+#include "time_diag.hpp"
+#include "timestamp.hpp"
+#include "meas_time_config.hpp"
+#include "post_cycle_publish.hpp"
 
 #include <chrono>
+#include <cmath>
 #include <cstdlib>
 #include <iostream>
 #include <memory>
@@ -320,12 +325,241 @@ EKFslam::~EKFslam()
 { 
   ekf_thread_loop_run = false; // for leaving the main ekf loop
   ekf_loop_.join();
+  if (time_diag::enabled()) {
+    time_diag::write_summary();
+  }
 }
 //-----------------------------------------------------------------------------
 
+bool EKFslam::should_publish_regular_output(const EKF & ekf) const
+{
+  if (!uses_timestamp_driven_estimator(PAR) || !ekf.state_time_authoritative()) {
+    return true;
+  }
+  if (PAR.Max_freq_output <= 0) {
+    return true;
+  }
+  if (last_regular_output_state_ns_ < 0) {
+    return true;
+  }
+  const TimestampNs last_out{last_regular_output_state_ns_, true};
+  const double dt_since = timestamp_delta_seconds(ekf.state_time(), last_out);
+  const double dt_nom = 1.0 / static_cast<double>(PAR.Max_freq_output);
+  return dt_since + 1e-12 >= dt_nom;
+}
+
+/** Unmigrated odometry process models: getData + ekf_step (legacy worker). */
+bool EKFslam::run_odometry_model_cycle(EKF & ekf, DATA & dat)
+{
+  dat = getData();
+  if (time_diag::enabled()) {
+    time_diag::record_ekf_loop_step(true, dat.data_type.c_str());
+  }
+  ekf.ekf_step(dat);
+  (void)ekf.maybe_apply_lc_test_a1(lc_test_a1_fired_);
+  if (ekf.consume_altitude_home_latched_event()) {
+    publish_estimator_reference_from_ekf(ekf, dat);
+  }
+  const bool progressed =
+    ekf.new_robot_state_pending() || !dat.data_type.empty();
+  if (!progressed && time_diag::enabled()) {
+    time_diag::record_empty_poll();
+  }
+  return progressed;
+}
+
+/**
+ * One regular prediction-correction cycle (UAV noise_driven).
+ *
+ * Logical time is ROS time (hardware or /clock). When due, the cycle
+ * window ends at that logical instant. Measurements with acquisition
+ * time in (t_state, cycle_end] may correct at most once per modality.
+ * State is then predicted to cycle_end so t_state tracks physical time
+ * even when no measurement arrived.
+ */
+bool EKFslam::run_regular_ekf_cycle(EKF & ekf, DATA & dat)
+{
+  dat = DATA{};
+
+  if (!uses_timestamp_driven_estimator(PAR)) {
+    // Odometry process models (not on the timestamp-driven cycle).
+    return run_odometry_model_cycle(ekf, dat);
+  }
+
+  bool logical_ok = false;
+  const TimestampNs logical_raw = read_logical_physical_time_ns(logical_ok);
+  if (!logical_ok) {
+    if (time_diag::enabled()) {
+      time_diag::record_meas_b3e_invalid_logical_clock();
+      time_diag::record_empty_poll();
+    }
+    return false;
+  }
+
+  if (time_diag::enabled() && ekf.state_time_authoritative()) {
+    time_diag::record_state_age_logical_vs_authoritative(
+      logical_raw.ns, ekf.state_time().ns);
+  }
+
+  if (!ekf.regular_cycle_is_due(logical_raw)) {
+    if (time_diag::enabled()) {
+      time_diag::record_empty_poll();
+    }
+    return false;
+  }
+
+  // Gap is a reject-or-integrate decision on the original elapsed interval.
+  // Do not clamp cycle_end to Pred_meas_max_gap_s: that would hide a
+  // discontinuity by integrating only the first allowed seconds.
+  const double dt_avail =
+    timestamp_delta_seconds(logical_raw, ekf.state_time());
+  if (!std::isfinite(dt_avail) || dt_avail <= 0.0) {
+    return false;
+  }
+  if (dt_avail > PAR.Pred_meas_max_gap_s + 1e-12) {
+    if (time_diag::enabled()) {
+      time_diag::record_meas_b3e_skipped_gap_too_large();
+    }
+    return false;
+  }
+  const TimestampNs cycle_end = logical_raw;
+  const int64_t cycle_end_ns = cycle_end.ns;
+
+  std::unordered_set<std::string> excluded_modalities;
+  constexpr int kModalityBudget = 16;
+  bool positive_time_propagation = false;
+
+  for (int pass = 0; pass < kModalityBudget; ++pass) {
+    DATA step_dat =
+      getDataBoundedCorrection(excluded_modalities, cycle_end_ns);
+    if (step_dat.data_type.empty()) {
+      break;
+    }
+    const TimestampNs meas_t = data_acquisition_time(step_dat);
+    if (meas_t.valid && meas_t.ns > cycle_end_ns) {
+      break;
+    }
+    if (step_dat.data_type == "null") {
+      continue;
+    }
+
+    if (meas_t.valid && meas_t.ns > ekf.state_time().ns) {
+      const TimestampNs align_target{meas_t.ns, true};
+      const auto align_pred =
+        ekf.propagate_authoritative_state_to_time(align_target);
+      if (!align_pred.executed) {
+        return false;
+      }
+      positive_time_propagation = true;
+    }
+
+    if (time_diag::enabled()) {
+      time_diag::record_ekf_loop_step(true, step_dat.data_type.c_str());
+    }
+    ekf.ekf_step(step_dat);
+    excluded_modalities.insert(step_dat.data_type);
+    dat = step_dat;
+    (void)ekf.maybe_apply_lc_test_a1(lc_test_a1_fired_);
+    if (ekf.consume_altitude_home_latched_event()) {
+      publish_estimator_reference_from_ekf(ekf, step_dat);
+    }
+  }
+
+  if (ekf.state_time().ns < cycle_end_ns) {
+    const auto tail_pred = ekf.propagate_authoritative_state_to_time(cycle_end);
+    if (!tail_pred.executed) {
+      return false;
+    }
+    positive_time_propagation = true;
+    if (time_diag::enabled()) {
+      time_diag::record_ekf_loop_step(true, "regular_cycle_tail_predict");
+    }
+  }
+
+  if (!positive_time_propagation) {
+    return false;
+  }
+
+  if (time_diag::enabled()) {
+    time_diag::record_regular_ekf_cycle_completed();
+  }
+  return true;
+}
+
+void EKFslam::publish_regular_state(EKF & ekf)
+{
+  arma::vec::fixed<13> x_r;
+  arma::mat::fixed<13, 13> P_r;
+  double radius_uncertainty = 0.0;
+  if (!ekf.get_RobotStateSnapshot(x_r, P_r, radius_uncertainty)) {
+    return;
+  }
+  pub_robot_state(x_r, radius_uncertainty);
+  if (ekf.state_time_authoritative()) {
+    pub_odometry(x_r, P_r, ekf.state_time());
+  } else {
+    pub_odometry(x_r, P_r);
+  }
+}
+
+void EKFslam::publish_visual_outputs_if_available(EKF & ekf)
+{
+  if (!ekf.consume_visual_update_executed()) {
+    return;
+  }
+  LOCALSLAM_DATA lslam_data = ekf.get_lslam_data();
+  if (!lslam_data.map_state.empty() || !lslam_data.map_anchors.empty()) {
+    map_has_visual_state_ = true;
+  }
+  pub_lslam_Data(lslam_data);
+  pub_landmarks_from_lslam(lslam_data);
+}
+
+void EKFslam::publish_keyframes_if_generated(EKF & ekf)
+{
+  KEYFRAME KF;
+  if (ekf.get_KeyFrame(KF)) {
+    pub_kf(KF);
+  }
+  KEYFRAME KFCL;
+  if (ekf.get_KeyFrameCL(KFCL)) {
+    pub_kf_cl(KFCL);
+  }
+}
+
+/**
+ * Regular state (odom/path) is throttled to Max_freq_output.
+ * Visual map and keyframes follow what this cycle actually produced, not
+ * the last measurement type. Keyframe snapshots stay the ones captured at
+ * selection; later corrections in the same cycle do not rewrite them.
+ */
+void EKFslam::execute_post_cycle_publications(EKF & ekf)
+{
+  const localslam::PostCyclePublishPlan plan =
+    localslam::plan_post_cycle_publications(
+      true,
+      should_publish_regular_output(ekf),
+      ekf.visual_update_executed(),
+      ekf.keyframe_pending(),
+      ekf.keyframe_cl_pending());
+  if (plan.regular_state) {
+    publish_regular_state(ekf);
+    if (ekf.state_time_authoritative()) {
+      last_regular_output_state_ns_ = ekf.state_time().ns;
+    }
+  }
+  if (plan.visual_map) {
+    publish_visual_outputs_if_available(ekf);
+  }
+  if (plan.keyframe || plan.keyframe_cl) {
+    publish_keyframes_if_generated(ekf);
+  }
+}
 
 //------------------------------------------------------------------------
-//  Main EKF slam loop (this function runs in a separate thread)
+// Single estimation worker. Owns all EKF state mutation:
+// disable/enable, init, regular cycles, GlobalSLAM pose apply, reset, shutdown.
+// Callbacks only enqueue measurements under mutex_dat (short critical section).
 void EKFslam::EKF_LOOP()
 {
   
@@ -373,6 +607,9 @@ void EKFslam::EKF_LOOP()
             clear_and_publish_path();
             pub_empty_landmarks();
             map_has_visual_state_ = false;
+            time_diag::on_reset();
+            last_regular_output_state_ns_ = -1;
+            clear_measurement_ingress_state();
           }      
         mutex_init_system.unlock();
 
@@ -396,7 +633,13 @@ void EKFslam::EKF_LOOP()
       if (ekf.get_ekf_initialized_state() == false)
         {   
             // Initialize system state
-            dat = getData();
+            dat = PAR.Attitude_update ? getDataForInit() : getData();
+            if (time_diag::enabled()) {
+              if (dat.data_type.empty()) {
+                time_diag::record_empty_poll();
+              }
+              time_diag::record_ekf_loop_step(false, dat.data_type.c_str());
+            }
             const bool was_init = ekf.get_ekf_initialized_state();
             ekf.system_init(dat);
             if (!was_init && ekf.get_ekf_initialized_state()) {
@@ -408,6 +651,7 @@ void EKFslam::EKF_LOOP()
               }
               last_published_correction_id_ = 0;
               ekf.set_reference_identity(estimator_session_id_, estimator_epoch_id_);
+              ekf.latch_authoritative_state_time_after_init(dat);
               epoch_heading_time_ms_ =
                 (dat.att.time != 0) ? dat.att.time : dat.time;
               epoch_yaw_at_home_ = ekf.get_yaw_at_home();
@@ -415,58 +659,12 @@ void EKFslam::EKF_LOOP()
             }
         }
       else
-        {          
-            //--------------------            
-            dat = getData();  // get data from dataset/actual robot           
-            
-            ekf.ekf_step(dat); // perform a filter step
-            (void)ekf.maybe_apply_lc_test_a1(lc_test_a1_fired_);
-            if (ekf.consume_altitude_home_latched_event()) {
-              publish_estimator_reference_from_ekf(ekf, dat);
+        {
+            const bool cycle_progress = run_regular_ekf_cycle(ekf, dat);
+            if (cycle_progress) {
+              execute_post_cycle_publications(ekf);
             }
-            
-            //------- after ekf step publish stuff!!! --------------------------------------
-                // Consistent snapshot: custom Robotstate + standard ~/odometry
-                arma::vec::fixed<13> x_r;
-                arma::mat::fixed<13, 13> P_r;
-                double radius_uncertainty;
-                if (ekf.get_RobotStateSnapshot(x_r, P_r, radius_uncertainty) == true)
-                {
-                  pub_robot_state(x_r, radius_uncertainty);
-                  pub_odometry(x_r, P_r);
-                }
 
-                if (dat.data_type == "frame")
-                {
-                  // for each frame check if there is a new Key Frame available
-                  KEYFRAME KF;
-                  if(ekf.get_KeyFrame(KF) == true)
-                  {
-                    // publish keyframe for global mapping process
-                    pub_kf(KF);
-                  } 
-                  KEYFRAME KFCL;
-                  if(ekf.get_KeyFrameCL(KFCL) == true)
-                  {
-                    // publish "intermediate" keyframe for closing-loop process
-                    pub_kf_cl(KFCL);
-                  }
-                    // publish local slam data (custom + A4 PointCloud2)
-                    LOCALSLAM_DATA lslam_data;
-                    lslam_data = ekf.get_lslam_data();
-                    if (!lslam_data.map_state.empty() ||
-                      !lslam_data.map_anchors.empty())
-                    {
-                      map_has_visual_state_ = true;
-                    }
-                    pub_lslam_Data(lslam_data);
-                    pub_landmarks_from_lslam(lslam_data);
-                }
-                //LOCALSLAM_DATA lslam_data;
-                //    lslam_data = ekf.get_lslam_data();
-                //pub_lslam_Data(lslam_data);
-             //-------------end publish data ----------------------------------------
-             
              // -- apply queued Global SLAM Δ (re-validate identity under lock)
              bool publish_correction_notice = false;
              interfaces::msg::CorrectionApplied corr_notice;
@@ -549,7 +747,11 @@ void EKFslam::EKF_LOOP()
                      uint64_t snap_seq = 0;
                      if (ekf.get_RobotStateSnapshot(x_corr, P_corr, ru_corr)) {
                        pub_robot_state(x_corr, ru_corr);
-                       snap_seq = pub_odometry(x_corr, P_corr);
+                       if (ekf.state_time_authoritative()) {
+                         snap_seq = pub_odometry(x_corr, P_corr, ekf.state_time());
+                       } else {
+                         snap_seq = pub_odometry(x_corr, P_corr);
+                       }
                      }
                      corr_notice.header.stamp = this->get_clock()->now();
                      corr_notice.header.frame_id = PAR.Odometry_frame_id;
@@ -635,8 +837,21 @@ void EKFslam::EKF_LOOP()
             localslam::dynamic_diag::flush();
           }
         }
+        if (localslam::time_diag::enabled()) {
+          localslam::time_diag::maybe_periodic_flush();
+        }
 
-        std::this_thread::sleep_for(std::chrono::milliseconds(1)); // sleep a short period of time to save proccesor use
+        if (!ekf_s_l_r) {
+          std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        } else if (
+          uses_timestamp_driven_estimator(PAR) &&
+          ekf.get_ekf_initialized_state() && !has_measurement_ingress_pending())
+        {
+          // Known cost: enabled-worker polling with yield (no arbitrary sleep).
+          std::this_thread::yield();
+        } else if (!uses_timestamp_driven_estimator(PAR)) {
+          std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
 
     } // while(ekf.run == true)    
 
@@ -696,7 +911,8 @@ void EKFslam::pub_robot_state(arma::vec::fixed<13> &x_r, double &radius_uncertai
 
 uint64_t EKFslam::pub_odometry(
   const arma::vec::fixed<13> & x_r,
-  const arma::mat::fixed<13, 13> & P_r)
+  const arma::mat::fixed<13, 13> & P_r,
+  const TimestampNs & physical_state_time)
 {
   double x[13];
   double Prm[13 * 13];
@@ -718,11 +934,14 @@ uint64_t EKFslam::pub_odometry(
   const uint64_t snapshot_seq = next_odometry_snapshot_seq_++;
   last_odometry_snapshot_seq_ = snapshot_seq;
   // One stamp shared by Odometry and OdometryMeta (association uses snapshot_seq).
-  const builtin_interfaces::msg::Time stamp = this->get_clock()->now();
+  builtin_interfaces::msg::Time stamp;
+  if (physical_state_time.valid) {
+    stamp = physical_state_time.to_ros();
+  } else {
+    stamp = this->get_clock()->now();
+  }
 
   nav_msgs::msg::Odometry msg;
-  // Publication-time stamp on the configured ROS clock (sim or system).
-  // Prediction remains wall-clock-driven; this is not a measurement epoch.
   msg.header.stamp = stamp;
   msg.header.frame_id = PAR.Odometry_frame_id;
   msg.child_frame_id = PAR.Odometry_child_frame_id;
@@ -749,6 +968,7 @@ uint64_t EKFslam::pub_odometry(
   }
 
   pub_odometry_->publish(msg);
+  time_diag::record_odometry_publish();
 
   if (pub_odometry_meta_) {
     interfaces::msg::OdometryMeta meta;
@@ -1090,6 +1310,8 @@ void EKFslam::pub_kf_cl(KEYFRAME &KF)
   auto message = interfaces::msg::Kf();
   fill_kf_message(message, KF);
   pub_kf_cl_->publish(message);
+  time_diag::record_keyframe_publish(
+    KF.source_stamp_valid, KF.source_time_ms);
 }
 
 //--------------------------------------------------------------------------------------------------------------
@@ -1100,6 +1322,8 @@ void EKFslam::pub_kf(KEYFRAME &KF)
   auto message = interfaces::msg::Kf();
   fill_kf_message(message, KF);
   pub_kf_->publish(message);
+  time_diag::record_keyframe_publish(
+    KF.source_stamp_valid, KF.source_time_ms);
 }
 //------------------------------------------------------------------------------------------------------------------------------
 void EKFslam::Handle_pos_update_service(
@@ -1250,9 +1474,18 @@ void EKFslam::Handle_pos_update_service(
 //-----------------------------------------------------------------------------------------------------------------------------
 void EKFslam::set_ekf_steps_running(bool running)
 {
+  bool was_running = false;
   mutex_ekf_run.lock();
+  was_running = ekf_steps_loop_run;
   ekf_steps_loop_run = running;
   mutex_ekf_run.unlock();
+  if (running && !was_running) {
+    if (uses_timestamp_driven_estimator(PAR)) {
+      clear_measurement_ingress_state();
+      time_diag::record_meas_b3_enable_buffer_clear();
+    }
+  }
+  time_diag::on_enable_transition(running);
 }
 
 void EKFslam::request_ekf_reinit()

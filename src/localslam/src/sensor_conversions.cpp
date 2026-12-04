@@ -23,8 +23,7 @@ bool quaternion_usable(
 
 long int stamp_to_ms(const builtin_interfaces::msg::Time & stamp)
 {
-  return static_cast<long int>(stamp.sec) * 1000L +
-         static_cast<long int>(stamp.nanosec) / 1000000L;
+  return ::TimestampNs::FromRos(stamp).to_ms();
 }
 
 bool imu_to_internal_att(const sensor_msgs::msg::Imu & msg, AttObs & att_out)
@@ -52,7 +51,8 @@ bool imu_to_internal_att(const sensor_msgs::msg::Imu & msg, AttObs & att_out)
   att_out.roll = static_cast<float>(i_roll);
   att_out.pitch = static_cast<float>(i_pitch);
   att_out.yaw = static_cast<float>(i_yaw);
-  att_out.time = stamp_to_ms(msg.header.stamp);
+  att_out.time_ns = ::TimestampNs::FromRos(msg.header.stamp);
+  att_out.time = att_out.time_ns.to_ms();
   return true;
 }
 
@@ -70,7 +70,8 @@ bool body_twist_to_internal_spd(
   spd_out.speedX = static_cast<float>(ix);
   spd_out.speedY = static_cast<float>(iy);
   spd_out.speedZ = static_cast<float>(iz);
-  spd_out.time = stamp_to_ms(msg.header.stamp);
+  spd_out.time_ns = ::TimestampNs::FromRos(msg.header.stamp);
+  spd_out.time = spd_out.time_ns.to_ms();
   return true;
 }
 
@@ -82,7 +83,8 @@ bool mavros_relative_to_internal_alt(
     return false;
   }
   alt_out.altitude = relative;
-  alt_out.time = stamp_to_ms(msg.header.stamp);
+  alt_out.time_ns = ::TimestampNs::FromRos(msg.header.stamp);
+  alt_out.time = alt_out.time_ns.to_ms();
   return true;
 }
 
@@ -106,7 +108,8 @@ bool range_msg_to_internal_range(
   }
   range_out.range = r;
   range_out.volt = 0.0;
-  range_out.time = stamp_to_ms(msg.header.stamp);
+  range_out.time_ns = ::TimestampNs::FromRos(msg.header.stamp);
+  range_out.time = range_out.time_ns.to_ms();
   return true;
 }
 

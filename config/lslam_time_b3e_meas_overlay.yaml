@@ -1,0 +1,14 @@
+# HISTORICAL TIME-* experiment overlay. Production LocalSLAM is already
+# timestamp-driven (TIME-D1). Prefer config/quad_params*.yaml.
+# Leftover keys must be measurement/latest_value/false or node init throws.
+# Overlay for LSLAM-TIME-B3e (latest-value + prediction-only).
+/lslam:
+  ros__parameters:
+    Prediction_time_source: measurement
+    Prediction_model: noise_driven
+    Prediction_only_enable: false
+    Measurement_ingress_mode: latest_value
+    Time_diag_enable: true
+    Meas_reorder_window_ms: 0
+    Attitude_meas_min_interval_ms: 20.0
+    Max_freq_output: 33

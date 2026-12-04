@@ -10,6 +10,7 @@
 // Visual update for euler-robot state vector
 void EKF::Visual_update_e(FRAME *frame)
 {
+   visual_update_executed_ = true;
    using clock = std::chrono::steady_clock;
    const bool prof = localslam::visual_profile::enabled();
    const auto t_all = clock::now();

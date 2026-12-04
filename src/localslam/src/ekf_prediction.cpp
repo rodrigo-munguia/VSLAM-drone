@@ -1,33 +1,9 @@
 #include "ekf.hpp"
-//#include "Jac_noise_driven_model.cpp"
 #include "ekf_Jacobians.hpp"
 #include "../../common/Transforms/Euler_to_Ra2b.hpp"
 
+typedef std::vector<double> vec_t;
 
-//void Jac_quat_noise_driven_model2(const double x[13], double delta_t, const double k[2],double JFx[169], double JFu[78]);    
-//void Jac_euler_noise_driven_model(arma::vec& x, double delta_t, double Tau_r, double Tau_p, arma::mat::fixed<13,13>& Jfx, arma::mat::fixed<13,6>& Jfu);
-  
-
-    
-  typedef std::vector<double> vec_t;      
-
-void EKF::prediction(double delta_t)
-{
-  /*
-    if(PAR.Prediction_model == "noise_driven")
-    {
-        //prediction_noise_driven(delta_t);
-        prediction_euler_noise_driven(delta_t);
-    }
-    else if(PAR.Prediction_model == "differential_robot")
-    {
-
-        prediction_euler_differential_robot(delta_t);
-
-    }
- */
-
-} 
 
 //--------------------------------------------------------------------------------------------
 /*
@@ -45,6 +21,8 @@ void EKF::prediction(double delta_t)
 % x(10:12)= [v_x v_y v_z]  -> Velocity in body coordinate frame.
 */
 
+// NEEDS TIMING UPDATE: odometry_vw_robot is not on the timestamp-driven
+// regular cycle. Do not remove; migrate later if this model is reused.
 void EKF::prediction_euler_odometry_vw_robot(ODOV &odov)
 {
     double delta_t = PAR.Robot_odo_delta_t;
@@ -53,8 +31,6 @@ void EKF::prediction_euler_odometry_vw_robot(ODOV &odov)
     double sigma_a = PAR.Sigma_a;
     double Tau_r = PAR.Tau_r;
     double Tau_p = PAR.Tau_p;
-    double kr = 1/Tau_r;
-    double kp = 1/Tau_p; 
 
     // Attitude Equations
     double phi = x[1];
@@ -127,8 +103,6 @@ void EKF::prediction_euler_odometry_vw_robot(ODOV &odov)
     {
         
         P(arma::span(0,12),arma::span(0,12)) = Jfx*P(arma::span(0,12),arma::span(0,12))*Jfx.t() + Jfu*U*Jfu.t();
-        //P(arma::span(0,12),arma::span(0,12)) = Jfx*P(arma::span(0,12),arma::span(0,12))*Jfx.t() + U;
-        int q = 10;
     }
 
     
@@ -137,6 +111,8 @@ void EKF::prediction_euler_odometry_vw_robot(ODOV &odov)
 
 }
 //-------------------------------------------------------------
+// NEEDS TIMING UPDATE: differential_robot is not on the timestamp-driven
+// regular cycle. Do not remove; migrate later if this model is reused.
 void EKF::prediction_euler_differential_robot(ODOD &odod)
 {   
     double delta_t = PAR.Robot_diff_Delta_t;
@@ -150,14 +126,6 @@ void EKF::prediction_euler_differential_robot(ODOD &odod)
 
     double v_x = (r/2)*(w_r + w_l);
     double w_z = (r/L)*(w_l - w_r);
-
-   
-    double sigma_w = PAR.Sigma_w;
-    double sigma_a = PAR.Sigma_a;
-    double Tau_r = PAR.Tau_r;
-    double Tau_p = PAR.Tau_p;
-    double kr = 1/Tau_r;
-    double kp = 1/Tau_p; 
 
     // Attitude Equations
     double phi = x[1];
@@ -240,14 +208,21 @@ void EKF::prediction_euler_differential_robot(ODOD &odod)
        
     }
 
-     //cout << "x, std: " << sqrt(P(7,7)) << " y, std: " << sqrt(P(8,8)) <<  endl;
-     int q = 10;
-
-
 }
 
 
 //-----------------------------------------------------------------------------
+// UAV euler noise-driven process (production). State layout:
+//   x(0) unused; x(1:3) Euler φ,θ,ψ [rad] nav←body;
+//   x(4:6) body rates ω_b [rad/s]; x(7:9) position p_n [m];
+//   x(10:12) body velocity v_b [m/s].
+// Discrete step (Δt = numerical substep ≤ Pred_dt_max):
+//   [φ θ ψ] += R_b2e(φ,θ) ω_b Δt
+//   ω_b += -(1/Tau_r) ω_b Δt
+//   p_n += R_r2n v_b Δt
+//   v_b += -(1/Tau_p) v_b Δt
+// Covariance: P_rr := Jfx P_rr Jfx^T + Jfu U Jfu^T
+//   U = blkdiag((σ_w Δt)^2 I_3, (σ_a Δt)^2 I_3)
 void EKF::prediction_euler_noise_driven(double delta_t)
 {
 
@@ -315,8 +290,6 @@ void EKF::prediction_euler_noise_driven(double delta_t)
     {
         
         P(arma::span(0,12),arma::span(0,12)) = Jfx*P(arma::span(0,12),arma::span(0,12))*Jfx.t() + Jfu*U*Jfu.t();
-        //P(arma::span(0,12),arma::span(0,12)) = Jfx*P(arma::span(0,12),arma::span(0,12))*Jfx.t() + U;
-        int q = 10;
     }
 
     
@@ -336,6 +309,9 @@ void EKF::prediction_euler_noise_driven(double delta_t)
 % x(10:12)= [v_x v_y v_z]  -> Velocity in navigation coordinate frame.*/
 
 //---------------------------------------------------------------------------------
+// NEEDS TIMING UPDATE: quaternion process model is not used by the UAV
+// timestamp-driven cycle (euler noise_driven is production). Keep; migrate
+// later if this model is reused.
 void EKF::prediction_quat_noise_driven(double delta_t)
 {
    

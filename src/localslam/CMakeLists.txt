@@ -51,7 +51,9 @@ set(SOURCE_FILES
   src/ekf_visual_delete_feats.cpp
   src/ekf_visual_update_WO_validation.cpp
   src/ekf_visual_update_With_validation.cpp
-  src/parameters.cpp)
+  src/parameters.cpp
+  src/time_diag.cpp
+  src/pending_latest_slots.cpp)
 
 add_library(localslam_component SHARED ${SOURCE_FILES})
 
@@ -199,6 +201,80 @@ if(BUILD_TESTING)
       target_link_libraries(test_ransac_feat_prediction_a2_2 localslam_component)
       target_include_directories(test_ransac_feat_prediction_a2_2 PRIVATE src ../common)
     endif()
+
+    ament_add_gtest(test_time_diag test/test_time_diag.cpp
+      src/time_diag.cpp)
+    if(TARGET test_time_diag)
+      target_include_directories(test_time_diag PRIVATE src)
+    endif()
+
+    # LSLAM-TIME-B1: timestamp helpers + temporal state foundations.
+    ament_add_gtest(test_timestamp_b1 test/test_timestamp_b1.cpp)
+    if(TARGET test_timestamp_b1)
+      target_link_libraries(test_timestamp_b1 localslam_component)
+      ament_target_dependencies(test_timestamp_b1
+        sensor_msgs
+        geometry_msgs
+        mavros_msgs
+        tf2
+        std_msgs)
+      target_include_directories(test_timestamp_b1 PRIVATE src ../common)
+    endif()
+
+    # LSLAM-TIME-B2: Gate A prediction math + measurement-time temporal tests.
+    ament_add_gtest(test_prediction_b2_math test/test_prediction_b2_math.cpp)
+    if(TARGET test_prediction_b2_math)
+      target_link_libraries(test_prediction_b2_math localslam_component)
+      target_include_directories(test_prediction_b2_math PRIVATE src ../common)
+    endif()
+
+    ament_add_gtest(test_ekf_measurement_time_b2 test/test_ekf_measurement_time_b2.cpp)
+    if(TARGET test_ekf_measurement_time_b2)
+      target_link_libraries(test_ekf_measurement_time_b2 localslam_component)
+      target_include_directories(test_ekf_measurement_time_b2 PRIVATE src ../common)
+    endif()
+
+  ament_add_gtest(test_prediction_config test/test_prediction_config.cpp)
+  if(TARGET test_prediction_config)
+    target_include_directories(test_prediction_config PRIVATE src)
+  endif()
+
+  ament_add_gtest(test_pending_latest_b3d test/test_pending_latest_b3d.cpp)
+  if(TARGET test_pending_latest_b3d)
+    target_link_libraries(test_pending_latest_b3d localslam_component)
+    target_include_directories(test_pending_latest_b3d PRIVATE src ../common)
+  endif()
+
+  ament_add_gtest(test_ekf_prediction_only_b3e test/test_ekf_prediction_only_b3e.cpp)
+  if(TARGET test_ekf_prediction_only_b3e)
+    target_link_libraries(test_ekf_prediction_only_b3e localslam_component)
+    target_include_directories(test_ekf_prediction_only_b3e PRIVATE src ../common)
+  endif()
+
+  ament_add_gtest(test_ekf_unified_cycle_b3e1 test/test_ekf_unified_cycle_b3e1.cpp)
+  if(TARGET test_ekf_unified_cycle_b3e1)
+    target_link_libraries(test_ekf_unified_cycle_b3e1 localslam_component)
+    target_include_directories(test_ekf_unified_cycle_b3e1 PRIVATE src ../common)
+  endif()
+
+  ament_add_gtest(test_ekf_regular_cycle_b3e2b test/test_ekf_regular_cycle_b3e2b.cpp)
+  if(TARGET test_ekf_regular_cycle_b3e2b)
+    target_link_libraries(test_ekf_regular_cycle_b3e2b localslam_component)
+    target_include_directories(test_ekf_regular_cycle_b3e2b PRIVATE src ../common)
+  endif()
+
+  ament_add_gtest(test_ekf_regular_cycle_b3e2c test/test_ekf_regular_cycle_b3e2c.cpp)
+  if(TARGET test_ekf_regular_cycle_b3e2c)
+    target_link_libraries(test_ekf_regular_cycle_b3e2c localslam_component)
+    target_include_directories(test_ekf_regular_cycle_b3e2c PRIVATE src ../common)
+  endif()
+
+  ament_add_gtest(test_visual_publication_d2a test/test_visual_publication_d2a.cpp)
+  if(TARGET test_visual_publication_d2a)
+    target_link_libraries(test_visual_publication_d2a localslam_component)
+    target_include_directories(test_visual_publication_d2a PRIVATE src ../common)
+    ament_target_dependencies(test_visual_publication_d2a OpenCV)
+  endif()
   endif()
 endif()
 

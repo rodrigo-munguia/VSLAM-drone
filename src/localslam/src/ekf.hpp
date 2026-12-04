@@ -70,9 +70,11 @@ class EKF
 
         bool initialized; 
         parameters PAR;
-        void prediction(double delta_t);
+        /** Needs timing-architecture update (unused in UAV production). */
         void prediction_quat_noise_driven(double delta_t);
+        /** Needs timing-architecture update (not on timestamp-driven cycle). */
         void prediction_euler_differential_robot(ODOD &odod);
+        /** Needs timing-architecture update (not on timestamp-driven cycle). */
         void prediction_euler_odometry_vw_robot(ODOV &odov);
         void prediction_euler_noise_driven(double delta_t);
         void prediction_compute_CL_cov(double delta_t);
@@ -135,6 +137,12 @@ class EKF
         LOCALSLAM_DATA get_lslam_data();
         bool get_KeyFrame(KEYFRAME &KF);
         bool get_KeyFrameCL(KEYFRAME &KF);
+        bool keyframe_pending() const { return NewKF_available; }
+        bool keyframe_cl_pending() const { return New_KF_cl; }
+        /** True after Visual_update_e ran; not consumed. */
+        bool visual_update_executed() const { return visual_update_executed_; }
+        /** True once after a visual update this cycle; then clears. */
+        bool consume_visual_update_executed();
         bool get_RobotState(arma::vec::fixed<13> &x_r,double &radius_uncertainty);
         /** Consistent robot-state + 13x13 P snapshot (clears NewRobotState_available). */
         bool get_RobotStateSnapshot(
@@ -205,10 +213,95 @@ class EKF
           return next_keyframe_id_ > 1 ? (next_keyframe_id_ - 1) : 0;
         }
 
+        /**
+         * True after init on the timestamp-driven (noise_driven) path.
+         * t_state is the physical instant of (x, P); not wall/compute time.
+         */
+        bool state_time_authoritative() const { return state_time_authoritative_; }
+        TimestampNs state_time() const { return state_time_; }
+        TimestampNs last_consumed_measurement_time() const
+        {
+          return last_consumed_meas_time_;
+        }
+        /** Diagnostic-only: record acquisition time of a consumed measurement. */
+        void note_consumed_measurement_time(const DATA & dat);
+        void clear_temporal_state();
+
+        bool uses_timestamp_driven_prediction() const;
+        /** Initialized noise_driven estimator with a latched t_state. */
+        bool measurement_time_path_active() const;
+        /**
+         * Re-establish authoritative state time after temporal clear (e.g.
+         * set_reference_identity on epoch bump right after system_init).
+         */
+        void latch_authoritative_state_time_after_init(const DATA & dat);
+
+        struct PhysicalPropagateReport
+        {
+          bool success{false};
+          double requested_s{0.0};
+          double integrated_s{0.0};
+          int substeps{0};
+          double max_substep_s{0.0};
+          double unaccounted_s{0.0};
+        };
+
+        struct NominalPhysicalPredictResult
+        {
+          bool executed{false};
+          bool skipped_not_initialized{false};
+          bool skipped_invalid_clock{false};
+          bool skipped_backward_clock{false};
+          bool skipped_not_due{false};
+          bool skipped_gap_too_large{false};
+          bool skipped_propagation_failed{false};
+          double applied_dt_s{0.0};
+          PhysicalPropagateReport propagate{};
+        };
+
+        /** True when logical − t_state ≥ 1/Max_freq_output. */
+        bool regular_cycle_is_due(const TimestampNs & logical_time) const;
+        /** Propagate (x,P,t_state) to target; gap checked on the original Δt. */
+        NominalPhysicalPredictResult propagate_authoritative_state_to_time(
+          const TimestampNs & target_time);
+        /** Due-gated prediction to logical cap (tests / helpers). */
+        NominalPhysicalPredictResult run_cycle_physical_prediction(
+          const TimestampNs & logical_cap);
+        bool new_robot_state_pending() const { return NewRobotState_available; }
+
+        /** Gate A / regression: bounded substep noise-driven propagation. */
+        PhysicalPropagateReport propagate_physical_interval_for_test(double dt_total);
+        void test_assign_robot_state(
+          const arma::vec::fixed<13> & x_r,
+          const arma::mat::fixed<13, 13> & P_r);
+        void test_invoke_noise_driven_prediction(double delta_t);
+        /** Test helper: latch a keyframe snapshot as if SelectKeyFrames ran. */
+        void test_arm_pending_keyframe(const KEYFRAME & kf);
+
 private:
         slam_identity::UuidBytes ref_session_id_{slam_identity::nil_uuid()};
         uint64_t ref_epoch_id_{0};
         uint64_t next_keyframe_id_{1};
+
+        TimestampNs state_time_{};
+        bool state_time_authoritative_{false};
+        TimestampNs last_consumed_meas_time_{};
+        bool visual_update_executed_{false};
+
+        struct MeasStepContext
+        {
+          bool rejected{false};
+          bool equal_timestamp{false};
+          bool did_propagate{false};
+          TimestampNs meas_time{};
+          PhysicalPropagateReport propagate{};
+          const char * reject_reason{nullptr};
+        };
+
+        MeasStepContext run_measurement_time_prediction(DATA & dat);
+        PhysicalPropagateReport propagate_physical_interval(double dt_total);
+        bool datatype_commits_state_time(const std::string & data_type) const;
+        void commit_authoritative_state_time(const TimestampNs & t);
 
         void stamp_keyframe_identity(KEYFRAME & kf, FRAME * frame, uint8_t stream);
 };

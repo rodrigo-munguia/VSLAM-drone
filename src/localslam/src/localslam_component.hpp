@@ -40,7 +40,9 @@
 #include "sensor_msgs/msg/fluid_pressure.hpp"
 #include "camera_calibration.hpp"
 #include "pressure_altitude.hpp"
+#include <cstdint>
 #include <deque>
+#include <unordered_set>
 #include "geometry_msgs/msg/twist_with_covariance_stamped.hpp"
 #include "mavros_msgs/msg/altitude.hpp"
 #include "nav_msgs/msg/odometry.hpp"
@@ -48,6 +50,7 @@
 #include "sensor_msgs/msg/point_cloud2.hpp"
 #include "localslam_types.hpp"
 #include "ekf_types.hpp"
+
 #include <condition_variable>
 #include <mutex>
 #include "parameters.hpp"
@@ -58,6 +61,8 @@
 #include "interfaces/msg/correction_applied.hpp"
 #include "../../common/keyframe_types.hpp"
 #include "../../common/slam_identity.hpp"
+#include "pending_latest_slots.hpp"
+#include "range_frame_association.hpp"
 #include <unordered_set>
 
 
@@ -120,7 +125,7 @@ private:
   void reset_pressure_altitude_converter();
   void clear_pending_altitude_observations();
 
-  // Shared enqueue into the existing observation buffer / EKF path
+  // Shared enqueue into pending slots (noise_driven) or DataBuffer (odometry models).
   void enqueue_observation(const DATA & dat);
   /** Convert Image → DATA and enqueue, or bound-wait if CameraInfo not ready. */
   void handle_visual_image(const sensor_msgs::msg::Image & msg);
@@ -175,9 +180,31 @@ private:
   nav_msgs::msg::Path path_msg_;
 
   DATA getData();
+  /** Init: earliest pending attitude without draining other modalities. */
+  DATA getDataForInit();
+  DATA take_pending_measurement(bool for_init);
+  DATA getDataBoundedCorrection(
+    const std::unordered_set<std::string> & excluded,
+    int64_t max_acq_ns = INT64_MAX);
   vector<DATA> DataBuffer;
   void ManageBuffer(DATA &dat);
   mutable std::mutex mutex_dat;
+  PendingLatestSlots pending_latest_slots_;
+  MeasurementSelectionConfig meas_selection_cfg_{};
+  RangeFrameAssociationState range_assoc_state_{};
+  bool uses_timestamp_driven_ingress() const;
+  void configure_meas_selection_from_par();
+  void clear_measurement_ingress_state();
+  TimestampNs read_logical_physical_time_ns(bool & valid);
+  bool has_measurement_ingress_pending();
+  bool run_regular_ekf_cycle(EKF & ekf, DATA & dat);
+  bool run_odometry_model_cycle(EKF & ekf, DATA & dat);
+  bool should_publish_regular_output(const EKF & ekf) const;
+  void publish_regular_state(EKF & ekf);
+  void publish_visual_outputs_if_available(EKF & ekf);
+  void publish_keyframes_if_generated(EKF & ekf);
+  void execute_post_cycle_publications(EKF & ekf);
+  int64_t last_regular_output_state_ns_{-1};
 
   // LSLAM-PERF-W1: DataBuffer / image callback counters (env-gated profiling).
   uint64_t diag_frames_callback_rx_{0};
@@ -238,7 +265,9 @@ private:
    */
   uint64_t pub_odometry(
     const arma::vec::fixed<13> & x_r,
-    const arma::mat::fixed<13, 13> & P_r);
+    const arma::mat::fixed<13, 13> & P_r,
+  /** When valid, TIME-B2 authoritative physical state stamp (not wall clock). */
+    const TimestampNs & physical_state_time = TimestampNs::Invalid());
   void pub_landmarks_from_lslam(LOCALSLAM_DATA &lslam_data);
   void pub_empty_landmarks();
   void clear_and_publish_path();

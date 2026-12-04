@@ -119,6 +119,7 @@ source install/setup.bash
 | Params | `config/quad_params_no_velocity_tfa300l.yaml` |
 | Range | `tfa300l` (`/laser_range`) |
 | Auto-start plan | **off** — start from EKF-Operator |
+| LocalSLAM timing | Timestamp-driven regular EKF cycle, **33 Hz** max (`Pred_dt_max` 0.05 s) |
 
 Equivalent explicit form:
 
@@ -266,6 +267,22 @@ LICENSE          MIT
 build/ install/  conventional colcon trees (gitignored)
 ```
 
+## LocalSLAM timing (production)
+
+UAV `noise_driven` estimation uses a **timestamp-driven regular EKF
+cycle**: logical ROS time, latest-value-per-modality measurements, at most
+one correction per modality per cycle, then physical prediction to the
+cycle end. Hardware, Webots, and standard `ros2 bag play` share this
+mechanism. Wall-clock noise-driven prediction is retired.
+
+See [`docs/adr/localslam-timestamp-driven-estimator.md`](docs/adr/localslam-timestamp-driven-estimator.md)
+and [`docs/localslam_timing.md`](docs/localslam_timing.md).
+
+**Next phase (not implemented here):** a standalone `ros2 bag play` replay
+tool (preflight, topic remap, calibration check, managed lifecycle,
+optional GlobalSLAM, Plot2/RViz). Deterministic lossless offline processing
+remains deferred.
+
 ## Known limitations
 
 - Operational smoke checks are **not** accuracy or paper-parity claims.
@@ -273,5 +290,7 @@ build/ install/  conventional colcon trees (gitignored)
 - FluidPressure altitude support is deferred (derived GPS-height default).
 - Optional Global SLAM needs GTSAM 4.2.x; see
   [`docs/history/G1_globalslam_interface_contract.md`](docs/history/G1_globalslam_interface_contract.md).
+- Active LocalSLAM pose writeback from GlobalSLAM (`Slam_feedback`) was **not**
+  exercised under the timestamp-driven cycle (TIME-C3 used publish-only GS).
 
 More detail: [`docs/README.md`](docs/README.md).

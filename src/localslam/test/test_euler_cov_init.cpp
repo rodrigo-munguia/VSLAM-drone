@@ -28,6 +28,8 @@ parameters make_test_par()
   par.Rangetobase_update = false;
   par.CL_Compute_Cp_from_start = false;
   par.Prediction_model = "noise_driven";
+  par.Pred_dt_max = 0.05;
+  par.Pred_meas_max_gap_s = 60.0;
   par.Max_freq_output = 100;
   par.Mono_cam_frame_period = 0.0333;
   par.Data_origin = "test";

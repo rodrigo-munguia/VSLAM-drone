@@ -3,6 +3,8 @@
 | Document | Role |
 |---|---|
 | [`../README.md`](../README.md) | **Start here** — build, launch, operator controls |
+| [`localslam_timing.md`](localslam_timing.md) | Production LocalSLAM timestamp-driven EKF cycle |
+| [`adr/localslam-timestamp-driven-estimator.md`](adr/localslam-timestamp-driven-estimator.md) | Timing architecture ADR |
 | [`history/`](history/) | Slice-era contracts and bring-up notes (A2–A9, G1) |
 | [`history/G1_globalslam_interface_contract.md`](history/G1_globalslam_interface_contract.md) | Global SLAM audit + G2–G5 close-out (identity, viz, correction path) |
 | [`evidence/`](evidence/) | Retained smoke/CSV artifacts from pre-consolidation runs |

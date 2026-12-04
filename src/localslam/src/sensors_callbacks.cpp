@@ -4,14 +4,18 @@
 #include "camera_calibration.hpp"
 #include "pressure_altitude.hpp"
 #include "visual_profile.hpp"
+#include "time_diag.hpp"
+#include "meas_time_config.hpp"
 #include <chrono>
 
 #include "rclcpp/rclcpp.hpp"
 #include "localslam_types.hpp"
 #include "sensor_msgs/image_encodings.hpp"
 #include <cmath>
+#include <limits>
 #include <mutex>
 #include <algorithm>
+#include <unordered_set>
 #if __has_include(<cv_bridge/cv_bridge.hpp>)
 #include <cv_bridge/cv_bridge.hpp>
 #else
@@ -25,10 +29,30 @@ namespace localslam
 
 void EKFslam::enqueue_observation(const DATA & dat)
 {
+  if (time_diag::enabled()) {
+    time_diag::record_measurement_received(dat.data_type.c_str());
+  }
+
+  if (uses_timestamp_driven_ingress()) {
+    bool worker_running = false;
+    {
+      std::lock_guard<std::mutex> run_lock(mutex_ekf_run);
+      worker_running = ekf_steps_loop_run;
+    }
+    if (!worker_running) {
+      if (time_diag::enabled()) {
+        time_diag::record_meas_b3_pre_enable_drop(dat.data_type.c_str());
+      }
+      return;
+    }
+    std::lock_guard<std::mutex> lock(mutex_dat);
+    pending_latest_slots_.admit(dat, meas_selection_cfg_);
+    return;
+  }
+
   DATA local = dat;
-  mutex_dat.lock();
+  std::lock_guard<std::mutex> lock(mutex_dat);
   ManageBuffer(local);
-  mutex_dat.unlock();
 }
 
 void EKFslam::Alt_callback(const interfaces::msg::Alt & msg)
@@ -36,8 +60,9 @@ void EKFslam::Alt_callback(const interfaces::msg::Alt & msg)
   DATA dat;
   dat.data_type = "alt";
   dat.alt.altitude = msg.altitude;
-  dat.alt.time = msg.time;
-  dat.time = msg.time;
+  const TimestampNs t = TimestampNs::FromMs(msg.time);
+  assign_acquisition_time(dat.alt.time, dat.alt.time_ns, t);
+  assign_acquisition_time(dat.time, dat.time_ns, t);
   enqueue_observation(dat);
 }
 
@@ -48,8 +73,9 @@ void EKFslam::Att_callback(const interfaces::msg::Att & msg)
   dat.att.roll = msg.roll;
   dat.att.pitch = msg.pitch;
   dat.att.yaw = msg.yaw;
-  dat.att.time = msg.time;
-  dat.time = msg.time;
+  const TimestampNs t = TimestampNs::FromMs(msg.time);
+  assign_acquisition_time(dat.att.time, dat.att.time_ns, t);
+  assign_acquisition_time(dat.time, dat.time_ns, t);
   enqueue_observation(dat);
 }
 
@@ -61,19 +87,21 @@ void EKFslam::Gps_callback(const interfaces::msg::Gps & msg)
   dat.gps.lon = msg.lon;
   dat.gps.alt = msg.alt;
   dat.gps.sat = msg.sat;
-  dat.gps.time = msg.time;
-  dat.time = msg.time;
+  const TimestampNs t = TimestampNs::FromMs(msg.time);
+  assign_acquisition_time(dat.gps.time, dat.gps.time_ns, t);
+  assign_acquisition_time(dat.time, dat.time_ns, t);
   enqueue_observation(dat);
 }
 
 void EKFslam::Range_callback(const interfaces::msg::Range & msg)
 {
   DATA dat;
-  dat.range.time = msg.time;
   dat.data_type = "range";
   dat.range.range = msg.range;
   dat.range.volt = msg.volt;
-  dat.time = msg.time;
+  const TimestampNs t = TimestampNs::FromMs(msg.time);
+  assign_acquisition_time(dat.range.time, dat.range.time_ns, t);
+  assign_acquisition_time(dat.time, dat.time_ns, t);
   enqueue_observation(dat);
 }
 
@@ -88,58 +116,63 @@ void EKFslam::Frame_callback(const interfaces::msg::Frame & msg)
   }
 
   DATA dat;
-  dat.frame.time = msg.time;
   dat.data_type = "frame";
 
   cv_bridge::CvImagePtr cv_ptr;
   cv_ptr = cv_bridge::toCvCopy(msg.img, sensor_msgs::image_encodings::MONO8);
   dat.frame.image = cv_ptr->image;
   dat.frame.range = -1;
-  dat.time = msg.time;
+  const TimestampNs t = TimestampNs::FromMs(msg.time);
+  assign_acquisition_time(dat.frame.time, dat.frame.time_ns, t);
+  assign_acquisition_time(dat.time, dat.time_ns, t);
   enqueue_observation(dat);
 }
 
 void EKFslam::Speed_callback(const interfaces::msg::Spd & msg)
 {
   DATA dat;
-  dat.spd.time = msg.time;
   dat.data_type = "speed";
   dat.spd.speedX = msg.speed_x;
   dat.spd.speedY = msg.speed_y;
   dat.spd.speedZ = msg.speed_z;
-  dat.time = msg.time;
+  const TimestampNs t = TimestampNs::FromMs(msg.time);
+  assign_acquisition_time(dat.spd.time, dat.spd.time_ns, t);
+  assign_acquisition_time(dat.time, dat.time_ns, t);
   enqueue_observation(dat);
 }
 
 void EKFslam::OdoDiff_callback(const interfaces::msg::Ododiff &msg)
 {
   DATA dat;
-  dat.odod.time = msg.time;
   dat.data_type = "odometry_diff";
   dat.odod.TicksLeft = msg.ticks_left;
   dat.odod.TicksRight = msg.ticks_right;
-  dat.time = msg.time;
+  const TimestampNs t = TimestampNs::FromMs(msg.time);
+  assign_acquisition_time(dat.odod.time, dat.odod.time_ns, t);
+  assign_acquisition_time(dat.time, dat.time_ns, t);
   enqueue_observation(dat);
 }
 
 void EKFslam::OdoVW_callback(const interfaces::msg::Odovw &msg)
 {
   DATA dat;
-  dat.odov.time = msg.time;
   dat.data_type = "odometry_vw";
   dat.odov.angular_vel = msg.angular_vel;
   dat.odov.linear_vel = msg.linear_vel;
-  dat.time = msg.time;
+  const TimestampNs t = TimestampNs::FromMs(msg.time);
+  assign_acquisition_time(dat.odov.time, dat.odov.time_ns, t);
+  assign_acquisition_time(dat.time, dat.time_ns, t);
   enqueue_observation(dat);
 }
 
 void EKFslam::Rangetobase_callback(const interfaces::msg::Rangetobase &msg)
 {
   DATA dat;
-  dat.rangetobase.time = msg.time;
   dat.data_type = "rangetobase";
   dat.rangetobase.range = msg.range;
-  dat.time = msg.time;
+  const TimestampNs t = TimestampNs::FromMs(msg.time);
+  assign_acquisition_time(dat.rangetobase.time, dat.rangetobase.time_ns, t);
+  assign_acquisition_time(dat.time, dat.time_ns, t);
   enqueue_observation(dat);
 }
 
@@ -235,8 +268,11 @@ void EKFslam::handle_visual_image(const sensor_msgs::msg::Image & msg)
 
   DATA dat;
   dat.data_type = "frame";
-  dat.frame.time = conversions::stamp_to_ms(msg.header.stamp);
-  dat.time = dat.frame.time;
+  {
+    const TimestampNs t = TimestampNs::FromRos(msg.header.stamp);
+    assign_acquisition_time(dat.frame.time, dat.frame.time_ns, t);
+    assign_acquisition_time(dat.time, dat.time_ns, t);
+  }
   dat.frame.range = -1;
   dat.frame.range_type = "";
 
@@ -346,6 +382,9 @@ void EKFslam::Imu_std_callback(const sensor_msgs::msg::Imu & msg)
 {
   conversions::AttObs att;
   if (!conversions::imu_to_internal_att(msg, att)) {
+    if (time_diag::enabled()) {
+      time_diag::record_measurement_rejected("attitude", "imu_orientation");
+    }
     return;
   }
   DATA dat;
@@ -353,8 +392,8 @@ void EKFslam::Imu_std_callback(const sensor_msgs::msg::Imu & msg)
   dat.att.roll = att.roll;
   dat.att.pitch = att.pitch;
   dat.att.yaw = att.yaw;
-  dat.att.time = att.time;
-  dat.time = att.time;
+  assign_acquisition_time(dat.att.time, dat.att.time_ns, att.time_ns);
+  assign_acquisition_time(dat.time, dat.time_ns, att.time_ns);
   enqueue_observation(dat);
 }
 
@@ -370,8 +409,8 @@ void EKFslam::BodyVelocity_std_callback(
   dat.spd.speedX = spd.speedX;
   dat.spd.speedY = spd.speedY;
   dat.spd.speedZ = spd.speedZ;
-  dat.spd.time = spd.time;
-  dat.time = spd.time;
+  assign_acquisition_time(dat.spd.time, dat.spd.time_ns, spd.time_ns);
+  assign_acquisition_time(dat.time, dat.time_ns, spd.time_ns);
   enqueue_observation(dat);
 }
 
@@ -391,8 +430,11 @@ void EKFslam::DownwardRange_std_callback(const sensor_msgs::msg::Range & msg)
   dat.data_type = "range";
   dat.range.range = msg.range;
   dat.range.volt = 0.0;
-  dat.range.time = conversions::stamp_to_ms(msg.header.stamp);
-  dat.time = dat.range.time;
+  {
+    const TimestampNs t = TimestampNs::FromRos(msg.header.stamp);
+    assign_acquisition_time(dat.range.time, dat.range.time_ns, t);
+    assign_acquisition_time(dat.time, dat.time_ns, t);
+  }
   enqueue_observation(dat);
 }
 
@@ -409,8 +451,8 @@ void EKFslam::Altitude_std_callback(const mavros_msgs::msg::Altitude & msg)
   DATA dat;
   dat.data_type = "alt";
   dat.alt.altitude = alt.altitude;
-  dat.alt.time = alt.time;
-  dat.time = alt.time;
+  assign_acquisition_time(dat.alt.time, dat.alt.time_ns, alt.time_ns);
+  assign_acquisition_time(dat.time, dat.time_ns, alt.time_ns);
   enqueue_observation(dat);
 }
 
@@ -453,8 +495,8 @@ void EKFslam::FluidPressure_std_callback(
   DATA dat;
   dat.data_type = "alt";
   dat.alt.altitude = converted.alt.altitude;
-  dat.alt.time = converted.alt.time;
-  dat.time = converted.alt.time;
+  assign_acquisition_time(dat.alt.time, dat.alt.time_ns, converted.alt.time_ns);
+  assign_acquisition_time(dat.time, dat.time_ns, converted.alt.time_ns);
   enqueue_observation(dat);
 }
 
@@ -464,14 +506,27 @@ void EKFslam::ManageBuffer(DATA &dat)
 {
   string data_type = dat.data_type;
 
+  bool overwritten = false;
   for (int i = 0; i < static_cast<int>(DataBuffer.size()); i++) {
     if (DataBuffer[i].data_type == data_type) {
       if (data_type == "frame") {
         ++diag_frames_overwritten_;
       }
+      overwritten = true;
       DataBuffer.erase(DataBuffer.begin() + i);
       i--;
     }
+  }
+  if (time_diag::enabled()) {
+    long int acqu_ms = dat.time;
+    if (data_type == "frame") {
+      acqu_ms = dat.frame.time != 0 ? dat.frame.time : dat.time;
+    } else if (data_type == "attitude") {
+      acqu_ms = dat.att.time != 0 ? dat.att.time : dat.time;
+    } else if (data_type == "alt") {
+      acqu_ms = dat.alt.time != 0 ? dat.alt.time : dat.time;
+    }
+    time_diag::record_measurement_buffered(data_type.c_str(), acqu_ms, overwritten);
   }
   DataBuffer.push_back(dat);
   if (data_type == "frame") {
@@ -483,10 +538,34 @@ void EKFslam::ManageBuffer(DATA &dat)
 
 DATA EKFslam::getData()
 {
-  // Association state remains process-static (legacy getData behavior).
-  static RangeFrameAssociationState assoc;
+  return take_pending_measurement(/* for_init */ false);
+}
 
-  mutex_dat.lock();
+DATA EKFslam::getDataForInit()
+{
+  return take_pending_measurement(/* for_init */ true);
+}
+
+DATA EKFslam::take_pending_measurement(bool for_init)
+{
+  std::lock_guard<std::mutex> lock(mutex_dat);
+
+  if (uses_timestamp_driven_ingress()) {
+    PendingLatestSlots::PopResult popped;
+    if (for_init && PAR.Attitude_update) {
+      popped = pending_latest_slots_.take_earliest_attitude();
+    } else {
+      popped = pending_latest_slots_.select_and_take_oldest(
+        range_assoc_state_, meas_selection_cfg_);
+    }
+    if (popped.available) {
+      return popped.dat;
+    }
+    return DATA{};
+  }
+
+  // Legacy: association state is global to wall-clock getData path.
+  static RangeFrameAssociationState assoc;
 
   DATA dat;
 
@@ -533,6 +612,9 @@ DATA EKFslam::getData()
         break;
       } else {
         dat.data_type = "null";
+        if (time_diag::enabled()) {
+          time_diag::record_measurement_rejected("range", "assoc_gate");
+        }
         break;
       }
     }
@@ -547,9 +629,147 @@ DATA EKFslam::getData()
       break;
     }
   }
-  mutex_dat.unlock();
+  if (time_diag::enabled() && !dat.data_type.empty() && dat.data_type != "null") {
+    long int acqu_ms = dat.time;
+    if (dat.data_type == "frame") {
+      acqu_ms = dat.frame.time != 0 ? dat.frame.time : dat.time;
+    } else if (dat.data_type == "attitude") {
+      acqu_ms = dat.att.time != 0 ? dat.att.time : dat.time;
+    } else if (dat.data_type == "alt") {
+      acqu_ms = dat.alt.time != 0 ? dat.alt.time : dat.time;
+    } else if (dat.data_type == "speed") {
+      acqu_ms = dat.spd.time != 0 ? dat.spd.time : dat.time;
+    } else if (dat.data_type == "range") {
+      acqu_ms = dat.range.time != 0 ? dat.range.time : dat.time;
+    }
+  time_diag::record_measurement_consumed(
+      dat.data_type.c_str(), acqu_ms, 0, 0, false, 0);
+  }
 
   return dat;
+}
+
+DATA EKFslam::getDataBoundedCorrection(
+  const std::unordered_set<std::string> & excluded,
+  const int64_t max_acq_ns)
+{
+  std::lock_guard<std::mutex> lock(mutex_dat);
+
+  if (uses_timestamp_driven_ingress()) {
+    const PendingLatestSlots::PopResult popped =
+      pending_latest_slots_.take_oldest_excluding_modalities(
+        excluded, range_assoc_state_, meas_selection_cfg_, max_acq_ns);
+    if (popped.available) {
+      return popped.dat;
+    }
+    return DATA{};
+  }
+
+  static RangeFrameAssociationState assoc;
+  DATA dat;
+  ssize_t best_idx = -1;
+
+  for (int i = 0; i < static_cast<int>(DataBuffer.size()); i++) {
+    const std::string & typ = DataBuffer[i].data_type;
+    if (excluded.count(typ) > 0) {
+      continue;
+    }
+    if (best_idx < 0) {
+      best_idx = i;
+      continue;
+    }
+    const TimestampNs ta = data_acquisition_time(DataBuffer[i]);
+    if (ta.valid && ta.ns > max_acq_ns) {
+      continue;
+    }
+    const TimestampNs tb =
+      data_acquisition_time(DataBuffer[static_cast<size_t>(best_idx)]);
+    const int64_t na = ta.valid ? ta.ns : std::numeric_limits<int64_t>::max();
+    const int64_t nb = tb.valid ? tb.ns : std::numeric_limits<int64_t>::max();
+    if (na < nb) {
+      best_idx = i;
+    }
+  }
+
+  if (best_idx < 0) {
+    return DATA{};
+  }
+
+  dat = DataBuffer[static_cast<size_t>(best_idx)];
+  DataBuffer.erase(DataBuffer.begin() + best_idx);
+
+  if (dat.data_type == "alt") {
+    note_altitude_for_fallback(assoc, dat.alt.altitude);
+  } else if (dat.data_type == "range") {
+    if (!note_downward_range(
+          assoc, dat.range.range, dat.range.time,
+          PAR.Range_assoc_min_m, PAR.Range_assoc_max_m))
+    {
+      dat.data_type = "null";
+    }
+  } else if (dat.data_type == "frame") {
+    ++diag_frames_consumed_;
+    dat.frame.range_type = associate_depth_to_frame(
+      assoc, dat.frame.range, dat.frame.time,
+      PAR.Range_allow_altitude_fallback);
+  }
+
+  return dat;
+}
+
+bool EKFslam::uses_timestamp_driven_ingress() const
+{
+  return uses_timestamp_driven_estimator(PAR);
+}
+
+void EKFslam::configure_meas_selection_from_par()
+{
+  meas_selection_cfg_.attitude_min_interval_ms = PAR.Attitude_meas_min_interval_ms;
+  meas_selection_cfg_.range_assoc_min_m = PAR.Range_assoc_min_m;
+  meas_selection_cfg_.range_assoc_max_m = PAR.Range_assoc_max_m;
+  meas_selection_cfg_.range_allow_altitude_fallback =
+    PAR.Range_allow_altitude_fallback;
+}
+
+bool EKFslam::has_measurement_ingress_pending()
+{
+  std::lock_guard<std::mutex> lock(mutex_dat);
+  if (uses_timestamp_driven_ingress()) {
+    return pending_latest_slots_.occupied_slots() > 0;
+  }
+  return !DataBuffer.empty();
+}
+
+TimestampNs EKFslam::read_logical_physical_time_ns(bool & valid)
+{
+  valid = false;
+  const auto clock = this->get_clock();
+  if (!clock || clock->get_clock_type() != RCL_ROS_TIME) {
+    return TimestampNs::Invalid();
+  }
+  // use_sim_time=true does not imply /clock has arrived. Wait until ROS
+  // time is active so hardware (sim time off) and simulation share the
+  // same source without treating an uninitialized sim clock as t=0.
+  bool use_sim_time = false;
+  (void)this->get_parameter("use_sim_time", use_sim_time);
+  if (use_sim_time && !clock->ros_time_is_active()) {
+    return TimestampNs::Invalid();
+  }
+  const TimestampNs t = TimestampNs::FromRos(clock->now());
+  if (!t.valid) {
+    return TimestampNs::Invalid();
+  }
+  valid = true;
+  return t;
+}
+
+void EKFslam::clear_measurement_ingress_state()
+{
+  std::lock_guard<std::mutex> lock(mutex_dat);
+  pending_latest_slots_.clear();
+  range_assoc_state_ = RangeFrameAssociationState{};
+  DataBuffer.clear();
+  last_regular_output_state_ns_ = -1;
 }
 
 }  // namespace localslam

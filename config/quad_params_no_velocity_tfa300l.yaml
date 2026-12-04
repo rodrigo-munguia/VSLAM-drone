@@ -134,6 +134,10 @@
     x_vel_run_time: 1.0
     Robot_state_size: 13    
     Prediction_model: noise_driven
+    # Timestamp-driven EKF timing (noise_driven production)
+    Pred_dt_max: 0.05
+    Pred_meas_max_gap_s: 60.0
+    Attitude_meas_min_interval_ms: 20.0
     # Maximun frequency output of robot state in Hz. (Max_freq_output must be an integer > 10)
     Max_freq_output: 33
     Attitude_update: true

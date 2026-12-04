@@ -48,6 +48,7 @@
 #include "mavros_msgs/msg/altitude.hpp"
 #include "sensor_msgs/msg/imu.hpp"
 #include "sensor_msgs/msg/range.hpp"
+#include "timestamp.hpp"
 
 namespace localslam
 {
@@ -60,6 +61,7 @@ struct AttObs
   float pitch{0.f};
   float yaw{0.f};
   long int time{0};
+  TimestampNs time_ns{};
 };
 
 struct SpdObs
@@ -68,12 +70,14 @@ struct SpdObs
   float speedY{0.f};
   float speedZ{0.f};
   long int time{0};
+  TimestampNs time_ns{};
 };
 
 struct AltObs
 {
   double altitude{0.0};
   long int time{0};
+  TimestampNs time_ns{};
 };
 
 struct RangeObs
@@ -81,6 +85,7 @@ struct RangeObs
   double range{0.0};
   double volt{0.0};
   long int time{0};
+  TimestampNs time_ns{};
 };
 
 inline bool is_finite(double v)

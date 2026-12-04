@@ -20,6 +20,7 @@
     # check x_vel_run_time has the same value for both de Dataset and the localslam component
     x_vel_run_time: 2.0
     Robot_state_size: 13    
+    # Kept; needs timestamp-driven timing-architecture update (noise_driven only).
     Prediction_model: differential_robot
     # Maximun frequency output of robot state in Hz. (Max_freq_output must be an integer > 10)
     Max_freq_output: 33

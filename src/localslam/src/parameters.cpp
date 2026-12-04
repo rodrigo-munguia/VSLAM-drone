@@ -1,4 +1,8 @@
 #include "localslam_component.hpp"
+#include "meas_time_config.hpp"
+#include "time_diag.hpp"
+#include <cmath>
+#include <stdexcept>
 
 namespace localslam
 {
@@ -29,7 +33,11 @@ void EKFslam::setParameters()
    this->declare_parameter<int>("Robot_state_size",13);
    this->declare_parameter<double>("Mono_cam_frame_period",0.0333);
    this->declare_parameter<std::string>("Prediction_model","noise_driven");
-   this->declare_parameter<int>("Max_freq_output",100);
+   this->declare_parameter<double>("Pred_dt_max", 0.05);
+   this->declare_parameter<double>("Pred_meas_max_gap_s", 60.0);
+   this->declare_parameter<double>("Attitude_meas_min_interval_ms", 20.0);
+   this->declare_parameter<int>("Max_freq_output",33);
+   this->declare_parameter<bool>("Time_diag_enable", false);
    this->declare_parameter<bool>("Attitude_update",true);
    this->declare_parameter<bool>("Altitude_update",true);
    this->declare_parameter<bool>("Speed_update",true);
@@ -145,6 +153,29 @@ void EKFslam::setParameters()
    this->get_parameter("Robot_state_size",PAR.Robot_state_size);
    this->get_parameter("Mono_cam_frame_period",PAR.Mono_cam_frame_period);
    this->get_parameter("Prediction_model",PAR.Prediction_model);
+   this->get_parameter("Pred_dt_max", PAR.Pred_dt_max);
+   this->get_parameter("Pred_meas_max_gap_s", PAR.Pred_meas_max_gap_s);
+   if (PAR.Pred_dt_max <= 0.0 || !std::isfinite(PAR.Pred_dt_max)) {
+     PAR.Pred_dt_max = 0.05;
+   }
+   if (PAR.Pred_meas_max_gap_s <= 0.0 || !std::isfinite(PAR.Pred_meas_max_gap_s)) {
+     PAR.Pred_meas_max_gap_s = 60.0;
+   }
+   this->get_parameter("Attitude_meas_min_interval_ms", PAR.Attitude_meas_min_interval_ms);
+   if (PAR.Attitude_meas_min_interval_ms < 0.0 ||
+       !std::isfinite(PAR.Attitude_meas_min_interval_ms))
+   {
+     PAR.Attitude_meas_min_interval_ms = 20.0;
+   }
+   validate_prediction_configuration(PAR);
+   if (prediction_model_needs_timing_update(PAR)) {
+     RCLCPP_WARN(
+       this->get_logger(),
+       "Prediction_model='%s' is kept but has not been updated for the "
+       "timestamp-driven LocalSLAM cycle (noise_driven only). "
+       "It still uses the legacy odometry worker path.",
+       PAR.Prediction_model.c_str());
+   }
    this->get_parameter("Max_freq_output",PAR.Max_freq_output);
    this->get_parameter("Attitude_update",PAR.Attitude_update);
    this->get_parameter("Altitude_update",PAR.Altitude_update);
@@ -254,6 +285,10 @@ void EKFslam::setParameters()
    this->get_parameter("Diagnostic_lc_a1_trigger_radius_m", PAR.Diagnostic_lc_a1_trigger_radius_m);
    this->get_parameter("Diagnostic_lc_a1_min_travel_x_m", PAR.Diagnostic_lc_a1_min_travel_x_m);
 
+   bool time_diag_enable = false;
+   this->get_parameter("Time_diag_enable", time_diag_enable);
+   time_diag::configure_from_param(time_diag_enable);
+   configure_meas_selection_from_par();
 }
 
 

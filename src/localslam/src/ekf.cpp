@@ -1,7 +1,11 @@
 #include "ekf.hpp"
 #include "ls_pos_apply_policy.hpp"
 #include "dynamic_diag.hpp"
+#include "time_diag.hpp"
 #include "lc_test_a1_drift_inject.hpp"
+#include "meas_time_config.hpp"
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -32,7 +36,9 @@ void EKF::system_init(DATA &dat)
              initialized = true;
        }
 
-    
+  if (initialized && uses_timestamp_driven_prediction()) {
+    latch_authoritative_state_time_after_init(dat);
+  }
 
 }
 //----------------------------------------------
@@ -112,6 +118,7 @@ void EKF::init_euler_system_statet(DATA &dat)
   NewKF_available = false;
   NewRobotState_available = false;
   New_KF_cl = false;
+  visual_update_executed_ = false;
 
  
  
@@ -197,6 +204,7 @@ void EKF::init_quat_system_state(DATA &dat)
   NewKF_available = false;
   NewRobotState_available = false;
   New_KF_cl = false;
+  visual_update_executed_ = false;
 
   cout << "lslam state initialized" << endl;
   cout << x << endl;
@@ -205,30 +213,60 @@ void EKF::init_quat_system_state(DATA &dat)
 
 }
 //----------------------------------------------
+/**
+ * Apply one measurement (or an empty DATA on the unmigrated odometry idle path).
+ *
+ * noise_driven: timestamp-driven only. Predict to the measurement acquisition
+ * time; equal-time updates skip prediction; late or excessive-gap samples are
+ * rejected. Regular-cycle callers often pre-align t_state.
+ *
+ * Odometry models (not migrated): wall-paced idle plus odometry-driven
+ * process models.
+ */
 void EKF::ekf_step(DATA &dat)
 {   
-    
+    const auto step_t0 = std::chrono::steady_clock::now();
+
+    // Record consumed acquisition time (diagnostic). Authoritative t_state
+    // is committed after a successful timestamp-driven update below.
+    if (!dat.data_type.empty() && dat.data_type != "null") {
+      note_consumed_measurement_time(dat);
+    }
+
+    const bool meas_time_path = measurement_time_path_active();
+    const std::string consumed_data_type = dat.data_type;
+    MeasStepContext mctx{};
+    if (meas_time_path) {
+      mctx = run_measurement_time_prediction(dat);
+      if (mctx.rejected) {
+        if (localslam::time_diag::enabled() && mctx.reject_reason != nullptr) {
+          localslam::time_diag::record_measurement_rejected(
+            consumed_data_type.c_str(), mctx.reject_reason);
+        }
+        dat.data_type = "";
+      }
+    }
+
     static auto ct_i = std::chrono::high_resolution_clock::now(); // for computation time 
     
     static auto dt_i = std::chrono::high_resolution_clock::now(); // for compute delta_t and 
     static auto last_time = std::chrono::high_resolution_clock::now();
     static auto last_time_data = std::chrono::high_resolution_clock::now();
-    
-    static double last_timeDS;
-    static bool init_t = false;
-    
+
     static double total_comp_time = 0;
     static double total_exec_time = 0;
 
     static int n_o = 0;
 
         //----- ekf prediction --------------------------------------------------------------------
-            
+            bool prediction_done = false;
+            if (!meas_time_path &&
+                localslam::prediction_model_needs_timing_update(PAR)) {
             dt_i = std::chrono::high_resolution_clock::now();            
             auto elapsed = std::chrono::duration_cast<std::chrono::nanoseconds>(dt_i - last_time);            
-            double  delta_t = elapsed.count() * 1e-9;
+            const double elapsed_wall_s = elapsed.count() * 1e-9;
+            double  delta_t = elapsed_wall_s;
             if(delta_t > PAR.Mono_cam_frame_period)delta_t = PAR.Mono_cam_frame_period;
-            bool prediction_done = false;
             
             if(PAR.Data_origin == "dataset")                
                 {
@@ -264,91 +302,52 @@ void EKF::ekf_step(DATA &dat)
              // ct_i = std::chrono::high_resolution_clock::now();  
              // cout << delta_t << endl;
      
-              if(receiving_data && PAR.Prediction_model == "noise_driven")
-              {
-                localslam::dynamic_diag::Row pred_b;
-                if (localslam::dynamic_diag::enabled()) {
-                  pred_b.mono_ms = localslam::dynamic_diag::mono_ms_now();
-                  pred_b.stage = "PRED";
-                  pred_b.phase = "before";
-                  pred_b.pred_dt = delta_t;
-                  pred_b.meas_time_ms = dat.time;
-                  localslam::dynamic_diag::snapshot_state(pred_b, x, P);
-                  localslam::dynamic_diag::push(pred_b);
-                }
-                prediction_euler_noise_driven(delta_t); // if data is been received, perform EKF prediction
-                if (localslam::dynamic_diag::enabled()) {
-                  localslam::dynamic_diag::Row pred_a = pred_b;
-                  pred_a.mono_ms = localslam::dynamic_diag::mono_ms_now();
-                  pred_a.phase = "after";
-                  localslam::dynamic_diag::snapshot_state(pred_a, x, P);
-                  localslam::dynamic_diag::fill_deltas(pred_a, pred_b);
-                  localslam::dynamic_diag::push(pred_a);
-                }
-                total_exec_time =  total_exec_time + delta_t;
-                //cout << "LocalSLAM -> " << total_exec_time << endl;
-              }
               if(receiving_data == true && Compute_Pc_flag == true)
                 {
                   prediction_compute_CL_cov(delta_t);
                 } 
               
               prediction_done = true;
+              if (localslam::time_diag::enabled()) {
+                localslam::time_diag::PredictionObs obs;
+                obs.elapsed_wall_s = elapsed_wall_s;
+                obs.mono_cam_frame_period_s = PAR.Mono_cam_frame_period;
+                obs.max_freq_output = PAR.Max_freq_output;
+                obs.data_origin = PAR.Data_origin;
+                obs.x_vel_run_time = PAR.x_vel_run_time;
+                obs.data_type = dat.data_type;
+                obs.receiving_data = receiving_data;
+                obs.prediction_model = PAR.Prediction_model;
+                const auto rec = localslam::time_diag::observe_prediction_step(obs);
+                localslam::time_diag::record_prediction_step(obs, rec);
+              }
               last_time = dt_i;
-            } 
+            } else if (localslam::time_diag::enabled()) {
+              localslam::time_diag::PredictionObs obs;
+              obs.elapsed_wall_s = elapsed_wall_s;
+              obs.mono_cam_frame_period_s = PAR.Mono_cam_frame_period;
+              obs.max_freq_output = PAR.Max_freq_output;
+              obs.data_origin = PAR.Data_origin;
+              obs.x_vel_run_time = PAR.x_vel_run_time;
+              obs.data_type = dat.data_type;
+              obs.receiving_data = true;
+              obs.prediction_model = PAR.Prediction_model;
+              const auto rec = localslam::time_diag::observe_prediction_step(obs);
+              localslam::time_diag::record_prediction_step(obs, rec);
+            }
+            }  // unmigrated odometry-model wall-clock idle
             
             //-------------- end EKF prediction ------------------------------------------------------
-           
-            if (dat.data_type != "") // for any kind of measurement
-            {                 
-               // n_o++;            
-                /*
-                if(PAR.Data_origin == "dataset")
-                {
-                  // compute delta_t from dataset times
-                  if (init_t == false)
-                  {
-                    delta_t = PAR.Mono_cam_frame_period;
-                    last_timeDS = dat.time;
-                    init_t = true;
-                  }
-                  else
-                  {
-                    delta_t = (dat.time - last_timeDS)/1000000;
-                    last_timeDS = dat.time;                    
-                  }                 
-
-                }
-                */                  
-                /*
-                ct_i = std::chrono::high_resolution_clock::now();    
-
-                auto t_c = std::chrono::high_resolution_clock::now();
-                auto elapsed = std::chrono::duration_cast<std::chrono::nanoseconds>(t_c - last_time);
-                double  delta_t = elapsed.count() * 1e-9;
-                if(delta_t > PAR.Mono_cam_frame_period)delta_t = PAR.Mono_cam_frame_period; // set the maximun delta_t as the camera frame rate period 
-                last_time = t_c;
-                // for data from dataset, compensate for the data frequency of the dataset component
-                
-                if(PAR.Data_origin == "dataset")                
-                { 
-                  delta_t = delta_t*PAR.x_vel_run_time;
-                }  
-
-                prediction(delta_t); // EKF prediction
-                
-                total_exec_time =  total_exec_time + delta_t;
-                //cout << delta_t <<  endl;
-                */
-            } 
 
             if(dat.data_type == "odometry_vw" && PAR.Prediction_model == "odometry_vw_robot")
             {
+                // NEEDS TIMING UPDATE: not migrated to timestamp-driven cycle.
                 prediction_euler_odometry_vw_robot(dat.odov);
             }
 
             if(dat.data_type == "odometry_diff" && PAR.Prediction_model == "differential_robot")
             {
+                // NEEDS TIMING UPDATE: not migrated to timestamp-driven cycle.
                 prediction_euler_differential_robot(dat.odod);
             }
 
@@ -385,12 +384,16 @@ void EKF::ekf_step(DATA &dat)
               // cout << "computation time per frame(s): " << comp_time_per_frame << endl;
               // cout << "total exec time(s): " << total_exec_time << " total comp time(s): " << total_comp_time << endl;
               // cout << n_o << endl;
-              if(PAR.Stats){
+               if(PAR.Stats){
                 store.time_per_frame.first.push_back(total_exec_time);
                 store.time_per_frame.second.push_back(comp_time_per_frame);                
                 store.total_exec_time = total_exec_time;
                 store.total_comp_time = total_comp_time;
                 Store_info(total_exec_time);
+              }
+              if (localslam::time_diag::enabled()) {
+                localslam::time_diag::record_stage_ms(
+                  "visual", comp_time_per_frame * 1000.0);
               }
 
             }
@@ -478,43 +481,27 @@ void EKF::ekf_step(DATA &dat)
 
             }
 
-            if(dat.data_type == "range")
+            if (dat.data_type != "" || prediction_done == true )
             {
-            
-            //cout << "Range: " << dat.range.range << endl;
-
-            }
-            if(dat.data_type == "gps")
-            {
-            
-            //cout << "Gps sats: " << dat.gps.sat << endl;
-
-            }
-            
-            if(dat.data_type == "odometry_diff")
-            {
-
-              //cout << "Odometry Diff: " << dat.odod.TicksRight << " " << dat.odod.TicksLeft << endl;
-
-            }
-
-            if(dat.data_type == "odometry_vw")
-            {
-
-              //cout << "Odometry VW: " << dat.odov.linear_vel << " " << dat.odov.angular_vel << endl;
-            }
-
-            if (dat.data_type != "" || prediction_done == true ) // for any kind of measurement
-            {   
-               auto ct_t = std::chrono::high_resolution_clock::now();
-               auto elapsed = std::chrono::duration_cast<std::chrono::nanoseconds>(ct_t - ct_i);
-               double comp_time_per_step = elapsed.count() * 1e-9;            
-               //total_comp_time = total_comp_time + comp_time_per_step;
                n_o++;
-              
                NewRobotState_available = true;
             }
 
+    if (meas_time_path && !mctx.rejected && mctx.meas_time.valid) {
+      if (mctx.did_propagate && mctx.propagate.success) {
+        commit_authoritative_state_time(mctx.meas_time);
+      } else if (!consumed_data_type.empty() &&
+                 datatype_commits_state_time(consumed_data_type)) {
+        commit_authoritative_state_time(mctx.meas_time);
+      }
+    }
+
+    if (localslam::time_diag::enabled()) {
+      const double ms =
+        std::chrono::duration<double, std::milli>(
+          std::chrono::steady_clock::now() - step_t0).count();
+      localslam::time_diag::record_stage_ms("ekf_step", ms);
+    }
 
 }
 
@@ -692,9 +679,11 @@ void EKF::set_ekf_initialized_statet(bool state)
       NewRobotState_available = false;
       NewKF_available = false;
       New_KF_cl = false;
+      visual_update_executed_ = false;
       // Clear altitude home so a post-reset first sample re-latches (instance
       // state; replaces the former process-static latch that survived reset).
       reset_altitude_home();
+      clear_temporal_state();
     }
 }
 void EKF::set_ekf_visual_update(bool state)
@@ -893,6 +882,435 @@ void EKF::set_reference_identity(
   // Drop any buffered KF selected under a previous identity.
   NewKF_available = false;
   New_KF_cl = false;
+  visual_update_executed_ = false;
+  // TIME-B1: temporal fields must not leak across epochs.
+  clear_temporal_state();
+}
+
+void EKF::clear_temporal_state()
+{
+  state_time_ = TimestampNs::Invalid();
+  state_time_authoritative_ = false;
+  last_consumed_meas_time_ = TimestampNs::Invalid();
+  visual_update_executed_ = false;
+}
+
+bool EKF::consume_visual_update_executed()
+{
+  const bool ran = visual_update_executed_;
+  visual_update_executed_ = false;
+  return ran;
+}
+
+void EKF::test_arm_pending_keyframe(const KEYFRAME & kf)
+{
+  KF_selected = kf;
+  NewKF_available = true;
+}
+
+bool EKF::uses_timestamp_driven_prediction() const
+{
+  return localslam::uses_timestamp_driven_estimator(PAR);
+}
+
+bool EKF::measurement_time_path_active() const
+{
+  return uses_timestamp_driven_prediction() && initialized &&
+         state_time_authoritative_ && state_time_.valid;
+}
+
+void EKF::latch_authoritative_state_time_after_init(const DATA & dat)
+{
+  if (!uses_timestamp_driven_prediction()) {
+    return;
+  }
+  const TimestampNs t = data_acquisition_time(dat);
+  if (!t.valid) {
+    return;
+  }
+  state_time_ = t;
+  state_time_authoritative_ = true;
+  if (localslam::time_diag::enabled()) {
+    localslam::time_diag::record_temporal_b2_authoritative(t.ns);
+    localslam::time_diag::record_temporal_b1(
+      state_time_authoritative_,
+      last_consumed_meas_time_.valid,
+      last_consumed_meas_time_.ns);
+  }
+}
+
+void EKF::commit_authoritative_state_time(const TimestampNs & t)
+{
+  if (!t.valid) {
+    return;
+  }
+  state_time_ = t;
+  if (localslam::time_diag::enabled()) {
+    localslam::time_diag::record_temporal_b2_authoritative(t.ns);
+    localslam::time_diag::record_temporal_b1(
+      state_time_authoritative_,
+      last_consumed_meas_time_.valid,
+      last_consumed_meas_time_.ns);
+  }
+}
+
+bool EKF::datatype_commits_state_time(const std::string & data_type) const
+{
+  if (data_type == "attitude") {
+    return PAR.Attitude_update;
+  }
+  if (data_type == "alt") {
+    return PAR.Altitude_update;
+  }
+  if (data_type == "speed") {
+    return PAR.Speed_update;
+  }
+  if (data_type == "frame") {
+    return PAR.Visual_update;
+  }
+  if (data_type == "rangetobase") {
+    return PAR.Rangetobase_update;
+  }
+  if (data_type == "odometry_vw") {
+    return PAR.Prediction_model == "odometry_vw_robot";
+  }
+  if (data_type == "odometry_diff") {
+    return PAR.Prediction_model == "differential_robot";
+  }
+  return false;
+}
+
+/**
+ * Integrate the noise-driven process over dt_total using Pred_dt_max substeps.
+ * Callers must reject unsupported gaps (Pred_meas_max_gap_s) on the original
+ * interval before invoking this; substeps never hide a discontinuity.
+ */
+EKF::PhysicalPropagateReport EKF::propagate_physical_interval(double dt_total)
+{
+  PhysicalPropagateReport rpt;
+  rpt.requested_s = dt_total;
+  if (!std::isfinite(dt_total) || dt_total <= 0.0) {
+    rpt.success = true;
+    rpt.integrated_s = 0.0;
+    rpt.unaccounted_s = 0.0;
+    return rpt;
+  }
+
+  if (PAR.Prediction_model != "noise_driven") {
+    rpt.success = true;
+    rpt.integrated_s = 0.0;
+    rpt.unaccounted_s = dt_total;
+    return rpt;
+  }
+
+  const double dt_max = std::max(PAR.Pred_dt_max, 1e-9);
+  constexpr double kRemainEps = 1e-12;
+  constexpr int kMaxSubsteps = 2000000;
+
+  double integrated = 0.0;
+  for (int guard = 0; integrated + kRemainEps < dt_total; ++guard) {
+    if (guard >= kMaxSubsteps) {
+      rpt.integrated_s = integrated;
+      rpt.unaccounted_s = std::max(0.0, dt_total - integrated);
+      rpt.success = false;
+      return rpt;
+    }
+    const double remain = dt_total - integrated;
+    const double sub = std::min(remain, dt_max);
+    if (sub <= 0.0) {
+      break;
+    }
+    prediction_euler_noise_driven(sub);
+    if (Compute_Pc_flag) {
+      prediction_compute_CL_cov(sub);
+    }
+    integrated += sub;
+    rpt.substeps++;
+    rpt.max_substep_s = std::max(rpt.max_substep_s, sub);
+  }
+
+  rpt.integrated_s = integrated;
+  rpt.unaccounted_s = std::max(0.0, dt_total - integrated);
+  const double tol = 1e-9 * std::max(1.0, dt_total);
+  rpt.success = rpt.unaccounted_s <= tol;
+  return rpt;
+}
+
+EKF::PhysicalPropagateReport EKF::propagate_physical_interval_for_test(double dt_total)
+{
+  return propagate_physical_interval(dt_total);
+}
+
+void EKF::test_assign_robot_state(
+  const arma::vec::fixed<13> & x_r,
+  const arma::mat::fixed<13, 13> & P_r)
+{
+  x.set_size(13);
+  P.set_size(13, 13);
+  for (arma::uword i = 0; i < 13; ++i) {
+    x(i) = x_r(i);
+  }
+  P = P_r;
+}
+
+void EKF::test_invoke_noise_driven_prediction(double delta_t)
+{
+  prediction_euler_noise_driven(delta_t);
+}
+
+bool EKF::regular_cycle_is_due(const TimestampNs & logical_time) const
+{
+  if (!measurement_time_path_active() || !logical_time.valid) {
+    return false;
+  }
+  if (logical_time.ns <= state_time_.ns) {
+    return false;
+  }
+  const double dt_avail =
+    timestamp_delta_seconds(logical_time, state_time_);
+  if (!std::isfinite(dt_avail) || dt_avail <= 0.0) {
+    return false;
+  }
+  if (PAR.Max_freq_output <= 0) {
+    return false;
+  }
+  const double dt_nominal =
+    1.0 / static_cast<double>(PAR.Max_freq_output);
+  return dt_avail + 1e-12 >= dt_nominal;
+}
+
+EKF::NominalPhysicalPredictResult EKF::propagate_authoritative_state_to_time(
+  const TimestampNs & target_time)
+{
+  NominalPhysicalPredictResult r;
+  if (!measurement_time_path_active()) {
+    r.skipped_not_initialized = true;
+    return r;
+  }
+  if (!target_time.valid) {
+    r.skipped_invalid_clock = true;
+    if (localslam::time_diag::enabled()) {
+      localslam::time_diag::record_meas_b3e_invalid_logical_clock();
+    }
+    return r;
+  }
+  if (target_time.ns < state_time_.ns) {
+    r.skipped_backward_clock = true;
+    if (localslam::time_diag::enabled()) {
+      localslam::time_diag::record_meas_b3e_skipped_not_due();
+    }
+    return r;
+  }
+  if (target_time.ns == state_time_.ns) {
+    r.skipped_not_due = true;
+    if (localslam::time_diag::enabled()) {
+      localslam::time_diag::record_meas_b3e_skipped_not_due();
+    }
+    return r;
+  }
+
+  const double dt_step =
+    timestamp_delta_seconds(target_time, state_time_);
+  if (!std::isfinite(dt_step) || dt_step <= 0.0) {
+    r.skipped_invalid_clock = true;
+    return r;
+  }
+  if (dt_step > PAR.Pred_meas_max_gap_s + 1e-12) {
+    r.skipped_gap_too_large = true;
+    if (localslam::time_diag::enabled()) {
+      localslam::time_diag::record_meas_b3e_skipped_gap_too_large();
+    }
+    return r;
+  }
+
+  const arma::vec x_before = x;
+  const arma::mat P_before = P;
+  const arma::mat::fixed<2, 2> Pc_before = Pc;
+  r.applied_dt_s = dt_step;
+  r.propagate = propagate_physical_interval(dt_step);
+  if (!r.propagate.success) {
+    x = x_before;
+    P = P_before;
+    Pc = Pc_before;
+    r.skipped_propagation_failed = true;
+    if (localslam::time_diag::enabled()) {
+      localslam::time_diag::record_meas_b3e_prediction_only_failure();
+    }
+    return r;
+  }
+
+  commit_authoritative_state_time(target_time);
+  r.executed = true;
+  if (localslam::time_diag::enabled()) {
+    localslam::time_diag::record_meas_b3e_prediction_only_propagation(
+      r.propagate.requested_s,
+      r.propagate.integrated_s,
+      r.propagate.substeps,
+      r.propagate.max_substep_s);
+  }
+  return r;
+}
+
+EKF::NominalPhysicalPredictResult EKF::run_cycle_physical_prediction(
+  const TimestampNs & logical_cap)
+{
+  NominalPhysicalPredictResult r;
+  if (!measurement_time_path_active()) {
+    r.skipped_not_initialized = true;
+    return r;
+  }
+  if (!logical_cap.valid) {
+    r.skipped_invalid_clock = true;
+    if (localslam::time_diag::enabled()) {
+      localslam::time_diag::record_meas_b3e_invalid_logical_clock();
+    }
+    return r;
+  }
+  if (logical_cap.ns < state_time_.ns) {
+    r.skipped_backward_clock = true;
+    if (localslam::time_diag::enabled()) {
+      localslam::time_diag::record_meas_b3e_skipped_not_due();
+    }
+    return r;
+  }
+  if (!regular_cycle_is_due(logical_cap)) {
+    r.skipped_not_due = true;
+    if (localslam::time_diag::enabled()) {
+      localslam::time_diag::record_meas_b3e_skipped_not_due();
+    }
+    return r;
+  }
+
+  const double dt_avail =
+    timestamp_delta_seconds(logical_cap, state_time_);
+  if (!std::isfinite(dt_avail) || dt_avail <= 0.0) {
+    r.skipped_invalid_clock = true;
+    return r;
+  }
+  if (dt_avail > PAR.Pred_meas_max_gap_s + 1e-12) {
+    r.skipped_gap_too_large = true;
+    if (localslam::time_diag::enabled()) {
+      localslam::time_diag::record_meas_b3e_skipped_gap_too_large();
+    }
+    return r;
+  }
+  return propagate_authoritative_state_to_time(logical_cap);
+}
+
+EKF::MeasStepContext EKF::run_measurement_time_prediction(DATA & dat)
+{
+  MeasStepContext ctx;
+  if (dat.data_type.empty() || dat.data_type == "null") {
+    return ctx;
+  }
+
+  ctx.meas_time = data_acquisition_time(dat);
+  const char * modality = dat.data_type.c_str();
+  if (!ctx.meas_time.valid) {
+    ctx.rejected = true;
+    ctx.reject_reason = "invalid_timestamp";
+    if (localslam::time_diag::enabled()) {
+      localslam::time_diag::record_meas_time_invalid(modality);
+    }
+    return ctx;
+  }
+
+  if (!state_time_.valid) {
+    ctx.rejected = true;
+    ctx.reject_reason = "state_time_unavailable";
+    return ctx;
+  }
+
+  if (ctx.meas_time.ns < state_time_.ns) {
+    ctx.rejected = true;
+    ctx.reject_reason = "late_measurement";
+    if (localslam::time_diag::enabled()) {
+      localslam::time_diag::record_meas_time_late(modality);
+    }
+    return ctx;
+  }
+
+  if (ctx.meas_time.ns == state_time_.ns) {
+    ctx.equal_timestamp = true;
+    if (localslam::time_diag::enabled()) {
+      localslam::time_diag::record_meas_time_equal();
+    }
+    return ctx;
+  }
+
+  const double dt =
+    timestamp_delta_seconds(ctx.meas_time, state_time_);
+  if (!std::isfinite(dt) || dt <= 0.0) {
+    ctx.rejected = true;
+    ctx.reject_reason = "invalid_timestamp";
+    if (localslam::time_diag::enabled()) {
+      localslam::time_diag::record_meas_time_invalid(modality);
+    }
+    return ctx;
+  }
+
+  if (dt > PAR.Pred_meas_max_gap_s) {
+    ctx.rejected = true;
+    ctx.reject_reason = "gap_too_large";
+    if (localslam::time_diag::enabled()) {
+      localslam::time_diag::record_meas_time_gap_reject(modality);
+      localslam::time_diag::record_meas_time_first_gap_failure(
+        modality,
+        ctx.meas_time.ns,
+        ctx.meas_time.to_ms(),
+        dat.time,
+        state_time_.ns,
+        dt,
+        PAR.Pred_meas_max_gap_s);
+    }
+    return ctx;
+  }
+
+  ctx.did_propagate = true;
+  const arma::vec x_before = x;
+  const arma::mat P_before = P;
+  const arma::mat::fixed<2, 2> Pc_before = Pc;
+  ctx.propagate = propagate_physical_interval(dt);
+  if (!ctx.propagate.success) {
+    x = x_before;
+    P = P_before;
+    Pc = Pc_before;
+  }
+  if (localslam::time_diag::enabled()) {
+    localslam::time_diag::record_meas_time_propagation(
+      ctx.propagate.requested_s,
+      ctx.propagate.integrated_s,
+      ctx.propagate.substeps,
+      ctx.propagate.max_substep_s,
+      ctx.propagate.unaccounted_s,
+      ctx.propagate.success);
+    if (ctx.propagate.success) {
+      localslam::time_diag::record_meas_time_last_prop_success(
+        modality, ctx.meas_time.ns);
+    }
+  }
+  if (!ctx.propagate.success) {
+    ctx.rejected = true;
+    ctx.reject_reason = "propagation_failed";
+    if (localslam::time_diag::enabled()) {
+      localslam::time_diag::record_meas_time_propagation_failure();
+    }
+  }
+  return ctx;
+}
+
+void EKF::note_consumed_measurement_time(const DATA & dat)
+{
+  last_consumed_meas_time_ = data_acquisition_time(dat);
+  if (!uses_timestamp_driven_prediction()) {
+    state_time_authoritative_ = false;
+  }
+  if (localslam::time_diag::enabled()) {
+    localslam::time_diag::record_temporal_b1(
+      state_time_authoritative_,
+      last_consumed_meas_time_.valid,
+      last_consumed_meas_time_.ns);
+  }
 }
 
 void EKF::stamp_keyframe_identity(KEYFRAME & kf, FRAME * frame, uint8_t stream)

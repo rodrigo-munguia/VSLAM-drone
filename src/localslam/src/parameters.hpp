@@ -69,7 +69,16 @@ struct parameters
     double Robot_init_yaw;
 
     // prediction
+    // noise_driven (timing architecture complete) |
+    // differential_robot, odometry_vw_robot (kept; need timing-architecture update)
     string Prediction_model;
+    /** Max noise-driven integration substep [s]; not a discarded-time cap. */
+    double Pred_dt_max;
+    /** Reject / abort when the unsupported physical gap exceeds this [s]. */
+    double Pred_meas_max_gap_s;
+    /** Intentional attitude decimation at ingress (acquisition-time interval). */
+    double Attitude_meas_min_interval_ms;
+    /** Maximum regular-cycle and odometry publication frequency [Hz]. */
     int Max_freq_output;    
     double Sigma_w;    
     double Sigma_a;        

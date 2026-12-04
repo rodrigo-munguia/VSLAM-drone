@@ -16,6 +16,8 @@ Initialization / enable / reset (after launch):
 
 The node waits for measurements on its subscriptions; it does not call
 unavailable application services or load mission plans.
+
+Timing: timestamp-driven regular EKF cycle (see docs/localslam_timing.md).
 """
 
 import os
