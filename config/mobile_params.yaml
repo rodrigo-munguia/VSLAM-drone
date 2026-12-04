@@ -24,6 +24,7 @@
     Prediction_model: differential_robot
     # Maximun frequency output of robot state in Hz. (Max_freq_output must be an integer > 10)
     Max_freq_output: 33
+    OpenCV_num_threads: 1
     Attitude_update: false
     Altitude_update: false
     Speed_update: false

@@ -37,6 +37,7 @@ void EKFslam::setParameters()
    this->declare_parameter<double>("Pred_meas_max_gap_s", 60.0);
    this->declare_parameter<double>("Attitude_meas_min_interval_ms", 20.0);
    this->declare_parameter<int>("Max_freq_output",33);
+   this->declare_parameter<int>("OpenCV_num_threads", 1);
    this->declare_parameter<bool>("Time_diag_enable", false);
    this->declare_parameter<bool>("Attitude_update",true);
    this->declare_parameter<bool>("Altitude_update",true);
@@ -177,6 +178,7 @@ void EKFslam::setParameters()
        PAR.Prediction_model.c_str());
    }
    this->get_parameter("Max_freq_output",PAR.Max_freq_output);
+   this->get_parameter("OpenCV_num_threads", PAR.OpenCV_num_threads);
    this->get_parameter("Attitude_update",PAR.Attitude_update);
    this->get_parameter("Altitude_update",PAR.Altitude_update);
    this->get_parameter("Speed_update",PAR.Speed_update);

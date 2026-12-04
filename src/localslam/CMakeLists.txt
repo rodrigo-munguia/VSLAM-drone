@@ -53,7 +53,8 @@ set(SOURCE_FILES
   src/ekf_visual_update_With_validation.cpp
   src/parameters.cpp
   src/time_diag.cpp
-  src/pending_latest_slots.cpp)
+  src/pending_latest_slots.cpp
+  src/opencv_thread_config.cpp)
 
 add_library(localslam_component SHARED ${SOURCE_FILES})
 
@@ -112,6 +113,13 @@ if(BUILD_TESTING)
         tf2
         std_msgs)
       target_include_directories(test_sensor_conversions PRIVATE src)
+    endif()
+
+    ament_add_gtest(test_opencv_num_threads test/test_opencv_num_threads.cpp
+      src/opencv_thread_config.cpp)
+    if(TARGET test_opencv_num_threads)
+      ament_target_dependencies(test_opencv_num_threads OpenCV rclcpp)
+      target_include_directories(test_opencv_num_threads PRIVATE src)
     endif()
 
     ament_add_gtest(test_range_acceptance_params

@@ -128,6 +128,7 @@
     Attitude_meas_min_interval_ms: 20.0
     # Maximun frequency output of robot state in Hz. (Max_freq_output must be an integer > 10)
     Max_freq_output: 33
+    OpenCV_num_threads: 1
     Attitude_update: true
     Altitude_update: true
     Speed_update: true

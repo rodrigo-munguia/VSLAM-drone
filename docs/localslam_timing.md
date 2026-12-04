@@ -63,6 +63,25 @@ else:
 Enabled-worker **continuous polling with `yield`** is a known CPU cost (deferred
 optimization). Do not accumulate measurements while disabled.
 
+## Computational parallelism (COMPUTE-B1)
+
+| Layer | Production behavior |
+|-------|---------------------|
+| Armadillo OpenMP | **Off** (no `-fopenmp` in LocalSLAM build) |
+| BLAS / LAPACK | Reference implementation, **single-threaded** |
+| OpenCV | `OpenCV_num_threads: 1` → `cv::setNumThreads` once at EKFslam init |
+
+`OpenCV_num_threads: 0` restores the OpenCV default pool (hardware concurrency).
+Values `> 1` are supported for future on-target experiments. This setting is
+**process-wide**: in `component_container` it applies to every OpenCV user in that
+process (LocalSLAM visual pipeline, and Plot2 / control if co-loaded).
+It does **not** set CPU affinity.
+
+COMPUTE-A2 (rect100, Plot2 on) showed **no meaningful CPU or RTF penalty** when
+restricting OpenCV to one thread vs the default pool; container CPU was not
+reduced. Promotion favors predictable footprint for embedded UAV targets.
+Evidence: `docs/evidence/lslam_compute_a2/`.
+
 ## GlobalSLAM
 
 Keyframe stamps, EstimatorReference, and correction handshake are unchanged.

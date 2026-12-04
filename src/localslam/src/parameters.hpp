@@ -79,7 +79,9 @@ struct parameters
     /** Intentional attitude decimation at ingress (acquisition-time interval). */
     double Attitude_meas_min_interval_ms;
     /** Maximum regular-cycle and odometry publication frequency [Hz]. */
-    int Max_freq_output;    
+    int Max_freq_output;
+    /** cv::setNumThreads at init; 0 = OpenCV default; production default 1. */
+    int OpenCV_num_threads;
     double Sigma_w;    
     double Sigma_a;        
     double Tau_r;

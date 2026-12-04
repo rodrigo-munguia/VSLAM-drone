@@ -19,6 +19,7 @@
 #include "timestamp.hpp"
 #include "meas_time_config.hpp"
 #include "post_cycle_publish.hpp"
+#include "opencv_thread_config.hpp"
 
 #include <chrono>
 #include <cmath>
@@ -80,6 +81,8 @@ EKFslam::EKFslam(const rclcpp::NodeOptions & options)
 : Node("lslam", options)
 {
   setParameters();
+  // Before any ORB/FLANN/visual work; pool is shared by all OpenCV in this process.
+  configure_opencv_threads(PAR.OpenCV_num_threads, this->get_logger());
   const char * revisit_shadow = std::getenv("GSLAM_REVISIT_SHADOW_DIR");
   if (revisit_shadow && *revisit_shadow) {
     RCLCPP_INFO(this->get_logger(), "REVISIT_SHADOW_LOCAL_LIMIT xy_enabled=%d xy_limit_m=%.17g",
