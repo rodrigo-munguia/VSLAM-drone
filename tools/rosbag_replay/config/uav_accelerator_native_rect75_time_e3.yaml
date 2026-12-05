@@ -1,0 +1,60 @@
+# TIME-E3 — full native rect75 replay (TIME-E5: production timing in base YAML).
+# Based on CONTRACT-A1 profile; no bounded playback stop.
+
+contract_version: ros2-uav-slam-dataset/1.0.0
+
+native_dataset:
+  sensor_ids:
+    monocular_camera: cam_nadir_480x270
+    camera_calibration: cam_nadir_480x270_info
+    imu_attitude: ahrs0
+    downward_range: range0
+    altitude_relative: alt0
+    ground_truth_odom: gt0
+
+profiles:
+  dataset_profile: localslam_no_velocity
+
+estimator:
+  localslam_params: ../../../config/quad_params_no_velocity_tfa300l.yaml
+  # Optional historical overlay (same keys as production since TIME-E5):
+  # localslam_params_overlay: ../../../src/localslam/config/localslam_time_e3_experimental.yaml
+  calibration_source: camera_info
+  camera_info_image_path: raw
+  altitude_input_mode: derived_altitude
+  launch:
+    enable_globalslam: false
+    use_sim_time: true
+  lifecycle:
+    events_source: dataset
+    dataset_events_path: events.yaml
+    estimation_interval_id: 0
+    auto_enable: false
+    auto_activate_visual: true
+    reset_before_start: true
+
+replay:
+  ros_domain_id: 232
+  playback:
+    rate: 1.0
+    publish_clock: true
+    start_paused: false
+  playback_extra_topics:
+    - /tf_static
+  outputs:
+    copy_time_diag: true
+    record_bag: false
+    time_diag_enable: true
+
+playback_allowlist:
+  - monocular_camera
+  - camera_calibration
+  - imu_attitude
+  - downward_range
+  - altitude_relative
+  - ground_truth_odom
+
+cameras:
+  primary:
+    image_stream: monocular_camera
+    calibration_stream: camera_calibration

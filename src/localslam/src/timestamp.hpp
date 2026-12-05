@@ -93,4 +93,27 @@ namespace localslam
 // Prefer unqualified TimestampNs via ADL / include; alias for namespaced code.
 using ::TimestampNs;
 using ::timestamp_delta_seconds;
+
+/**
+ * Delayed estimation horizon for UAV noise_driven cycles.
+ * t_logical: ROS clock (RCL_ROS_TIME). t_horizon = t_logical − Estimation_delay_s.
+ * Authoritative filter state time t_state generally lags t_logical when delay > 0.
+ * Invalid or negative delay is treated as zero (caller may log from parameters load).
+ */
+inline TimestampNs estimation_horizon(
+  const TimestampNs & logical_time, double estimation_delay_s)
+{
+  if (!logical_time.valid) {
+    return TimestampNs::Invalid();
+  }
+  if (!std::isfinite(estimation_delay_s) || estimation_delay_s < 0.0) {
+    estimation_delay_s = 0.0;
+  }
+  const int64_t delay_ns =
+    static_cast<int64_t>(std::llround(estimation_delay_s * 1e9));
+  TimestampNs h;
+  h.ns = logical_time.ns - delay_ns;
+  h.valid = true;
+  return h;
+}
 }  // namespace localslam

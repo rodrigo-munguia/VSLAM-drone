@@ -1,0 +1,29 @@
+contract_version: vslam-calibration-manifest/1.0.0
+dataset_id: uav_accelerator_b1-20261202-160304
+streams:
+  image_topic: /slam/camera2/image
+  camera_info_topic: /slam/camera2/camera_info
+conventions:
+  body_frame: base_link
+  camera_frame: camera_optical
+  body_ros_flu: true
+  estimator_body_internal_axis_map: "D=diag(1,-1,-1) on body vectors; Rr2c=(D*R_tf)^T; t_c2r=D*t_tf"
+  attitude_boundary: "ros_rpy_to_internal (sensor_conversions.hpp)"
+provenance: |
+  UAV Accelerator Isaac secondary camera profile (profiles.secondary): same mount and optics as
+  /slam/camera at 480x270 (isaac_ws/extensions/sensors/camera/profiles.py; camera_480x270.yaml).
+  Static tf_static base_link->camera_optical matches config/sensors/camera_480x270.yaml extrinsic.
+  Mono_cam_2_robot_* derived via tools/rosbag_replay/vslam_replay/extrinsic_conversion.py and
+  geometric ground projection (production pc = Rr2c*pnr - Rr2c*t_c2r).
+ros_tf_source:
+  parent: base_link
+  child: camera_optical
+  translation_m: [0.0, 0.0, -0.048]
+  rotation_xyzw: [0.7071067811865475, 0.7071067811865476, 0.0, 0.0]
+extrinsics:
+  Mono_cam_2_robot_axis_x: 0.0
+  Mono_cam_2_robot_axis_y: 0.0
+  Mono_cam_2_robot_axis_z: -1.5707963267948968
+  Mono_cam_2_robot_pos_x: 0.0
+  Mono_cam_2_robot_pos_y: 0.0
+  Mono_cam_2_robot_pos_z: 0.048

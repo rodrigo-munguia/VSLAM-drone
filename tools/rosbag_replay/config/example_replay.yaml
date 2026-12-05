@@ -1,0 +1,52 @@
+# VSLAM standalone rosbag replay — example operator configuration
+# Contract: docs/contracts/rosbag-dataset-contract.md (v1)
+# Not consumed by production code until REPLAY-B1.
+
+replay:
+  contract_version: vslam-dataset-contract/1.0.0
+  bag_uri: /data/my_flight_2026-03-01
+  storage_format: mcap  # or sqlite3 — must match bag on disk
+
+  # Isolation (tool sets before launch)
+  ros_domain_id: 77
+
+  playback:
+    rate: 1.0
+    # Standard ros2 bag play: publish /clock when use_sim_time is true on nodes
+    publish_clock: true
+    loop: false
+    # Fatal if true: backward seek / reorder corrupts timestamp-driven state
+    allow_seek: false
+
+  outputs:
+    directory: ./replay_out/my_flight_2026-03-01
+    copy_time_diag: true
+    record_topics: []  # optional ros2 bag record of estimator outputs (B2)
+
+estimator:
+  # Existing production YAML — do not duplicate tuning here
+  localslam_params: config/quad_params_no_velocity_tfa300l.yaml
+  globalslam_params: config/globalslam_params.yaml  # if enable_globalslam
+
+  launch:
+    enable_globalslam: false
+    enable_plot2: false
+    viewer: none  # none | plot2  (rviz2 not in B3a)
+    use_sim_time: true
+
+  lifecycle:
+    # Optional: schedule enable/disable from flight_events.csv truth_stamp_s (full bag still plays).
+    # recorded_events_file: /path/to/flight_events.csv
+    # Tool calls /EKFslam/enable after readiness checks (legacy; disabled when recorded_events_file set)
+    auto_enable: true
+    # Maps to ekf_run_service 'v' once visual prerequisites met
+    auto_activate_visual: true
+    # /gslam/enable after EstimatorReference valid + first KF (B3)
+    auto_enable_globalslam_processing: false
+
+profiles:
+  # Must match contract profile (see dataset contract §4)
+  dataset_profile: localslam_no_velocity
+
+# Topic selection file (required)
+topics_config: config/example_topics.yaml

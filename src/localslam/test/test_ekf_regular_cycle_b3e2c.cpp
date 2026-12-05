@@ -129,20 +129,13 @@ TEST(EkfRegularB3e2c, ChronologicalMultiModalityWithinCycleWindow)
 {
   localslam::PendingLatestSlots buf;
   localslam::MeasurementSelectionConfig cfg;
-  localslam::RangeFrameAssociationState assoc;
   buf.admit(alt_at(15'000'000LL), cfg);
   buf.admit(att(10'000'000LL), cfg);
-  std::unordered_set<std::string> excluded;
   const int64_t cycle_end = 20'000'000LL;
-  auto p1 = buf.take_oldest_excluding_modalities(
-    excluded, assoc, cfg, cycle_end);
-  ASSERT_TRUE(p1.available);
-  EXPECT_EQ(data_acquisition_time(p1.dat).ns, 10'000'000LL);
-  excluded.insert(p1.dat.data_type);
-  auto p2 = buf.take_oldest_excluding_modalities(
-    excluded, assoc, cfg, cycle_end);
-  ASSERT_TRUE(p2.available);
-  EXPECT_EQ(data_acquisition_time(p2.dat).ns, 15'000'000LL);
+  const auto selected = buf.select_for_regular_cycle(0, cycle_end);
+  ASSERT_EQ(selected.execution_order.size(), 2u);
+  EXPECT_EQ(data_acquisition_time(selected.execution_order[0]).ns, 10'000'000LL);
+  EXPECT_EQ(data_acquisition_time(selected.execution_order[1]).ns, 15'000'000LL);
 }
 
 TEST(EkfRegularB3e2c, EqualTimestampMeasStepWithoutExtraPropagate)

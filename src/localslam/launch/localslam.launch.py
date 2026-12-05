@@ -35,6 +35,24 @@ def _bool(text: str) -> bool:
     return text.lower() in ('1', 'true', 'yes', 'on')
 
 
+def _flatten_nested_lslam_params(params):
+    """If combined bringup YAML was wrapped as /EKFslam, lift /lslam keys."""
+    if not isinstance(params, dict):
+        return params
+    nested = params.get('/lslam')
+    if not (isinstance(nested, dict) and isinstance(nested.get('ros__parameters'), dict)):
+        return params
+    inner = dict(nested['ros__parameters'])
+    skip = {'/lslam', '/webotbridge', '/control', '/plot2', '/gslam', '/EKFslam'}
+    for key, value in params.items():
+        if key in skip:
+            continue
+        if isinstance(value, dict) and 'ros__parameters' in value:
+            continue
+        inner[key] = value
+    return inner
+
+
 def _build(context, *args, **kwargs):
     share = get_package_share_directory('localslam')
     default_yaml = os.path.join(share, 'config', 'localslam_params.yaml')
@@ -55,6 +73,8 @@ def _build(context, *args, **kwargs):
     else:
         # Flat dict of parameters
         params = dict(raw.get('ros__parameters', raw))
+
+    params = _flatten_nested_lslam_params(params)
 
     # Launch overrides (empty string = leave YAML value).
     sensor_mode = LaunchConfiguration('sensor_input_mode').perform(context)

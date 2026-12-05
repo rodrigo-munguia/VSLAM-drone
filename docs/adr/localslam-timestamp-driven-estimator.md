@@ -1,10 +1,10 @@
 # ADR — Timestamp-Driven LocalSLAM Estimator Architecture
 
-**Status:** **Production default** (TIME-D2, 2026-12-04)  
+**Status:** **Production default** (TIME-D2, 2026-12-04); **delayed horizon + bounded retention** **promoted** (TIME-E5, 2026-12-05) after **TIME-E3/E4** validation
 **Scope:** LocalSLAM execution and temporal semantics  
 **Project:** VSLAM-drone  
-**Predecessors:** LSLAM-TIME-A1 … TIME-D1  
-**Revisions:** TIME-D2 — gap reject without clamp; retire leftover timing keys; TIME-D1 promoted timestamp-driven UAV cycle and retired wall-clock prediction
+**Predecessors:** LSLAM-TIME-A1 … TIME-D1, TIME-E1
+**Revisions:** TIME-D2 — gap reject without clamp; retire leftover timing keys; TIME-D1 promoted timestamp-driven UAV cycle and retired wall-clock prediction; **TIME-E1a** — delayed estimation horizon, bounded per-modality retention, latest-eligible cycle selection (supersedes incompatible E1 recommendations; see §21)
 
 Production configuration and execution summary: [`docs/localslam_timing.md`](../localslam_timing.md).  
 Evidence: B3e.2c, C1a, C1b, C3 (no rewrite of historical reports).
@@ -325,12 +325,62 @@ They are marked **needs timing-architecture update**.
 
 Defer parallel visual, F3 extrapolation, and embedded scheduling until measured need.
 
+## 21. TIME-E1a — Delayed horizon and bounded retention (approved intent)
+
+**Evidence:** TIME-E1, REPLAY-CONTRACT-A1. **Specification:** `docs/evidence/lslam_time_e1a/REPORT.md`.
+
+### 21.1 Superseded E1 recommendations (do not implement)
+
+| E1 recommendation | E1a decision |
+|---------------------|--------------|
+| Oldest eligible measurement per modality | **Latest** eligible per modality within the cycle window |
+| Nearest-neighbor range–image pairing / range history | **Preserve** existing latch association |
+| Separate range-sync implementation slice | **Deferred**; observability only |
+| Strategy 2 forward-predicted odometry | **Deferred** |
+
+### 21.2 Delayed estimation horizon
+
+Parameter **`Estimation_delay_s`** (physical seconds; **0** = current D1 behavior).
+
+\[
+t_\mathrm{horizon} = t_\mathrm{logical} - \texttt{Estimation\_delay\_s}
+\]
+
+**`cycle_end := t_horizon`**. Tail prediction to **`t_horizon`**. Gap abort on **`t_horizon - t_state`**. No stamp rewrite; no rollback; no bag-specific mode. **Production default 0.125 s** (TIME-E5); **`0`** retains zero-delay horizon for experiments and regression.
+
+### 21.3 Bounded retention
+
+Fixed capacity per modality (UAV experimental: attitude **8**, frame **4**, range **4**, altitude **4**). Retention supports eligibility, not lossless processing. Overflow policy: drop **furthest-future** sample first (E1a REPORT §4).
+
+### 21.4 Cycle selection
+
+At due cycle: select **latest** eligible \(t_\mathrm{acq}\) per modality in \([t_\mathrm{state}, t_\mathrm{horizon}]\); execute in chronological order; purge \(t_\mathrm{acq} < t_\mathrm{state}\) after selection; at most one correction per modality.
+
+### 21.5 Attitude / range / output
+
+**`Attitude_meas_min_interval_ms`** at admit (**production 33.333 ms**, ~30 Hz). **Preserve** range latch association and Strategy **1** output stamps (**`t_state`**, not logical).
+
+### 21.6 Roadmap
+
+**TIME-E2** horizon + retention — **shipped** (see `docs/evidence/lslam_time_e2/REPORT.md`); **TIME-E3** native dataset validation; **TIME-E4** Webots non-regression.
+
+**Implementation gate:** **Closed (TIME-E5).** Production UAV defaults: `Estimation_delay_s: 0.125`, `Attitude_meas_min_interval_ms: 33.333`, `Max_freq_output: 33`.
+
+## 22. TIME-E5 — Production timing promotion (2026-12-05)
+
+**Evidence:** `docs/evidence/lslam_time_e5/REPORT.md`; predecessors E3 (native replay), E4 (Webots D3 + GlobalSLAM).
+
+Promoted validated timing into `localslam_params.yaml`, UAV `config/quad_params_*.yaml`, and C++ parameter declarations. Historical `localslam_time_e3_experimental.yaml` retained for archived reproduction only. **No** estimator mathematics, buffer capacities, or range-gate changes in this slice.
+
+**Superseded for active deployment:** treating delayed horizon as optional overlay-only; production default `Estimation_delay_s: 0`.
+
 ## 18. Complexity justification
 
 Beyond the three logical components, the **only** accepted increments are:
 
 - Explicit \(t_\mathrm{state}\) and meas-aligned predict (required for physical consistency and offline parity — A1/A2/REPLAY).  
-- Latest-value real-time slots + shared timestamp frequency selection; bounded ordered buffer only as transitional comparison (B3d).  
+- Latest-value real-time slots → **bounded per-modality retention** (TIME-E2 production).  
+- Shared timestamp frequency selection at admit (`Attitude_meas_min_interval_ms`).  
 - Optional small live reorder window \(W\) (candidate; only if async delivery without it fails C1).  
 - Optional numerical substeps / `Pred_dt_max` (candidate; only if single-step \(\Delta t\) fails math tests).
 
@@ -354,13 +404,14 @@ Anything else in §3.3 remains deferred.
 | Three logical components in one LocalSLAM process | **Accepted** |
 | Authoritative \(t_\mathrm{state}\); execution time ≠ propagation | **Accepted** |
 | Full \(\Delta t\) accounting; separate `Pred_dt_max` | **Accepted** |
-| Bounded timestamp buffer + explicit selection | **Accepted** |
+| Bounded timestamp buffer + explicit selection | **Accepted** (E1a: fixed-capacity per modality + delayed horizon) |
 | Sync visual; one mutation owner | **Accepted** |
-| Authoritative output stamps; defer F3 | **Accepted** |
+| Authoritative output stamps; defer F3 | **Accepted** (E1a: publish delayed \(t_\mathrm{state}\), not logical) |
+| Delayed horizon `Estimation_delay_s` | **Production** (default **0.125**; **0** supported) |
+| Latest-eligible per-modality cycle selection | **Implemented** |
 | Preserve GS contracts; LSlam-only determinism first | **Accepted** |
 | Substeps / reorder window / ns time | **Candidates** |
 | Parallel visual / RT schedulers / rollback | **Deferred** |
 
-**Implementation gate (TIME-D2):** UAV timestamp-driven production is closed.
-Next authorized work is a standalone `ros2 bag play` replay tool. Deterministic
-lossless offline processing remains deferred.
+**Implementation gate (TIME-D2):** UAV timestamp-driven **cycle** is in production.
+**TIME-E2:** Delayed horizon and bounded retention implemented (§21). REPLAY tool exists; **TIME-E3+** runtime validation.

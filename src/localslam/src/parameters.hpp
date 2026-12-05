@@ -80,6 +80,8 @@ struct parameters
     double Attitude_meas_min_interval_ms;
     /** Maximum regular-cycle and odometry publication frequency [Hz]. */
     int Max_freq_output;
+    /** Lag of estimation horizon behind ROS logical time [s]; 0 = no delay. */
+    double Estimation_delay_s;
     /** cv::setNumThreads at init; 0 = OpenCV default; production default 1. */
     int OpenCV_num_threads;
     double Sigma_w;    

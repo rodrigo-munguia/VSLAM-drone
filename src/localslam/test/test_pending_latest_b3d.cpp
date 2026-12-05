@@ -59,16 +59,16 @@ TEST(PendingLatestB3d, OnePendingPerModality)
   EXPECT_EQ(buf.occupied_slots(), 1u);
 }
 
-TEST(PendingLatestB3d, NewerReplacesOlder)
+TEST(PendingLatestB3d, NewerRetainedForLatestEligibleSelection)
 {
   PendingLatestSlots buf;
   auto cfg = cfg_50hz();
   buf.admit(att(1'000'000'000LL), cfg);
-  EXPECT_TRUE(buf.admit(att(1'100'000'000LL), cfg).computational_overwrite);
-  localslam::RangeFrameAssociationState assoc;
-  auto p = buf.select_and_take_oldest(assoc, cfg);
-  ASSERT_TRUE(p.available);
-  EXPECT_EQ(data_acquisition_time(p.dat).ns, 1'100'000'000LL);
+  EXPECT_TRUE(buf.admit(att(1'100'000'000LL), cfg).logically_selected);
+  EXPECT_EQ(buf.pending_count_for_type("attitude"), 2u);
+  const auto selected = buf.select_for_regular_cycle(0, 2'000'000'000LL);
+  ASSERT_EQ(selected.execution_order.size(), 1u);
+  EXPECT_EQ(data_acquisition_time(selected.execution_order[0]).ns, 1'100'000'000LL);
 }
 
 TEST(PendingLatestB3d, StaleArrivalRejected)
@@ -88,8 +88,10 @@ TEST(PendingLatestB3d, FreqSelection250To50HzDeterministic)
   int logical = 0;
   for (int i = 0; i < 250; ++i) {
     const int64_t ns = static_cast<int64_t>(i) * 4'000'000LL;
-    if (buf.admit(att(ns), cfg).logically_selected) {
+    const auto admit = buf.admit(att(ns), cfg);
+    if (admit.logically_selected) {
       ++logical;
+      (void)buf.select_for_regular_cycle(0, ns + 1);
     }
   }
   EXPECT_EQ(logical, 50);
@@ -148,10 +150,9 @@ TEST(PendingLatestB3d, FreqSelectionIndependentOfSlotConsumption)
       if (buf.admit(att(ns), cfg_50hz()).logically_selected) {
         ++logical;
       }
-      if (consume_range && i == 25) {
+      if (i == 25) {
         buf.admit(range_at(100'000'000LL), cfg_50hz());
-        localslam::RangeFrameAssociationState assoc;
-        (void)buf.select_and_take_oldest(assoc, cfg_50hz());
+        (void)buf.select_for_regular_cycle(0, 200'000'000LL);
       }
     }
     return logical;

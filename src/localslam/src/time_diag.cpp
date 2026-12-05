@@ -129,6 +129,18 @@ struct State
   uint64_t regular_ekf_cycles_completed{0};
   int64_t state_age_ns_max{0};
   uint64_t state_age_samples{0};
+  // TIME-E2 delayed horizon / bounded retention
+  uint64_t meas_b3_overflow_drop_future{0};
+  uint64_t meas_b3_unselected_eligible_drop{0};
+  uint64_t meas_b3_cycle_selected{0};
+  uint64_t meas_b3_correction_dispatch{0};
+  uint64_t range_image_assoc_delta_samples{0};
+  int64_t range_image_assoc_delta_ms_max{0};
+  uint64_t range_image_stale_reuse_diag{0};
+  uint64_t horizon_timing_samples{0};
+  double last_estimation_delay_s{0.0};
+  int64_t horizon_state_lag_ns_max{0};
+  int64_t horizon_horizon_lag_ns_max{0};
   // B3c.1: first gap_too_large snapshot (single capture)
   bool first_gap_captured{false};
   std::string first_gap_modality;
@@ -899,6 +911,124 @@ int64_t test_state_age_ns_max()
   return g.state_age_ns_max;
 }
 
+void record_horizon_timing_snapshot(
+  double estimation_delay_s,
+  int64_t logical_ns,
+  int64_t horizon_ns,
+  int64_t authoritative_state_ns)
+{
+  if (!enabled()) {
+    return;
+  }
+  std::lock_guard<std::mutex> lock(g_mu);
+  g.horizon_timing_samples++;
+  g.last_estimation_delay_s = estimation_delay_s;
+  const int64_t lag_logical =
+    logical_ns >= authoritative_state_ns ? logical_ns - authoritative_state_ns : 0;
+  const int64_t lag_horizon =
+    horizon_ns >= authoritative_state_ns ? horizon_ns - authoritative_state_ns : 0;
+  if (lag_logical > g.horizon_state_lag_ns_max) {
+    g.horizon_state_lag_ns_max = lag_logical;
+  }
+  if (lag_horizon > g.horizon_horizon_lag_ns_max) {
+    g.horizon_horizon_lag_ns_max = lag_horizon;
+  }
+}
+
+void record_meas_b3_overflow_drop_future(const char * modality)
+{
+  if (!enabled()) {
+    return;
+  }
+  std::lock_guard<std::mutex> lock(g_mu);
+  g.meas_b3_overflow_drop_future++;
+  mod_agg(modality).rejected++;
+}
+
+void record_meas_b3_drop_unselected_eligible(const char * modality)
+{
+  if (!enabled()) {
+    return;
+  }
+  (void)modality;
+  std::lock_guard<std::mutex> lock(g_mu);
+  g.meas_b3_unselected_eligible_drop++;
+}
+
+void record_meas_b3_cycle_selected(const char * modality, int64_t acq_ns)
+{
+  if (!enabled()) {
+    return;
+  }
+  (void)modality;
+  (void)acq_ns;
+  std::lock_guard<std::mutex> lock(g_mu);
+  g.meas_b3_cycle_selected++;
+}
+
+void record_meas_b3_correction_dispatch(const char * modality)
+{
+  if (!enabled()) {
+    return;
+  }
+  (void)modality;
+  std::lock_guard<std::mutex> lock(g_mu);
+  g.meas_b3_correction_dispatch++;
+}
+
+void record_modality_buffer_depth(const char * modality, int depth)
+{
+  record_buffer_depth(depth);
+  if (!enabled()) {
+    return;
+  }
+  std::lock_guard<std::mutex> lock(g_mu);
+  auto & m = mod_agg(modality);
+  if (static_cast<uint64_t>(depth) > m.max_buffer_depth) {
+    m.max_buffer_depth = static_cast<uint64_t>(depth);
+  }
+}
+
+void record_range_image_assoc_delta_ms(long int delta_ms, bool latch_used)
+{
+  if (!enabled() || !latch_used) {
+    return;
+  }
+  std::lock_guard<std::mutex> lock(g_mu);
+  g.range_image_assoc_delta_samples++;
+  const long int a = std::llabs(delta_ms);
+  if (a > g.range_image_assoc_delta_ms_max) {
+    g.range_image_assoc_delta_ms_max = a;
+  }
+}
+
+void record_range_image_stale_reuse_diag()
+{
+  if (!enabled()) {
+    return;
+  }
+  std::lock_guard<std::mutex> lock(g_mu);
+  g.range_image_stale_reuse_diag++;
+}
+
+uint64_t test_meas_b3_overflow_future_count()
+{
+  std::lock_guard<std::mutex> lock(g_mu);
+  return g.meas_b3_overflow_drop_future;
+}
+
+uint64_t test_meas_b3_unselected_eligible_drop_count()
+{
+  std::lock_guard<std::mutex> lock(g_mu);
+  return g.meas_b3_unselected_eligible_drop;
+}
+
+uint64_t test_horizon_samples()
+{
+  std::lock_guard<std::mutex> lock(g_mu);
+  return g.horizon_timing_samples;
+}
+
 void record_meas_b3e_prediction_only_failure()
 {
   if (!enabled()) {
@@ -1132,6 +1262,24 @@ void write_summary()
     << g.regular_ekf_cycles_completed << ",\n";
   f << "    \"state_age_ns_max\": " << g.state_age_ns_max << ",\n";
   f << "    \"state_age_samples\": " << g.state_age_samples << "\n";
+  f << "  },\n";
+  f << "  \"temporal_e2\": {\n";
+  f << "    \"estimation_delay_s\": " << g.last_estimation_delay_s << ",\n";
+  f << "    \"horizon_timing_samples\": " << g.horizon_timing_samples << ",\n";
+  f << "    \"state_lag_logical_ns_max\": " << g.horizon_state_lag_ns_max
+    << ",\n";
+  f << "    \"state_lag_horizon_ns_max\": " << g.horizon_horizon_lag_ns_max
+    << ",\n";
+  f << "    \"overflow_drop_future\": " << g.meas_b3_overflow_drop_future
+    << ",\n";
+  f << "    \"unselected_eligible_drop\": "
+    << g.meas_b3_unselected_eligible_drop << ",\n";
+  f << "    \"cycle_selected\": " << g.meas_b3_cycle_selected << ",\n";
+  f << "    \"correction_dispatch\": " << g.meas_b3_correction_dispatch << ",\n";
+  f << "    \"range_image_delta_ms_max\": "
+    << g.range_image_assoc_delta_ms_max << ",\n";
+  f << "    \"range_image_stale_reuse_diag\": "
+    << g.range_image_stale_reuse_diag << "\n";
   f << "  },\n";
   f << "  \"first_gap_failure\": {\n";
   f << "    \"captured\": " << (g.first_gap_captured ? "true" : "false") << ",\n";

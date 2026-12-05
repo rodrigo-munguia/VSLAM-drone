@@ -91,6 +91,14 @@ EKFslam::EKFslam(const rclcpp::NodeOptions & options)
 
   validate_range_acceptance_params(
     PAR.Range_assoc_min_m, PAR.Range_assoc_max_m, PAR.Range_init_min_m);
+  RCLCPP_INFO(
+    this->get_logger(),
+    "Range association gates min=%.3f max=%.3f init_min=%.3f alt_fallback=%d "
+    "Visual_update=%d Visual_init_feats_method=%s",
+    PAR.Range_assoc_min_m, PAR.Range_assoc_max_m, PAR.Range_init_min_m,
+    PAR.Range_allow_altitude_fallback ? 1 : 0,
+    PAR.Visual_update ? 1 : 0,
+    PAR.Visual_init_feats_method.c_str());
   validate_altitude_input_mode(PAR.Altitude_input_mode);
   // Throws on unsupported Sensor_input_mode / altitude combo
   {
@@ -374,18 +382,18 @@ bool EKFslam::run_odometry_model_cycle(EKF & ekf, DATA & dat)
 /**
  * One regular prediction-correction cycle (UAV noise_driven).
  *
- * Logical time is ROS time (hardware or /clock). When due, the cycle
- * window ends at that logical instant. Measurements with acquisition
- * time in (t_state, cycle_end] may correct at most once per modality.
- * State is then predicted to cycle_end so t_state tracks physical time
- * even when no measurement arrived.
+ * Logical time is ROS clock (RCL_ROS_TIME). cycle_end := t_logical − Estimation_delay_s.
+ * mutex_dat is held only for select_for_regular_cycle (fixed snapshot); EKF propagation,
+ * synchronous visual processing, and publish run without that lock so ingress can buffer
+ * measurements for the next cycle (they cannot extend the current snapshot).
+ * ≤1 correction per modality; chronological t_acq execution; tail predict to cycle_end.
+ * Incomplete cycles (no positive-time propagation) are not published as completed regular output.
  */
 bool EKFslam::run_regular_ekf_cycle(EKF & ekf, DATA & dat)
 {
   dat = DATA{};
 
   if (!uses_timestamp_driven_estimator(PAR)) {
-    // Odometry process models (not on the timestamp-driven cycle).
     return run_odometry_model_cycle(ekf, dat);
   }
 
@@ -399,23 +407,38 @@ bool EKFslam::run_regular_ekf_cycle(EKF & ekf, DATA & dat)
     return false;
   }
 
-  if (time_diag::enabled() && ekf.state_time_authoritative()) {
-    time_diag::record_state_age_logical_vs_authoritative(
-      logical_raw.ns, ekf.state_time().ns);
-  }
-
-  if (!ekf.regular_cycle_is_due(logical_raw)) {
+  const TimestampNs cycle_end =
+    estimation_horizon(logical_raw, PAR.Estimation_delay_s);
+  if (!cycle_end.valid) {
     if (time_diag::enabled()) {
       time_diag::record_empty_poll();
     }
     return false;
   }
 
-  // Gap is a reject-or-integrate decision on the original elapsed interval.
-  // Do not clamp cycle_end to Pred_meas_max_gap_s: that would hide a
-  // discontinuity by integrating only the first allowed seconds.
+  if (ekf.state_time_authoritative() && cycle_end.ns < ekf.state_time().ns) {
+    if (time_diag::enabled()) {
+      time_diag::record_empty_poll();
+    }
+    return false;
+  }
+
+  if (time_diag::enabled() && ekf.state_time_authoritative()) {
+    time_diag::record_horizon_timing_snapshot(
+      PAR.Estimation_delay_s, logical_raw.ns, cycle_end.ns, ekf.state_time().ns);
+    time_diag::record_state_age_logical_vs_authoritative(
+      logical_raw.ns, ekf.state_time().ns);
+  }
+
+  if (!ekf.regular_cycle_is_due(cycle_end)) {
+    if (time_diag::enabled()) {
+      time_diag::record_empty_poll();
+    }
+    return false;
+  }
+
   const double dt_avail =
-    timestamp_delta_seconds(logical_raw, ekf.state_time());
+    timestamp_delta_seconds(cycle_end, ekf.state_time());
   if (!std::isfinite(dt_avail) || dt_avail <= 0.0) {
     return false;
   }
@@ -425,24 +448,28 @@ bool EKFslam::run_regular_ekf_cycle(EKF & ekf, DATA & dat)
     }
     return false;
   }
-  const TimestampNs cycle_end = logical_raw;
+
+  const int64_t cycle_start_ns = ekf.state_time().ns;
   const int64_t cycle_end_ns = cycle_end.ns;
 
-  std::unordered_set<std::string> excluded_modalities;
-  constexpr int kModalityBudget = 16;
+  std::vector<DATA> execution_order;
+  {
+    std::lock_guard<std::mutex> lock(mutex_dat);
+    const auto selected = pending_latest_slots_.select_for_regular_cycle(
+      cycle_start_ns, cycle_end_ns);
+    execution_order = std::move(selected.execution_order);
+  }
+
   bool positive_time_propagation = false;
 
-  for (int pass = 0; pass < kModalityBudget; ++pass) {
-    DATA step_dat =
-      getDataBoundedCorrection(excluded_modalities, cycle_end_ns);
-    if (step_dat.data_type.empty()) {
-      break;
+  for (DATA step_dat : execution_order) {
+    apply_cycle_measurement_association(step_dat);
+    if (step_dat.data_type.empty() || step_dat.data_type == "null") {
+      continue;
     }
+
     const TimestampNs meas_t = data_acquisition_time(step_dat);
     if (meas_t.valid && meas_t.ns > cycle_end_ns) {
-      break;
-    }
-    if (step_dat.data_type == "null") {
       continue;
     }
 
@@ -458,9 +485,9 @@ bool EKFslam::run_regular_ekf_cycle(EKF & ekf, DATA & dat)
 
     if (time_diag::enabled()) {
       time_diag::record_ekf_loop_step(true, step_dat.data_type.c_str());
+      time_diag::record_meas_b3_correction_dispatch(step_dat.data_type.c_str());
     }
     ekf.ekf_step(step_dat);
-    excluded_modalities.insert(step_dat.data_type);
     dat = step_dat;
     (void)ekf.maybe_apply_lc_test_a1(lc_test_a1_fired_);
     if (ekf.consume_altitude_home_latched_event()) {
@@ -482,6 +509,8 @@ bool EKFslam::run_regular_ekf_cycle(EKF & ekf, DATA & dat)
   if (!positive_time_propagation) {
     return false;
   }
+
+  pending_latest_slots_.set_committed_state_boundary_ns(ekf.state_time().ns);
 
   if (time_diag::enabled()) {
     time_diag::record_regular_ekf_cycle_completed();

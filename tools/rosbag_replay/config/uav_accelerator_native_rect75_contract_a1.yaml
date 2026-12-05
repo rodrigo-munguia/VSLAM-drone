@@ -1,0 +1,59 @@
+# LocalSLAM operator profile — native ros2-uav-slam-dataset/1.0.0 (CONTRACT-A1).
+# Dataset metadata lives in the package; this file is consumer choices + estimator tuning only.
+
+contract_version: ros2-uav-slam-dataset/1.0.0
+
+native_dataset:
+  sensor_ids:
+    monocular_camera: cam_nadir_480x270
+    camera_calibration: cam_nadir_480x270_info
+    imu_attitude: ahrs0
+    downward_range: range0
+    altitude_relative: alt0
+    ground_truth_odom: gt0
+
+profiles:
+  dataset_profile: localslam_no_velocity
+
+estimator:
+  localslam_params: ../../../config/quad_params_no_velocity_tfa300l.yaml
+  calibration_source: camera_info
+  camera_info_image_path: raw
+  altitude_input_mode: derived_altitude
+  launch:
+    enable_globalslam: false
+    use_sim_time: true
+  lifecycle:
+    events_source: dataset
+    dataset_events_path: events.yaml
+    estimation_interval_id: 0
+    auto_enable: false
+    auto_activate_visual: true
+    reset_before_start: true
+
+replay:
+  ros_domain_id: 230
+  playback:
+    rate: 1.0
+    publish_clock: true
+    start_paused: false
+  # Bounded CONTRACT-A1 experiment: ~15 s after estimation_start (scheduler still uses full interval).
+  playback_stop_acq_s: 160.680298
+  playback_extra_topics:
+    - /tf_static
+  outputs:
+    copy_time_diag: true
+    record_bag: false
+
+playback_allowlist:
+  - monocular_camera
+  - camera_calibration
+  - imu_attitude
+  - downward_range
+  - altitude_relative
+  - ground_truth_odom
+
+cameras:
+  primary:
+    image_stream: monocular_camera
+    calibration_stream: camera_calibration

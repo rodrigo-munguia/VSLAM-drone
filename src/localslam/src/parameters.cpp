@@ -35,8 +35,9 @@ void EKFslam::setParameters()
    this->declare_parameter<std::string>("Prediction_model","noise_driven");
    this->declare_parameter<double>("Pred_dt_max", 0.05);
    this->declare_parameter<double>("Pred_meas_max_gap_s", 60.0);
-   this->declare_parameter<double>("Attitude_meas_min_interval_ms", 20.0);
+   this->declare_parameter<double>("Attitude_meas_min_interval_ms", 33.333);
    this->declare_parameter<int>("Max_freq_output",33);
+   this->declare_parameter<double>("Estimation_delay_s", 0.125);
    this->declare_parameter<int>("OpenCV_num_threads", 1);
    this->declare_parameter<bool>("Time_diag_enable", false);
    this->declare_parameter<bool>("Attitude_update",true);
@@ -166,7 +167,10 @@ void EKFslam::setParameters()
    if (PAR.Attitude_meas_min_interval_ms < 0.0 ||
        !std::isfinite(PAR.Attitude_meas_min_interval_ms))
    {
-     PAR.Attitude_meas_min_interval_ms = 20.0;
+     RCLCPP_WARN(
+       this->get_logger(),
+       "Attitude_meas_min_interval_ms invalid; using 33.333 ms.");
+     PAR.Attitude_meas_min_interval_ms = 33.333;
    }
    validate_prediction_configuration(PAR);
    if (prediction_model_needs_timing_update(PAR)) {
@@ -178,6 +182,14 @@ void EKFslam::setParameters()
        PAR.Prediction_model.c_str());
    }
    this->get_parameter("Max_freq_output",PAR.Max_freq_output);
+   this->get_parameter("Estimation_delay_s", PAR.Estimation_delay_s);
+   if (!std::isfinite(PAR.Estimation_delay_s) || PAR.Estimation_delay_s < 0.0) {
+     RCLCPP_WARN(
+       this->get_logger(),
+       "Estimation_delay_s=%f invalid; using 0.0 (zero-delay horizon).",
+       PAR.Estimation_delay_s);
+     PAR.Estimation_delay_s = 0.0;
+   }
    this->get_parameter("OpenCV_num_threads", PAR.OpenCV_num_threads);
    this->get_parameter("Attitude_update",PAR.Attitude_update);
    this->get_parameter("Altitude_update",PAR.Altitude_update);

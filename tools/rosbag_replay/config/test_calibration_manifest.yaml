@@ -1,0 +1,16 @@
+contract_version: vslam-calibration-manifest/1.0.0
+dataset_id: synthetic_test
+streams:
+  image_topic: /cam/image
+  camera_info_topic: /cam/camera_info
+conventions:
+  body_frame: base_link
+  camera_frame: cam
+provenance: synthetic validator tests
+extrinsics:
+  Mono_cam_2_robot_axis_x: 0.0
+  Mono_cam_2_robot_axis_y: 0.0
+  Mono_cam_2_robot_axis_z: 1.5707963267948966
+  Mono_cam_2_robot_pos_x: 0.1
+  Mono_cam_2_robot_pos_y: 0.0
+  Mono_cam_2_robot_pos_z: 0.0

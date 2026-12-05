@@ -160,6 +160,25 @@ uint64_t test_meas_b3e_skipped_not_due_count();
 void record_regular_ekf_cycle_completed();
 void record_state_age_logical_vs_authoritative(
   int64_t logical_ns, int64_t authoritative_state_ns);
+
+/** TIME-E2: horizon, retention, and association observability. */
+void record_horizon_timing_snapshot(
+  double estimation_delay_s,
+  int64_t logical_ns,
+  int64_t horizon_ns,
+  int64_t authoritative_state_ns);
+void record_meas_b3_overflow_drop_future(const char * modality);
+void record_meas_b3_drop_unselected_eligible(const char * modality);
+void record_meas_b3_cycle_selected(const char * modality, int64_t acq_ns);
+void record_meas_b3_correction_dispatch(const char * modality);
+void record_modality_buffer_depth(const char * modality, int depth);
+void record_range_image_assoc_delta_ms(long int delta_ms, bool latch_used);
+void record_range_image_stale_reuse_diag();
+
+uint64_t test_meas_b3_overflow_future_count();
+uint64_t test_meas_b3_unselected_eligible_drop_count();
+uint64_t test_horizon_samples();
+
 uint64_t test_regular_ekf_cycles_completed();
 int64_t test_state_age_ns_max();
 

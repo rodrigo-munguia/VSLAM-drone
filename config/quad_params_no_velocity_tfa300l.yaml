@@ -137,7 +137,8 @@
     # Timestamp-driven EKF timing (noise_driven production)
     Pred_dt_max: 0.05
     Pred_meas_max_gap_s: 60.0
-    Attitude_meas_min_interval_ms: 20.0
+    Attitude_meas_min_interval_ms: 33.333
+    Estimation_delay_s: 0.125
     # Maximun frequency output of robot state in Hz. (Max_freq_output must be an integer > 10)
     Max_freq_output: 33
     # OpenCV parallel pool (cv::setNumThreads at init; process-wide). 0 = OpenCV default.

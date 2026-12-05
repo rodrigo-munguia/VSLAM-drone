@@ -27,6 +27,55 @@ using namespace std;
 namespace localslam
 {
 
+namespace
+{
+
+void apply_range_frame_association_on_take(
+  DATA & dat,
+  RangeFrameAssociationState & assoc,
+  const MeasurementSelectionConfig & cfg)
+{
+  if (dat.data_type == "alt") {
+    note_altitude_for_fallback(assoc, dat.alt.altitude);
+  } else if (dat.data_type == "range") {
+    const long int time_ms =
+      dat.range.time != 0 ? dat.range.time : dat.time;
+    if (!note_downward_range(
+          assoc, dat.range.range, time_ms,
+          cfg.range_assoc_min_m, cfg.range_assoc_max_m))
+    {
+      dat.data_type = "null";
+      if (time_diag::enabled()) {
+        time_diag::record_measurement_rejected("range", "assoc_gate");
+      }
+    }
+  } else if (dat.data_type == "frame") {
+    const long int frame_ms =
+      dat.frame.time != 0 ? dat.frame.time : dat.time;
+    dat.frame.range_type = associate_depth_to_frame(
+      assoc, dat.frame.range, frame_ms, cfg.range_allow_altitude_fallback);
+    if (time_diag::enabled()) {
+      const long int range_ms = assoc.last_range_time;
+      const long int delta_ms = frame_ms - range_ms;
+      time_diag::record_range_image_assoc_delta_ms(delta_ms, assoc.range_available);
+      if (assoc.range_available &&
+          std::llabs(delta_ms) > kAltFallbackDtMs)
+      {
+        time_diag::record_range_image_stale_reuse_diag();
+      }
+      time_diag::record_meas_b3_frame_consumed();
+    }
+  }
+
+  if (time_diag::enabled() && !dat.data_type.empty() && dat.data_type != "null") {
+    const TimestampNs acqu = data_acquisition_time(dat);
+    time_diag::record_measurement_consumed(
+      dat.data_type.c_str(), acqu.to_ms(), 0, 0, false, 0);
+  }
+}
+
+}  // namespace
+
 void EKFslam::enqueue_observation(const DATA & dat)
 {
   if (time_diag::enabled()) {
@@ -45,6 +94,7 @@ void EKFslam::enqueue_observation(const DATA & dat)
       }
       return;
     }
+    // Bounded retention + admit-side attitude decimation; worker selects latest eligible later.
     std::lock_guard<std::mutex> lock(mutex_dat);
     pending_latest_slots_.admit(dat, meas_selection_cfg_);
     return;
@@ -538,27 +588,37 @@ void EKFslam::ManageBuffer(DATA &dat)
 
 DATA EKFslam::getData()
 {
-  return take_pending_measurement(/* for_init */ false);
+  return take_pending_measurement(/* for_init */ false, INT64_MAX);
 }
 
 DATA EKFslam::getDataForInit()
 {
-  return take_pending_measurement(/* for_init */ true);
+  bool logical_ok = false;
+  const TimestampNs logical = read_logical_physical_time_ns(logical_ok);
+  if (!logical_ok) {
+    return DATA{};
+  }
+  const TimestampNs horizon = estimation_horizon(logical, PAR.Estimation_delay_s);
+  const int64_t max_init_ns =
+    horizon.valid ? horizon.ns : static_cast<int64_t>(INT64_MAX);
+  return take_pending_measurement(/* for_init */ true, max_init_ns);
 }
 
-DATA EKFslam::take_pending_measurement(bool for_init)
+DATA EKFslam::take_pending_measurement(bool for_init, int64_t max_acq_ns)
 {
   std::lock_guard<std::mutex> lock(mutex_dat);
 
   if (uses_timestamp_driven_ingress()) {
     PendingLatestSlots::PopResult popped;
     if (for_init && PAR.Attitude_update) {
-      popped = pending_latest_slots_.take_earliest_attitude();
+      popped = pending_latest_slots_.take_earliest_attitude_not_after(max_acq_ns);
     } else {
       popped = pending_latest_slots_.select_and_take_oldest(
         range_assoc_state_, meas_selection_cfg_);
     }
     if (popped.available) {
+      apply_range_frame_association_on_take(
+        popped.dat, range_assoc_state_, meas_selection_cfg_);
       return popped.dat;
     }
     return DATA{};
@@ -649,72 +709,12 @@ DATA EKFslam::take_pending_measurement(bool for_init)
   return dat;
 }
 
-DATA EKFslam::getDataBoundedCorrection(
-  const std::unordered_set<std::string> & excluded,
-  const int64_t max_acq_ns)
+void EKFslam::apply_cycle_measurement_association(DATA & dat)
 {
-  std::lock_guard<std::mutex> lock(mutex_dat);
-
-  if (uses_timestamp_driven_ingress()) {
-    const PendingLatestSlots::PopResult popped =
-      pending_latest_slots_.take_oldest_excluding_modalities(
-        excluded, range_assoc_state_, meas_selection_cfg_, max_acq_ns);
-    if (popped.available) {
-      return popped.dat;
-    }
-    return DATA{};
-  }
-
-  static RangeFrameAssociationState assoc;
-  DATA dat;
-  ssize_t best_idx = -1;
-
-  for (int i = 0; i < static_cast<int>(DataBuffer.size()); i++) {
-    const std::string & typ = DataBuffer[i].data_type;
-    if (excluded.count(typ) > 0) {
-      continue;
-    }
-    if (best_idx < 0) {
-      best_idx = i;
-      continue;
-    }
-    const TimestampNs ta = data_acquisition_time(DataBuffer[i]);
-    if (ta.valid && ta.ns > max_acq_ns) {
-      continue;
-    }
-    const TimestampNs tb =
-      data_acquisition_time(DataBuffer[static_cast<size_t>(best_idx)]);
-    const int64_t na = ta.valid ? ta.ns : std::numeric_limits<int64_t>::max();
-    const int64_t nb = tb.valid ? tb.ns : std::numeric_limits<int64_t>::max();
-    if (na < nb) {
-      best_idx = i;
-    }
-  }
-
-  if (best_idx < 0) {
-    return DATA{};
-  }
-
-  dat = DataBuffer[static_cast<size_t>(best_idx)];
-  DataBuffer.erase(DataBuffer.begin() + best_idx);
-
-  if (dat.data_type == "alt") {
-    note_altitude_for_fallback(assoc, dat.alt.altitude);
-  } else if (dat.data_type == "range") {
-    if (!note_downward_range(
-          assoc, dat.range.range, dat.range.time,
-          PAR.Range_assoc_min_m, PAR.Range_assoc_max_m))
-    {
-      dat.data_type = "null";
-    }
-  } else if (dat.data_type == "frame") {
+  apply_range_frame_association_on_take(dat, range_assoc_state_, meas_selection_cfg_);
+  if (dat.data_type == "frame") {
     ++diag_frames_consumed_;
-    dat.frame.range_type = associate_depth_to_frame(
-      assoc, dat.frame.range, dat.frame.time,
-      PAR.Range_allow_altitude_fallback);
   }
-
-  return dat;
 }
 
 bool EKFslam::uses_timestamp_driven_ingress() const

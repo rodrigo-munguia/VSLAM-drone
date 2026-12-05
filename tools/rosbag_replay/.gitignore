@@ -1,0 +1,4 @@
+.rosbag2_local/
+__pycache__/
+*.pyc
+.pytest_cache/

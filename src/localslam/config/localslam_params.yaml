@@ -29,8 +29,10 @@
     # Timestamp-driven regular EKF cycle (production)
     Pred_dt_max: 0.05
     Pred_meas_max_gap_s: 60.0
-    Attitude_meas_min_interval_ms: 20.0
+    # TIME-E5 production timing (UAV noise_driven); set Estimation_delay_s: 0.0 for zero-delay.
+    Attitude_meas_min_interval_ms: 33.333
     Max_freq_output: 33
+    Estimation_delay_s: 0.125
     OpenCV_num_threads: 1
     Attitude_update: true
     Altitude_update: true

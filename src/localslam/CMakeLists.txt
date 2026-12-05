@@ -277,6 +277,12 @@ if(BUILD_TESTING)
     target_include_directories(test_ekf_regular_cycle_b3e2c PRIVATE src ../common)
   endif()
 
+  ament_add_gtest(test_time_e2_horizon_retention test/test_time_e2_horizon_retention.cpp)
+  if(TARGET test_time_e2_horizon_retention)
+    target_link_libraries(test_time_e2_horizon_retention localslam_component)
+    target_include_directories(test_time_e2_horizon_retention PRIVATE src ../common)
+  endif()
+
   ament_add_gtest(test_visual_publication_d2a test/test_visual_publication_d2a.cpp)
   if(TARGET test_visual_publication_d2a)
     target_link_libraries(test_visual_publication_d2a localslam_component)

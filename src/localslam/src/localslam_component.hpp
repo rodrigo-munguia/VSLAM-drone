@@ -182,10 +182,8 @@ private:
   DATA getData();
   /** Init: earliest pending attitude without draining other modalities. */
   DATA getDataForInit();
-  DATA take_pending_measurement(bool for_init);
-  DATA getDataBoundedCorrection(
-    const std::unordered_set<std::string> & excluded,
-    int64_t max_acq_ns = INT64_MAX);
+  DATA take_pending_measurement(bool for_init, int64_t max_acq_ns);
+  void apply_cycle_measurement_association(DATA & dat);
   vector<DATA> DataBuffer;
   void ManageBuffer(DATA &dat);
   mutable std::mutex mutex_dat;

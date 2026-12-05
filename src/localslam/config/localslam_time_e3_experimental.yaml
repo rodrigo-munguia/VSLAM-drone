@@ -1,0 +1,9 @@
+# Historical TIME-E3/E4 timing pin (frozen for evidence reproduction).
+# As of TIME-E5 these values match production UAV defaults in localslam_params.yaml
+# and config/quad_params_*.yaml; merge only when reproducing archived E3/E4 runs.
+
+/**:
+  ros__parameters:
+    Estimation_delay_s: 0.125
+    Attitude_meas_min_interval_ms: 33.333
+    Max_freq_output: 33

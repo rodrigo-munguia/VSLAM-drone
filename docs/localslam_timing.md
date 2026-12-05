@@ -1,93 +1,104 @@
 # LocalSLAM production timing
 
-**Status:** production default (TIME-D1)  
+**Status:** production default (**TIME-E5**, 2026-12-05)
 **Estimator:** timestamp-driven regular EKF cycle (`Prediction_model: noise_driven`)
 
-## Supported configuration
+---
+
+## Production timing parameters (UAV noise_driven)
+
+Validated on native UAV Accelerator replay (**TIME-E3**) and Webots D3 mission with GlobalSLAM (**TIME-E4**). Evidence: `docs/evidence/lslam_time_e3/`, `docs/evidence/lslam_time_e4/`, consolidation **`docs/evidence/lslam_time_e5/`**.
 
 | Parameter | Production value | Role |
 |-----------|------------------|------|
 | `Prediction_model` | `noise_driven` (UAV) | Process model; timestamp-driven cycle only |
-| `Max_freq_output` | `33` | Regular-cycle and odometry publish cap |
-| `Attitude_meas_min_interval_ms` | `20.0` | Intentional attitude selection |
+| `Estimation_delay_s` | **`0.125`** | Horizon lag behind logical ROS time (**`0.0`** = zero-delay, supported) |
+| `Attitude_meas_min_interval_ms` | **`33.333`** | Admit-side attitude decimation (~30 Hz selection) |
+| `Max_freq_output` | `33` | Regular-cycle eligibility and odometry publish cap |
 | `Pred_dt_max` | `0.05` | Numerical integration substep |
 | `Pred_meas_max_gap_s` | `60.0` | Reject unsupported elapsed physical Δt (not a step cap) |
 
-Wall-clock noise-driven prediction is **retired**. UAV hardware, Webots, and
-standard `ros2 bag play` share the timestamp-driven cycle.
+**Delayed horizon:** \(t_\mathrm{horizon} = t_\mathrm{logical} - \texttt{Estimation\_delay\_s}\). The 125 ms default is the validated initial production value for this stack; it is not claimed optimal for every sensor platform.
 
-### Other prediction models (not removed)
+**Bounded retention** (fixed capacities): attitude **8**, camera frame **4**, downward range **4**, altitude **4**; other modalities capacity **1** (latest-value overwrite).
 
-`differential_robot` and `odometry_vw_robot` remain in the tree and still run
-on the legacy odometry worker. Quaternion noise-driven prediction is kept
-but unused. All of these are marked **needs timing-architecture update**.
-YAML: `config/mobile_params.yaml`, `config/omni_params.yaml`. Init logs a
-warning.
+Historical TIME-E3 overlay file `src/localslam/config/localslam_time_e3_experimental.yaml` matches these keys and remains for reproducing archived E3/E4 effective YAML merges only.
 
-## Retired keys (removed)
+---
 
-Do not put these on production nodes. They are no longer declared:
+## Time semantics
+
+| Time | Meaning |
+|------|---------|
+| **Logical** | Node ROS clock (`RCL_ROS_TIME`) — when the worker wakes |
+| **Acquisition** | Physical measurement timestamp on each sample (`t_acq`) |
+| **Authoritative state** | Filter state time `t_state` after a completed regular cycle |
+| **Horizon** | `t_logical − Estimation_delay_s` — end of the integration window |
+
+**Outputs (Strategy 1):** regular odometry/path use **`header.stamp = t_state`**, not logical time. Intentional control-side latency when `Estimation_delay_s > 0`. Keyframe and visual-side stamps keep acquisition-time semantics where defined (D2a independence from odometry throttle).
+
+---
+
+## Execution path (noise_driven)
+
+```
+ROS measurement callback
+  → validate t_acq
+  → modality admission (attitude min-interval at admit)
+  → bounded retention (mutex_dat; short critical section)
+
+EKF worker (single thread)
+  → read t_logical
+  → t_horizon = t_logical − Estimation_delay_s
+  → if !initialized: earliest eligible attitude with t_acq ≤ t_horizon → init
+  → if t_horizon < t_state: poll (no backward propagation)
+  → if t_horizon − t_state < 1/Max_freq_output: poll
+  → if gap > Pred_meas_max_gap_s: abort cycle
+  → lock mutex_dat → latest eligible per modality in [t_state, t_horizon]
+      → discard unselected eligible; retain t_acq > t_horizon → unlock
+  → for selected (chronological t_acq): range/frame association, predict to t_acq, ekf_step
+  → predict tail to t_horizon
+  → publish odom/path (throttled) if cycle completed with positive-time propagation
+```
+
+**Invariants:** one EKF state; synchronous visual in worker; ≤1 correction per modality per cycle; equal-timestamp corrections without artificial propagation; overflow drops **furthest-future** sample; measurements admitted during EKF work apply to **later** cycles only.
+
+Enabled-worker **continuous polling with `yield`** remains a known CPU cost. Do not buffer measurements while the estimator worker is disabled.
+
+**Unmigrated models:** `differential_robot` and `odometry_vw_robot` use the legacy odometry worker (`config/mobile_params.yaml`, `config/omni_params.yaml`). Quaternion noise-driven prediction is unused.
+
+---
+
+## Retired keys
+
+Do not use on production nodes (not declared):
 
 `Prediction_time_source`, `Measurement_ingress_mode`, `Prediction_only_enable`,
 `Meas_reorder_window_ms`, `Meas_ordered_buffer_capacity`.
 
-TIME-* overlays under `config/lslam_time_*.yaml` are **historical artifacts**
-and are not required to load on current production LocalSLAM.
+`config/lslam_time_*.yaml` overlays are **historical** experiment artifacts.
 
-## Logical clock
+---
 
-The worker uses the node ROS clock (`RCL_ROS_TIME`). With `use_sim_time:=true`,
-cycles wait until ROS time is active (`/clock`). Hardware uses the same clock
-type with simulation time off. Backward logical time is not integrated.
-Unsupported forward gaps abort the cycle without clamping.
+## Configuration precedence
 
-## Execution (noise_driven)
+1. Node parameter declarations in `parameters.cpp` (fallback if YAML missing a key).
+2. Launch `--params-file` (quad / mission YAML under `/lslam/ros__parameters`).
+3. Package install default `src/localslam/config/localslam_params.yaml`.
+4. Optional replay `localslam_params_overlay` (historical pin only since TIME-E5).
 
-```
-if !enabled: poll 1 ms
-if !initialized: take earliest attitude → system_init → latch t_state
-else:
-  logical = ROS clock (RCL_ROS_TIME)
-  if logical − t_state < 1/Max_freq_output: yield (CPU poll)
-  else:
-    if dt_avail > Pred_meas_max_gap_s: abort (no clamp)
-    cycle_end = logical
-    for each pending modality (≤1, oldest first, acq ≤ cycle_end):
-      propagate t_state → t_meas if needed
-      ekf_step(meas)          # equal-time correction; visual sync
-    propagate t_state → cycle_end   # Pred_dt_max substeps only
-    if cycle completed: publish odom/path (throttle) + KF/landmarks on frames
-  apply queued GlobalSLAM pose delta (serialized on this worker)
-```
+Audit mission YAML and launch wrappers for stale `Attitude_meas_min_interval_ms: 20.0` or missing `Estimation_delay_s` when expecting pre-E5 behavior — use explicit `Estimation_delay_s: 0.0` for zero-delay.
 
-Enabled-worker **continuous polling with `yield`** is a known CPU cost (deferred
-optimization). Do not accumulate measurements while disabled.
+---
 
-## Computational parallelism (COMPUTE-B1)
+## Diagnostics
 
-| Layer | Production behavior |
-|-------|---------------------|
-| Armadillo OpenMP | **Off** (no `-fopenmp` in LocalSLAM build) |
-| BLAS / LAPACK | Reference implementation, **single-threaded** |
-| OpenCV | `OpenCV_num_threads: 1` → `cv::setNumThreads` once at EKFslam init |
+Opt-in via `Time_diag_enable` / `LSLAM_TIME_DIAG`. Field names are stable for analysis tools (`meas_b3_*`, `temporal_e2`, buffer depths, state lag vs logical and vs horizon). Overflow counters count **furthest-future evictions** at admit, not late rejections after the horizon.
 
-`OpenCV_num_threads: 0` restores the OpenCV default pool (hardware concurrency).
-Values `> 1` are supported for future on-target experiments. This setting is
-**process-wide**: in `component_container` it applies to every OpenCV user in that
-process (LocalSLAM visual pipeline, and Plot2 / control if co-loaded).
-It does **not** set CPU affinity.
+---
 
-COMPUTE-A2 (rect100, Plot2 on) showed **no meaningful CPU or RTF penalty** when
-restricting OpenCV to one thread vs the default pool; container CPU was not
-reduced. Promotion favors predictable footprint for embedded UAV targets.
-Evidence: `docs/evidence/lslam_compute_a2/`.
+## GlobalSLAM and remaining limitations
 
-## GlobalSLAM
+GlobalSLAM interfaces unchanged. **Local pose writeback under the delayed horizon is not validated.** Native dataset GT frame mismatch can inflate raw ATE. Replay stop/truncation and scheduler lifecycle gaps from E3 remain documented in evidence reports. Do not treat these as resolved in E5.
 
-Keyframe stamps, EstimatorReference, and correction handshake are unchanged.
-TIME-C3 validated mapping and visual loop **commit** with Local feedback OFF.
-Runtime validation of Local pose writeback under this cycle is still outside
-the accepted matrix.
-
-Historical evidence: `docs/evidence/lslam_time_*/` (do not rewrite).
-ADR: `docs/adr/localslam-timestamp-driven-estimator.md`.
+ADR: `docs/adr/localslam-timestamp-driven-estimator.md` (§21–§22).

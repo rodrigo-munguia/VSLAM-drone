@@ -1,0 +1,70 @@
+# Topic allowlist + remaps into production LocalSLAM subscriptions
+# Contract: vslam-dataset-contract/1.0.0
+
+contract_version: vslam-dataset-contract/1.0.0
+
+# Bag topic names are examples only — operator must set per dataset.
+
+streams:
+  monocular_camera:
+    required: true
+    bag_topic: /uav/camera/downward/image_raw
+    message_type: sensor_msgs/msg/Image
+    remaps_to: /EKFslam/image
+    encoding: mono8  # or 8UC1
+    paired_calibration_key: downward_camera
+
+  camera_calibration:
+    required: false  # required if Calibration_source=camera_info in estimator YAML
+    bag_topic: /uav/camera/downward/camera_info
+    message_type: sensor_msgs/msg/CameraInfo
+    remaps_to: /EKFslam/camera_info
+    paired_camera_key: downward_camera
+
+  imu_attitude:
+    required: true
+    bag_topic: /uav/imu/data
+    message_type: sensor_msgs/msg/Imu
+    remaps_to: /EKFslam/imu
+    note: orientation quaternion required; angular_velocity optional for estimator
+
+  downward_range:
+    required: true
+    bag_topic: /uav/rangefinder/down
+    message_type: sensor_msgs/msg/Range
+    remaps_to: /EKFslam/downward_range
+
+  altitude_relative:
+    required: true  # for derived_altitude profile
+    bag_topic: /uav/mavros/altitude
+    message_type: mavros_msgs/msg/Altitude
+    remaps_to: /EKFslam/altitude
+    fields_used: [relative]
+
+  body_velocity:
+    required: false  # required when Speed_update=true
+    bag_topic: /uav/estimator/body_velocity
+    message_type: geometry_msgs/msg/TwistWithCovarianceStamped
+    remaps_to: /EKFslam/body_velocity
+
+calibration_manifest: null  # optional YAML path if not using recorded CameraInfo
+
+cameras:
+  downward_camera:
+    image_stream: monocular_camera
+    calibration_stream: camera_calibration
+    # Must match Calibration_source + Camera_info_image_path in estimator YAML
+
+playback_allowlist:
+  # Only these bag topics may be played (plus /tf if explicitly enabled later)
+  - monocular_camera
+  - camera_calibration
+  - imu_attitude
+  - downward_range
+  - altitude_relative
+
+forbidden_replay_patterns:
+  - /control*
+  - /EKFslam/odometry
+  - /gslam/*
+  - /tf_static  # unless explicit TF contract slice added

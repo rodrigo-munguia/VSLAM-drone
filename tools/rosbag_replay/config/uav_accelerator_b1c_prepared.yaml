@@ -1,0 +1,88 @@
+contract_version: vslam-dataset-contract/1.0.0
+
+dataset:
+  prepared: true
+
+calibration_manifest: calibration/uav_b1_camera2_manifest.yaml
+
+replay:
+  contract_version: vslam-dataset-contract/1.0.0
+  ros_domain_id: 220
+  playback:
+    rate: 1.0
+    publish_clock: true
+    start_paused: false
+  playback_extra_topics:
+    - /tf_static
+  outputs:
+    copy_time_diag: true
+    record_bag: false
+
+profiles:
+  dataset_profile: localslam_no_velocity
+
+estimator:
+  localslam_params: config/quad_params_no_velocity_tfa300l.yaml
+  globalslam_params: src/globalslam/config/globalslam_params.yaml
+  calibration_source: camera_info
+  camera_info_image_path: raw
+  altitude_input_mode: derived_altitude
+  launch:
+    enable_globalslam: false
+    use_sim_time: true
+  lifecycle:
+  # Recorded B1 mission window (truth_stamp_s); full bag plays from t0 — enable at start_slam only.
+    recorded_events_file: /home/rmung/DEV/projects/uav_accelerator/runtime/slam_runs/reference/b1-20261202-160304/flight_events.csv
+    auto_enable: false
+    auto_activate_visual: false
+    reset_before_start: true
+
+streams:
+  monocular_camera:
+    required: true
+    bag_topic: /slam/camera2/image
+    message_type: sensor_msgs/msg/Image
+    remaps_to: /EKFslam/image
+
+  camera_calibration:
+    required: true
+    bag_topic: /slam/camera2/camera_info
+    message_type: sensor_msgs/msg/CameraInfo
+    remaps_to: /EKFslam/camera_info
+
+  imu_attitude:
+    required: true
+    bag_topic: /slam/attitude
+    message_type: sensor_msgs/msg/Imu
+    remaps_to: /EKFslam/imu
+
+  downward_range:
+    required: true
+    bag_topic: /slam/range
+    message_type: sensor_msgs/msg/Range
+    remaps_to: /EKFslam/downward_range
+
+  altitude_relative:
+    required: true
+    bag_topic: /slam/isaac/altitude
+    message_type: mavros_msgs/msg/Altitude
+    remaps_to: /EKFslam/altitude
+
+  ground_truth_odom:
+    required: false
+    bag_topic: /slam/truth/odom
+    message_type: nav_msgs/msg/Odometry
+    remaps_to: null
+
+cameras:
+  primary:
+    image_stream: monocular_camera
+    calibration_stream: camera_calibration
+
+playback_allowlist:
+  - monocular_camera
+  - camera_calibration
+  - imu_attitude
+  - downward_range
+  - altitude_relative
+  - ground_truth_odom
