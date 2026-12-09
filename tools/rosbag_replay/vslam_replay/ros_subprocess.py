@@ -45,9 +45,9 @@ class ManagedProcess:
             except Exception:
                 pass
 
-    def terminate(self, grace_sec: float = 8.0) -> int:
+    def terminate(self, grace_sec: float = 8.0, *, force: bool = False) -> int:
         """Terminate this process and its session/process-group members."""
-        if self._terminated:
+        if self._terminated and not force:
             self.close_log()
             if self.popen.returncode is None:
                 return -9
@@ -55,14 +55,24 @@ class ManagedProcess:
         self._terminated = True
         extra = descendant_pids(self.popen.pid)
         extra.append(self.popen.pid)
-        per = max(0.4, grace_sec / 3.0)
-        terminate_process_group(
-            self.pgid,
-            extra_pids=extra,
-            sigint_sec=per,
-            sigterm_sec=per,
-            sigkill_sec=max(0.4, per),
-        )
+        if force:
+            terminate_process_group(
+                self.pgid,
+                extra_pids=extra,
+                sigint_sec=0.0,
+                sigterm_sec=0.1,
+                sigkill_sec=0.35,
+                skip_sigint=True,
+            )
+        else:
+            per = max(0.4, grace_sec / 3.0)
+            terminate_process_group(
+                self.pgid,
+                extra_pids=extra,
+                sigint_sec=per,
+                sigterm_sec=per,
+                sigkill_sec=max(0.4, per),
+            )
         try:
             self.popen.wait(timeout=0.5)
         except Exception:

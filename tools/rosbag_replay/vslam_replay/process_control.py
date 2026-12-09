@@ -109,6 +109,25 @@ def wait_group_exit(pgid: int, extra_pids: Sequence[int], timeout_sec: float) ->
     return False
 
 
+def survivors_for_owned_groups(
+    groups: Sequence[tuple[int, Sequence[int]]],
+) -> List[int]:
+    """Live PIDs across registered process groups and explicit extras."""
+    me = os.getpid()
+    live: set[int] = set()
+    for pgid, extras in groups:
+        if pgid > 0:
+            live.update(pids_in_group(pgid))
+        for pid in extras:
+            try:
+                os.kill(pid, 0)
+                live.add(pid)
+            except (ProcessLookupError, OSError):
+                continue
+    live.discard(me)
+    return sorted(live)
+
+
 def terminate_process_group(
     pgid: int,
     *,
@@ -116,13 +135,15 @@ def terminate_process_group(
     sigint_sec: float = 2.0,
     sigterm_sec: float = 2.0,
     sigkill_sec: float = 1.0,
+    skip_sigint: bool = False,
 ) -> List[int]:
     """Escalate signals against an owned process group. Returns surviving PIDs."""
     extras = list(extra_pids or [])
     if pgid > 0:
-        signal_group(pgid, signal.SIGINT)
-        if wait_group_exit(pgid, extras, sigint_sec):
-            return []
+        if not skip_sigint:
+            signal_group(pgid, signal.SIGINT)
+            if wait_group_exit(pgid, extras, sigint_sec):
+                return []
         signal_group(pgid, signal.SIGTERM)
         signal_pids(extras, signal.SIGTERM)
         if wait_group_exit(pgid, extras, sigterm_sec):

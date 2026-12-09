@@ -99,6 +99,16 @@ estimator:
   altitude_input_mode: derived_altitude  # or fluid_pressure
 ```
 
+Optional **parameter overlay** (merged at preflight into `effective_localslam_params.yaml`; does not modify source YAML):
+
+```yaml
+estimator:
+  localslam_params: config/uav_localslam_no_velocity.yaml
+  localslam_params_overlay: tools/rosbag_replay/config/overlays/uav_accelerator_localslam.yaml
+```
+
+Native UAV Accelerator full-flight profile: `config/uav_accelerator.yaml` (production base + overlay above). Paths resolve relative to the replay config directory or repository root.
+
 Streams must map **explicit** bag topic names per role (`monocular_camera`, `imu_attitude`, …).
 
 **Calibration manifest** (required for camera replay with `calibration_source: camera_info`):

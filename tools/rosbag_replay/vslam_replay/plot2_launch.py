@@ -57,6 +57,26 @@ def build_plot2_launch_argv(cfg: ReplayConfig, *, use_sim_time: bool = True) -> 
     ]
 
 
+def _estimation_start_acq_s(cfg: ReplayConfig) -> Optional[float]:
+    """Acquisition-time SLAM start for Plot2 GT buffering (optional)."""
+    raw = cfg.raw.get("lifecycle") or {}
+    events_rel = raw.get("events_csv") or raw.get("flight_events_csv")
+    if not events_rel:
+        return None
+    try:
+        from vslam_replay.lifecycle_events import (
+            resolve_events_path,
+            parse_flight_events_csv,
+        )
+
+        marks = parse_flight_events_csv(
+            resolve_events_path(str(events_rel), cfg.config_path)
+        )
+        return float(marks.start_slam_acq_s)
+    except Exception:
+        return None
+
+
 def build_plot_bridge_argv(cfg: ReplayConfig) -> List[str]:
     import sys
 
@@ -71,6 +91,10 @@ def build_plot_bridge_argv(cfg: ReplayConfig) -> List[str]:
     gt = cfg.streams.get("ground_truth_odom")
     if gt and gt.bag_topic:
         argv.extend(["--gt-odom-topic", gt.bag_topic])
+    argv.extend(["--dest-frame", "odom"])
+    t_start = _estimation_start_acq_s(cfg)
+    if t_start is not None:
+        argv.extend(["--estimation-start-s", str(t_start)])
     return argv
 
 

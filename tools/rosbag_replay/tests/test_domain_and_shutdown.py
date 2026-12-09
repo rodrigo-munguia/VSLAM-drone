@@ -76,7 +76,11 @@ def test_cleanup_session_is_idempotent(tmp_path: Path):
     fake = mock.Mock()
     fake.name = "localslam"
     fake.pgid = 2147483646
+    fake.pid = 2147483645
     orch._processes = [fake]
+    orch._owned_groups = [
+        {"name": "localslam", "pgid": fake.pgid, "root_pid": fake.pid}
+    ]
     orch._cleanup_session(disable_estimator=False, flush_sec=0.0)
     fake.terminate.assert_called()
     assert orch._processes == []

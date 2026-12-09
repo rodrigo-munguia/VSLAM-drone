@@ -19,12 +19,15 @@ class PlaybackPlan:
     clock_topics_all: bool
     start_paused: bool
     storage_id: str | None
+    start_offset_s: float = 0.0
 
     def bag_play_argv(self) -> List[str]:
         argv = ["ros2", "bag", "play", str(self.bag_path)]
         if self.storage_id:
             argv.extend(["-s", self.storage_id])
         argv.extend(["-r", str(self.rate)])
+        if self.start_offset_s > 1e-6:
+            argv.extend(["--start-offset", f"{self.start_offset_s:.9f}"])
         # Jazzy ros2 bag play: --topics uses nargs='+' (last flag wins).
         # Repeating `--topics A --topics B` plays only B.
         if self.topics:
@@ -57,6 +60,7 @@ def build_playback_plan(
     publish_clock: bool,
     start_paused: bool,
     extra_bag_topics: Sequence[str],
+    start_offset_s: float = 0.0,
 ) -> PlaybackPlan:
     topics_in_bag = set(meta.topic_map().keys())
     roles = _roles_for_allowlist(cfg)
@@ -88,6 +92,7 @@ def build_playback_plan(
         clock_topics_all=True,
         start_paused=start_paused,
         storage_id=storage if storage else None,
+        start_offset_s=float(start_offset_s),
     )
 
 

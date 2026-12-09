@@ -18,7 +18,10 @@ from vslam_replay.dataset_v1 import (
     validate_native_dataset,
 )
 from vslam_replay.inspect_cmd import format_inspect_text, inspect_dict
-from vslam_replay.operator_settings import playback_settings_from_raw
+from vslam_replay.operator_settings import (
+    apply_estimation_window_playback,
+    playback_settings_from_raw,
+)
 from vslam_replay.paths import repo_root
 from vslam_replay.report import format_human_report, write_json_report
 from vslam_replay.run_replay import run_replay_main
@@ -116,8 +119,10 @@ def main(argv: list[str] | None = None) -> int:
                 )
                 cfg = bundle.config
                 _resolve_native_lifecycle_paths(bundle, Path(args.config))
+                apply_estimation_window_playback(cfg.raw, Path(args.config))
             else:
                 cfg = load_replay_config(Path(args.config), bag_override=bag_uri)
+                apply_estimation_window_playback(cfg.raw, Path(args.config))
             playback_settings_from_raw(cfg.raw, args.rate, args.ros_domain_id)
             from vslam_replay.plot2_launch import resolve_viewer
 

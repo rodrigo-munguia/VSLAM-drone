@@ -1,0 +1,3 @@
+# One HTTPS URL per line. Optional second column (tab): relative path under DEST_ROOT.
+# Example:
+# https://.../download?...	uav-accelerator-rect75-198-1/package.tar.zst

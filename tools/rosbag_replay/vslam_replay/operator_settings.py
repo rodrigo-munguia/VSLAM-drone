@@ -39,6 +39,8 @@ class PlaybackSettings:
     ros_domain_id: int
     extra_bag_topics: List[str]
     playback_stop_acq_s: Optional[float] = None
+    playback_start_acq_s: Optional[float] = None
+    playback_start_offset_s: Optional[float] = None
 
     @staticmethod
     def from_raw(
@@ -64,6 +66,12 @@ class PlaybackSettings:
         stop_acq = replay.get("playback_stop_acq_s")
         if stop_acq is not None:
             stop_acq = float(stop_acq)
+        start_acq = replay.get("playback_start_acq_s")
+        if start_acq is not None:
+            start_acq = float(start_acq)
+        start_off = replay.get("playback_start_offset_s")
+        if start_off is not None:
+            start_off = float(start_off)
         return PlaybackSettings(
             rate=rate,
             publish_clock=bool(pb.get("publish_clock", True)),
@@ -71,7 +79,28 @@ class PlaybackSettings:
             ros_domain_id=domain,
             extra_bag_topics=extra,
             playback_stop_acq_s=stop_acq,
+            playback_start_acq_s=start_acq,
+            playback_start_offset_s=start_off,
         )
+
+
+def eval_window_override(raw: Dict[str, Any]) -> tuple[Optional[float], Optional[float]]:
+    replay = raw.get("replay", {}) or {}
+    ev = replay.get("eval_window_override") or {}
+    s, e = ev.get("start_acq_s"), ev.get("stop_acq_s")
+    if s is None or e is None:
+        return None, None
+    return float(s), float(e)
+
+
+def lifecycle_stop_override(raw: Dict[str, Any]) -> Optional[float]:
+    replay = raw.get("replay", {}) or {}
+    v = replay.get("lifecycle_stop_acq_s")
+    return float(v) if v is not None else None
+
+
+def bounded_experiment(raw: Dict[str, Any]) -> bool:
+    return bool((raw.get("replay", {}) or {}).get("bounded_experiment", False))
 
 
 def lifecycle_from_raw(
@@ -138,3 +167,52 @@ def playback_settings_from_raw(
     domain_override: Optional[int],
 ) -> PlaybackSettings:
     return PlaybackSettings.from_raw(raw, rate_override, domain_override)
+
+
+def _estimation_window_margins(raw: Dict[str, Any]) -> Optional[tuple[float, float]]:
+    replay = raw.get("replay", {}) or {}
+    if not bool(replay.get("estimation_window_only", False)):
+        return None
+    pre = float(replay.get("pre_estimation_s", 2.0))
+    post = float(replay.get("post_estimation_s", 1.0))
+    if pre < 0.0 or post < 0.0:
+        raise ValueError("pre_estimation_s and post_estimation_s must be >= 0")
+    return pre, post
+
+
+def apply_estimation_window_playback(
+    raw: Dict[str, Any], config_path: Path
+) -> Optional[tuple[float, float]]:
+    """Derive playback_start/stop_acq_s from native events.yaml when enabled."""
+    margins = _estimation_window_margins(raw)
+    if margins is None:
+        return None
+    pre, post = margins
+    replay = raw.setdefault("replay", {})
+    if replay.get("playback_start_acq_s") is not None or replay.get(
+        "playback_stop_acq_s"
+    ) is not None:
+        return None
+    lc = lifecycle_from_raw(raw, config_path)
+    if lc.native_events_file is None:
+        raise ValueError(
+            "replay.estimation_window_only requires native dataset lifecycle "
+            "(estimator.lifecycle.events_source: dataset)"
+        )
+    from vslam_replay.lifecycle_events import LifecycleEventsError, parse_events_yaml
+
+    try:
+        marks = parse_events_yaml(
+            lc.native_events_file, interval_id=lc.estimation_interval_id
+        )
+    except LifecycleEventsError as e:
+        raise ValueError(str(e)) from e
+    start = max(0.0, marks.start_slam_acq_s - pre)
+    stop = marks.stop_slam_acq_s + post
+    if stop <= start:
+        raise ValueError(
+            f"estimation playback window empty: start={start} stop={stop}"
+        )
+    replay["playback_start_acq_s"] = start
+    replay["playback_stop_acq_s"] = stop
+    return start, stop

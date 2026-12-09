@@ -6,13 +6,14 @@ import argparse
 import csv
 import json
 import signal
+import time
 import sys
 import threading
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
 import rclpy
-from interfaces.msg import Lslam
+from interfaces.msg import EstimatorReference, Lslam
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, HistoryPolicy, QoSProfile, ReliabilityPolicy
@@ -65,6 +66,8 @@ class ReplayRecorder(Node):
         self._landmark_stats_path = out_dir / "landmark_observability.json"
         self._eval_start_s = eval_start_s
         self._eval_stop_s = eval_stop_s
+        self._est_ref_path = out_dir / "estimator_reference_messages.json"
+        self._est_ref_messages: list[dict] = []
         self._lslam = open(self._lslam_path, "w", newline="", encoding="utf-8")
         self._gt = open(self._gt_path, "w", newline="", encoding="utf-8")
         self._ev = open(self._events_path, "w", newline="", encoding="utf-8")
@@ -88,6 +91,12 @@ class ReplayRecorder(Node):
             depth=200,
         )
         self.create_subscription(Odometry, "/EKFslam/odometry", self._on_lslam, qos)
+        self.create_subscription(
+            EstimatorReference,
+            "/EKFslam/estimator_reference",
+            self._on_estimator_reference,
+            qos_rel,
+        )
         if gt_topic:
             self.create_subscription(Odometry, gt_topic, self._on_gt, qos_rel)
         self.create_subscription(PointCloud2, "/EKFslam/landmarks", self._on_landmarks, qos)
@@ -128,6 +137,40 @@ class ReplayRecorder(Node):
         with self._lock:
             self._write_odom(self._gw, msg)
             self._gt.flush()
+
+    @staticmethod
+    def _estimator_reference_to_dict(msg: EstimatorReference) -> dict:
+        return {
+            "valid": bool(msg.valid),
+            "epoch_id": int(msg.epoch_id),
+            "heading_valid": bool(msg.heading_valid),
+            "heading_stamp": {
+                "sec": int(msg.heading_stamp.sec),
+                "nanosec": int(msg.heading_stamp.nanosec),
+            },
+            "yaw_at_home_internal": float(msg.yaw_at_home_internal),
+            "yaw_enu_equivalent": float(msg.yaw_enu_equivalent),
+            "altitude_update_enabled": bool(msg.altitude_update_enabled),
+            "altitude_valid": bool(msg.altitude_valid),
+            "altitude_stamp": {
+                "sec": int(msg.altitude_stamp.sec),
+                "nanosec": int(msg.altitude_stamp.nanosec),
+            },
+            "altitude_home_up": float(msg.altitude_home_up),
+            "robot_init_x": float(msg.robot_init_x),
+            "robot_init_y": float(msg.robot_init_y),
+            "robot_init_z": float(msg.robot_init_z),
+            "header_frame_id": str(msg.header.frame_id),
+            "recorded_wall_t": time.time(),
+        }
+
+    def _on_estimator_reference(self, msg: EstimatorReference) -> None:
+        with self._lock:
+            self._est_ref_messages.append(self._estimator_reference_to_dict(msg))
+            self._est_ref_path.write_text(
+                json.dumps({"messages": self._est_ref_messages}, indent=2),
+                encoding="utf-8",
+            )
 
     def _on_landmarks(self, msg: PointCloud2) -> None:
         n = _cloud_point_count(msg)

@@ -1,0 +1,13 @@
+/EKFslam:
+  ros__parameters:
+    Sigma_cam_uv: 10.0
+    Sigma_cam_uv_anchors: 10.0
+    Sigma_a: 5.5
+    Sigma_w: 1.0
+    Sigma_att_update: 0.3
+    Visual_update_attitude_update: true
+    Range_sensor_offset: 5.0 
+    Sigma_cam_initial_depth_range: 1.0
+    Sigma_cam_initial_depth_WOrange: 2.0
+    Images_minimun_distance_new_points: 10
+    Visual_delete_Maximun_number_anchors_allowed: 100

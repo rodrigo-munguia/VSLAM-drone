@@ -532,6 +532,10 @@ Body FLU m/s unless `frame` says otherwise.
 
 `child_frame_id` SHOULD be `base_link`. MUST NOT enter the estimator. Optional.
 
+Recorded `header.frame_id` and declared world/body conventions (§6) are authoritative for the **producer** navigation frame. That frame **need not** coincide with an estimator’s local initialization reference (e.g. gravity-aligned SLAM `odom` at `system_init`).
+
+The producer is **not** required to know or publish each consumer’s estimator reference. **Evaluation consumers** that compare trajectories MUST establish a documented, fixed reference transform from recorded ground truth into the estimator’s published navigation frame (or the inverse for visualization), using initialization-era semantics where available. **Raw position differences between unrelated frames are not valid trajectory-accuracy metrics.**
+
 ---
 
 ## 10. Capability profiles

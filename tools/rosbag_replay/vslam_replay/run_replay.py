@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import signal
 import sys
 import time
 from dataclasses import asdict, dataclass, field
@@ -41,8 +42,12 @@ from vslam_replay.operator_settings import (
     LifecycleSettings,
     OutputSettings,
     PlaybackSettings,
+    apply_estimation_window_playback,
+    bounded_experiment,
+    eval_window_override,
     launch_use_sim_time,
     lifecycle_from_raw,
+    lifecycle_stop_override,
     outputs_from_raw,
     playback_settings_from_raw,
 )
@@ -59,7 +64,12 @@ from vslam_replay.report import format_human_report, write_json_report
 from vslam_replay.ros_subprocess import ManagedProcess, run_ros_cli, start_logged_process
 from vslam_replay.diagnostics import Finding, Severity
 from vslam_replay.domain_guard import inspect_domain_occupancy
-from vslam_replay.process_control import pids_in_group
+from vslam_replay.process_control import (
+    descendant_pids,
+    signal_pids,
+    survivors_for_owned_groups,
+    terminate_process_group,
+)
 from vslam_replay.validator import validate_dataset
 
 SHUTDOWN_ORDER = (
@@ -121,14 +131,20 @@ class ReplayOrchestrator:
         self.viewer = viewer
         self._repo = repo_root()
         self._processes: List[ManagedProcess] = []
+        self._owned_groups: List[Dict[str, Any]] = []
         self._plot2_proc: Optional[ManagedProcess] = None
-        self._cleaned = False
+        self._session_finalized = False
+        self._finalize_in_progress = False
+        self._interrupt_count = 0
+        self._session_domain: Optional[int] = None
+        self._prev_sigint: Any = None
         self._play_env: Optional[Dict[str, str]] = None
         self._estimator_enabled = False
         self._termination: Dict[str, Any] = {
             "reason": "not_started",
             "interrupted": False,
             "survivors": [],
+            "process_groups": [],
         }
 
     def _env(self, domain: int, time_diag_path: Path | None = None) -> Dict[str, str]:
@@ -149,49 +165,214 @@ class ReplayOrchestrator:
         except Exception:
             pass
 
-    def _cleanup_session(self, *, disable_estimator: bool, flush_sec: float = 0.8) -> None:
-        if self._cleaned:
-            return
-        self._cleaned = True
-        by_name = {proc.name: proc for proc in self._processes}
-        terminated: set[str] = set()
+    def _stamp_session_start(self) -> None:
+        stale = self.output_dir / "replay_summary.json"
+        if stale.exists():
+            stale.unlink()
+        payload = {
+            "orchestrator_pid": os.getpid(),
+            "started_unix": time.time(),
+        }
+        (self.output_dir / "session_start.json").write_text(
+            json.dumps(payload, indent=2), encoding="utf-8"
+        )
 
-        def _term(name: str, grace: float) -> None:
-            proc = by_name.get(name)
-            if proc is None or name in terminated:
-                return
-            proc.terminate(grace_sec=grace)
-            terminated.add(name)
+    def _append_process(self, proc: ManagedProcess) -> None:
+        self._processes.append(proc)
+        self._owned_groups.append(
+            {"name": proc.name, "pgid": proc.pgid, "root_pid": proc.pid}
+        )
 
-        _term("lifecycle_scheduler", 3.0)
-        _term("bag_player", 4.0)
-        if disable_estimator and self._play_env is not None:
-            try:
-                call_enable(
-                    False,
-                    repo_root=self._repo,
-                    env=self._play_env,
-                    timeout_sec=5.0,
+    def _group_specs(
+        self, processes: List[ManagedProcess]
+    ) -> List[tuple[int, List[int]]]:
+        specs: List[tuple[int, List[int]]] = []
+        for proc in processes:
+            extras = list(descendant_pids(proc.pid))
+            extras.append(proc.pid)
+            specs.append((proc.pgid, sorted(set(extras))))
+        return specs
+
+    def _install_sigint_handler(self) -> None:
+        self._interrupt_count = 0
+
+        def _on_sigint(_signum, _frame) -> None:
+            self._interrupt_count += 1
+            if self._interrupt_count >= 2:
+                self._cleanup_session(
+                    disable_estimator=self._estimator_enabled,
+                    flush_sec=0.0,
+                    force=True,
                 )
+            raise KeyboardInterrupt
+
+        self._prev_sigint = signal.signal(signal.SIGINT, _on_sigint)
+
+    def _restore_sigint_handler(self) -> None:
+        if self._prev_sigint is not None:
+            signal.signal(signal.SIGINT, self._prev_sigint)
+            self._prev_sigint = None
+
+    def _wait_for_recorded_lifecycle(
+        self,
+        scheduler_proc: Optional[ManagedProcess],
+        sched_path: Path,
+        *,
+        require_stop: bool,
+        timeout_sec: float = 45.0,
+    ) -> Dict[str, Any]:
+        """Poll lifecycle_schedule.json until stop_slam completes or scheduler exits."""
+        deadline = time.monotonic() + timeout_sec
+        last: Dict[str, Any] = {}
+        while time.monotonic() < deadline:
+            if sched_path.exists():
+                try:
+                    last = json.loads(sched_path.read_text(encoding="utf-8"))
+                except Exception:
+                    pass
+                eo = last.get("exactly_once") or {}
+                if require_stop:
+                    if eo.get("stop_slam_completed"):
+                        return last
+                elif eo.get("start_slam_completed"):
+                    return last
+            if scheduler_proc is not None:
+                rc = scheduler_proc.poll()
+                if rc is not None:
+                    if rc != 0:
+                        break
+                    eo = last.get("exactly_once") or {}
+                    if not require_stop or eo.get("stop_slam_completed"):
+                        return last
+            time.sleep(0.25)
+        if sched_path.exists():
+            try:
+                return json.loads(sched_path.read_text(encoding="utf-8"))
             except Exception:
                 pass
-        if flush_sec > 0:
-            time.sleep(flush_sec)
-        for name in SHUTDOWN_ORDER:
-            _term(name, 4.0)
-        for proc in reversed(self._processes):
-            if proc.name in terminated:
-                continue
-            proc.terminate(grace_sec=2.0)
-            terminated.add(proc.name)
-        survivors: List[int] = []
-        for proc in self._processes:
-            survivors.extend(pids_in_group(proc.pgid))
-        me = os.getpid()
-        self._termination["survivors"] = sorted({p for p in survivors if p != me})
-        self._processes.clear()
-        self._plot2_proc = None
-        self._write_termination()
+        return last
+
+    def _probe_domain_after_cleanup(self) -> None:
+        domain = self._session_domain
+        if domain is None:
+            return
+        env = self._play_env if self._play_env is not None else self._env(domain)
+        try:
+            occ = inspect_domain_occupancy(
+                repo_root=self._repo, env=env, timeout_sec=6.0
+            )
+            self._termination["domain_after_cleanup"] = {
+                "ros_domain_id": domain,
+                "occupied": occ.occupied,
+                "conflicts": occ.conflicts,
+            }
+        except Exception as exc:
+            self._termination["domain_after_cleanup"] = {
+                "ros_domain_id": domain,
+                "error": str(exc),
+            }
+
+    def _cleanup_session(
+        self,
+        *,
+        disable_estimator: bool,
+        flush_sec: float = 0.8,
+        force: bool = False,
+    ) -> None:
+        if self._session_finalized and not force:
+            return
+        if self._finalize_in_progress and not force:
+            return
+        self._finalize_in_progress = True
+        processes = list(self._processes)
+        group_outcomes: List[Dict[str, Any]] = []
+        try:
+            by_name = {proc.name: proc for proc in processes}
+            terminated: set[str] = set()
+
+            def _term(name: str, grace: float, *, force_kill: bool = False) -> None:
+                proc = by_name.get(name)
+                if proc is None or name in terminated:
+                    return
+                proc.terminate(grace_sec=grace, force=force_kill)
+                terminated.add(name)
+
+            if not force:
+                _term("lifecycle_scheduler", 3.0)
+                _term("bag_player", 4.0)
+                if disable_estimator and self._play_env is not None:
+                    try:
+                        call_enable(
+                            False,
+                            repo_root=self._repo,
+                            env=self._play_env,
+                            timeout_sec=5.0,
+                        )
+                    except Exception:
+                        pass
+                if flush_sec > 0:
+                    time.sleep(flush_sec)
+                for name in SHUTDOWN_ORDER:
+                    _term(name, 4.0)
+                for proc in reversed(processes):
+                    if proc.name in terminated:
+                        continue
+                    proc.terminate(grace_sec=2.0)
+                    terminated.add(proc.name)
+            else:
+                for proc in reversed(processes):
+                    proc.terminate(grace_sec=1.0, force=True)
+
+            specs = self._group_specs(processes)
+            for name, pgid, root_pid in (
+                (g["name"], g["pgid"], g["root_pid"]) for g in self._owned_groups
+            ):
+                extras = list(descendant_pids(root_pid))
+                extras.append(root_pid)
+                if force:
+                    left = terminate_process_group(
+                        pgid,
+                        extra_pids=extras,
+                        skip_sigint=True,
+                        sigint_sec=0.0,
+                        sigterm_sec=0.15,
+                        sigkill_sec=0.4,
+                    )
+                else:
+                    left = survivors_for_owned_groups([(pgid, extras)])
+                    if left:
+                        left = terminate_process_group(
+                            pgid,
+                            extra_pids=extras,
+                            sigint_sec=0.3,
+                            sigterm_sec=0.5,
+                            sigkill_sec=0.5,
+                            skip_sigint=True,
+                        )
+                group_outcomes.append(
+                    {"name": name, "pgid": pgid, "root_pid": root_pid, "survivors": left}
+                )
+
+            survivors = survivors_for_owned_groups(specs)
+            if survivors:
+                signal_pids(survivors, signal.SIGKILL)
+                time.sleep(0.2)
+                survivors = survivors_for_owned_groups(specs)
+
+            self._termination["survivors"] = survivors
+            self._termination["process_groups"] = group_outcomes
+            self._termination["force_cleanup"] = force
+            self._termination["interrupt_count"] = self._interrupt_count
+            self._processes.clear()
+            self._plot2_proc = None
+            self._probe_domain_after_cleanup()
+            self._write_termination()
+            if not survivors:
+                self._session_finalized = True
+            elif force:
+                self._session_finalized = True
+        finally:
+            self._finalize_in_progress = False
 
     def _shutdown_owned(self) -> None:
         self._cleanup_session(disable_estimator=self._estimator_enabled)
@@ -199,6 +380,7 @@ class ReplayOrchestrator:
     def execute(self) -> ReplayResult:
         messages: List[str] = []
         self.output_dir.mkdir(parents=True, exist_ok=True)
+        self._stamp_session_start()
         logs_dir = self.output_dir / "logs"
         traj_dir = self.output_dir / "trajectories"
         traj_dir.mkdir(parents=True, exist_ok=True)
@@ -223,7 +405,12 @@ class ReplayOrchestrator:
                     )
             else:
                 cfg = load_replay_config(self.config_path, bag_override=self.bag)
+            win = apply_estimation_window_playback(cfg.raw, self.config_path)
             playback = playback_settings_from_raw(cfg.raw, self.rate, self.domain_id)
+            if win is not None:
+                messages.append(
+                    f"estimation_window playback acq_s=[{win[0]:.3f}, {win[1]:.3f}]"
+                )
             lifecycle = lifecycle_from_raw(cfg.raw, self.config_path)
             outputs = outputs_from_raw(cfg.raw)
             use_sim = launch_use_sim_time(cfg.raw)
@@ -275,7 +462,7 @@ class ReplayOrchestrator:
             messages.append(format_human_report(val).splitlines()[0])
             if val.collector.has_fatal or not val.success or not val.effective_localslam_yaml:
                 self._termination["reason"] = "startup_failure"
-                self._cleaned = True
+                self._session_finalized = True
                 self._write_termination()
                 return ReplayResult(
                     success=False,
@@ -291,7 +478,7 @@ class ReplayOrchestrator:
             )
             if occupancy.occupied:
                 self._termination["reason"] = "occupied_ros_domain"
-                self._cleaned = True
+                self._session_finalized = True
                 self._write_termination()
                 return ReplayResult(
                     success=False,
@@ -304,6 +491,18 @@ class ReplayOrchestrator:
 
             effective_yaml = Path(val.effective_localslam_yaml)
             meta = load_bag_metadata(self.bag)
+            start_offset_s = float(playback.playback_start_offset_s or 0.0)
+            if start_offset_s <= 0.0 and playback.playback_start_acq_s is not None:
+                try:
+                    from vslam_replay.bag_acq_anchor import acq_to_start_offset_s
+
+                    start_offset_s = acq_to_start_offset_s(
+                        self.bag, playback.playback_start_acq_s
+                    )
+                except Exception as exc:
+                    messages.append(f"playback_start_acq anchor failed: {exc}")
+            ev_start, ev_stop = eval_window_override(cfg.raw)
+            sched_stop = lifecycle_stop_override(cfg.raw)
             plan = build_playback_plan(
                 cfg,
                 meta,
@@ -312,6 +511,7 @@ class ReplayOrchestrator:
                 publish_clock=playback.publish_clock,
                 start_paused=playback.start_paused,
                 extra_bag_topics=playback.extra_bag_topics,
+                start_offset_s=start_offset_s,
             )
             (self.output_dir / "playback_plan.json").write_text(
                 json.dumps(
@@ -326,6 +526,8 @@ class ReplayOrchestrator:
                 encoding="utf-8",
             )
 
+            self._session_domain = playback.ros_domain_id
+            self._install_sigint_handler()
             env_est = self._env(playback.ros_domain_id, time_diag_path)
             launch_argv = build_localslam_launch_argv(
                 cfg, effective_yaml, use_sim_time=use_sim, launch_globalslam=False
@@ -350,7 +552,7 @@ class ReplayOrchestrator:
                 env=env_est,
                 log_dir=logs_dir,
             )
-            self._processes.append(est_proc)
+            self._append_process(est_proc)
             messages.append(f"LocalSLAM pid={est_proc.pid} domain={playback.ros_domain_id}")
 
             if not wait_for_node(
@@ -404,7 +606,7 @@ class ReplayOrchestrator:
                     env=env_play,
                     log_dir=logs_dir,
                 )
-                self._processes.append(bridge_proc)
+                self._append_process(bridge_proc)
                 plot_proc = start_logged_process(
                     "plot2",
                     build_plot2_launch_argv(cfg, use_sim_time=use_sim),
@@ -412,7 +614,7 @@ class ReplayOrchestrator:
                     env=env_play,
                     log_dir=logs_dir,
                 )
-                self._processes.append(plot_proc)
+                self._append_process(plot_proc)
                 self._plot2_proc = plot_proc
                 if not wait_for_node(
                     "/PLOTscene2",
@@ -432,7 +634,11 @@ class ReplayOrchestrator:
             ]
             if gt_topic:
                 recorder_argv.extend(["--gt-topic", gt_topic])
-            if recorded_marks is not None:
+            if ev_start is not None and ev_stop is not None:
+                recorder_argv.extend(
+                    ["--eval-start-s", str(ev_start), "--eval-stop-s", str(ev_stop)]
+                )
+            elif recorded_marks is not None:
                 recorder_argv.extend(
                     [
                         "--eval-start-s",
@@ -448,7 +654,7 @@ class ReplayOrchestrator:
                 env=env_play,
                 log_dir=logs_dir,
             )
-            self._processes.append(recorder_proc)
+            self._append_process(recorder_proc)
             if not wait_for_node(
                 "/vslam_replay_recorder",
                 repo_root=self._repo,
@@ -464,7 +670,7 @@ class ReplayOrchestrator:
                 env=env_play,
                 log_dir=logs_dir,
             )
-            self._processes.append(player_proc)
+            self._append_process(player_proc)
 
             if playback.playback_stop_acq_s is not None:
                 watch_proc = start_logged_process(
@@ -482,11 +688,16 @@ class ReplayOrchestrator:
                     env=env_play,
                     log_dir=logs_dir,
                 )
-                self._processes.append(watch_proc)
+                self._append_process(watch_proc)
                 messages.append(
                     f"Bounded playback stop at acq {playback.playback_stop_acq_s} s"
                 )
 
+            stop_for_sched = (
+                sched_stop
+                if sched_stop is not None
+                else (recorded_marks.stop_slam_acq_s if recorded_marks else None)
+            )
             if lifecycle.use_recorded_schedule and recorded_marks is not None:
                 if not wait_for_clock(
                     repo_root=self._repo,
@@ -502,7 +713,7 @@ class ReplayOrchestrator:
                     "--start-acq-s",
                     repr(recorded_marks.start_slam_acq_s),
                     "--stop-acq-s",
-                    repr(recorded_marks.stop_slam_acq_s),
+                    repr(stop_for_sched if stop_for_sched is not None else recorded_marks.stop_slam_acq_s),
                     "--output",
                     str(sched_out),
                     "--service-timeout-sec",
@@ -519,7 +730,7 @@ class ReplayOrchestrator:
                     env=env_est,
                     log_dir=logs_dir,
                 )
-                self._processes.append(scheduler_proc)
+                self._append_process(scheduler_proc)
 
             if outputs.record_bag:
                 record_out = self.output_dir / "estimator_rosbag"
@@ -542,7 +753,7 @@ class ReplayOrchestrator:
                     env=env_play,
                     log_dir=logs_dir,
                 )
-                self._processes.append(record_proc)
+                self._append_process(record_proc)
 
             resumed = True
             if playback.start_paused:
@@ -563,11 +774,13 @@ class ReplayOrchestrator:
                     )
 
             if playback.playback_stop_acq_s is not None:
-                expected_play_s = max(
-                    5.0,
-                    (playback.playback_stop_acq_s - (recorded_marks.start_slam_acq_s if recorded_marks else 0))
-                    + 30.0,
-                )
+                play_lo = playback.playback_start_acq_s
+                if play_lo is None and start_offset_s > 0:
+                    play_lo = start_offset_s
+                if play_lo is None and recorded_marks is not None:
+                    play_lo = recorded_marks.start_slam_acq_s
+                span = playback.playback_stop_acq_s - (play_lo or 0.0)
+                expected_play_s = max(5.0, span + 25.0)
             else:
                 expected_play_s = meta.duration_ns / 1e9 / max(playback.rate, 1e-6)
             min_wall = 5.0 if playback.playback_stop_acq_s else expected_play_s * 0.85
@@ -579,6 +792,13 @@ class ReplayOrchestrator:
             init_ok = False
             messages.append(f"bag player exit code={player_rc}")
 
+            sched_path = traj_dir / "lifecycle_schedule.json"
+            schedule_doc = self._wait_for_recorded_lifecycle(
+                scheduler_proc,
+                sched_path,
+                require_stop=lifecycle.use_recorded_schedule,
+                timeout_sec=45.0,
+            )
             if scheduler_proc is not None:
                 sched_rc = scheduler_proc.poll()
                 if sched_rc is not None:
@@ -587,14 +807,6 @@ class ReplayOrchestrator:
                         lc_notes.append(
                             f"lifecycle_scheduler failed (exit {sched_rc})"
                         )
-
-            schedule_doc: Dict[str, Any] = {}
-            sched_path = traj_dir / "lifecycle_schedule.json"
-            if sched_path.exists():
-                try:
-                    schedule_doc = json.loads(sched_path.read_text(encoding="utf-8"))
-                except Exception:
-                    schedule_doc = {"read_error": True}
             lifecycle_doc = {
                 "mode": "recorded_events" if lifecycle.use_recorded_schedule else "auto_enable",
                 "estimator_enabled": enabled,
@@ -607,7 +819,16 @@ class ReplayOrchestrator:
             schedule_ok = True
             schedule_reason = ""
             if lifecycle.use_recorded_schedule:
-                schedule_ok, schedule_reason = validate_schedule_document(schedule_doc)
+                if bounded_experiment(cfg.raw):
+                    eo = schedule_doc.get("exactly_once") or {}
+                    schedule_ok = bool(eo.get("start_slam_completed"))
+                    schedule_reason = (
+                        "" if schedule_ok else "bounded: start_slam not completed"
+                    )
+                else:
+                    schedule_ok, schedule_reason = validate_schedule_document(
+                        schedule_doc
+                    )
                 if not schedule_ok:
                     lc_notes.append(f"recorded lifecycle incomplete: {schedule_reason}")
                     lifecycle_doc["recorded_schedule_ok"] = False
@@ -743,7 +964,8 @@ class ReplayOrchestrator:
                 domain_id=domain,
             )
         finally:
-            if not self._cleaned:
+            self._restore_sigint_handler()
+            if not self._session_finalized:
                 self._cleanup_session(
                     disable_estimator=self._estimator_enabled, flush_sec=0.3
                 )
@@ -814,6 +1036,22 @@ def run_replay_main(
         print("Lifecycle:", json.dumps(result.lifecycle, indent=2))
     print(f"ROS_DOMAIN_ID={result.domain_id}")
     if result.exit_code == 130:
+        term_path = output_dir / "session_termination.json"
+        if term_path.exists():
+            try:
+                term = json.loads(term_path.read_text(encoding="utf-8"))
+                surv = term.get("survivors") or []
+                dom = term.get("domain_after_cleanup") or {}
+                if surv:
+                    print(f"WARNING: survivor PIDs after cleanup: {surv}", file=sys.stderr)
+                if dom.get("occupied"):
+                    print(
+                        "WARNING: ROS domain still shows replay conflicts: "
+                        + ", ".join(dom.get("conflicts") or []),
+                        file=sys.stderr,
+                    )
+            except Exception:
+                pass
         print("Verdict: FAIL (interrupted)")
     else:
         print(f"Verdict: {'PASS' if result.success else 'FAIL'}")
