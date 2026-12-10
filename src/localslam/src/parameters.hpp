@@ -68,6 +68,19 @@ struct parameters
     double Robot_init_pitch;
     double Robot_init_yaw;
 
+    // VSLAM-LS-INIT-A2/A3: legacy_instant | historical_attitude | navigation_aided (A4+)
+    string Initialization_mode;
+    double Initialization_attitude_history_s;
+    int Initialization_attitude_history_min_samples;
+    double Initialization_attitude_max_age_s;
+    // A3/A4 — Mode 2 external XY history
+    double Initialization_xy_history_s;
+    int Initialization_xy_history_min_samples;
+    double Initialization_xy_max_age_s;
+    // A4 — handover: fixed_duration | external_command
+    string Initialization_handover_policy;
+    double Initialization_aiding_duration_s;
+
     // prediction
     // noise_driven (timing architecture complete) |
     // differential_robot, odometry_vw_robot (kept; need timing-architecture update)
@@ -109,13 +122,16 @@ struct parameters
     bool GPS_update;
     bool Rangetobase_update;
 
-    // attitude update
+    // attitude update (Euler R = diag(σ², σ², σ_yaw²); σ_yaw inherits σ if unset)
     double Sigma_att_update;
+    double Sigma_att_yaw_update;
     // Speed update
     double Sigma_spd_update;
     arma::mat::fixed<3,3> Rot_spd_2_r;
     // Altitude update
     double Sigma_alt_update;
+    // A3 — External horizontal position update (Mode 2 aiding; provisional σ)
+    double Sigma_position_update_xy;
     // Range to base update noise
     double Sigma_range_update;
     int Alt_h_2_d;

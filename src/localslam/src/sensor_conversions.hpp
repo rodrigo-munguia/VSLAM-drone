@@ -38,6 +38,13 @@
  *
  * Downward range
  *   Slant range [m] along ranger axis; no axis flip. Not range-to-base.
+ *
+ * External horizontal position (A3 — Mode 2 aiding)
+ *   Source: geometry_msgs/PointStamped on ~/external_position_xy
+ *     x,y = metric ENU-like nav axes (Webots GPS XY); Z ignored.
+ *   Internal: C = diag(1,-1): x_L = x_N, y_L = -y_N (matches public D XY).
+ *   Independent of yaw_at_home / EKF yaw. Origin estimated by LocalSLAM.
+ *   Noise: Sigma_position_update_xy [m] (filter); provider noise separate.
  */
 
 #include <cmath>

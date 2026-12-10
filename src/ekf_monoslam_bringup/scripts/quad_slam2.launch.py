@@ -42,10 +42,12 @@ def generate_launch_description():
         ('~/altitude', '/altitude'),
         ('~/odometry', '/odometry'),
         ('~/estimator_reference', '/EKFslam/estimator_reference'),
+        ('~/external_position_xy', '/EKFslam/external_position_xy'),
     ]
     webotbridge_remaps = [
         ('EKFslam/estimator_reference', '/EKFslam/estimator_reference'),
         ('ground_truth/path', '/ground_truth/path'),
+        ('external_position_xy', '/EKFslam/external_position_xy'),
     ]
     control_remaps = [
         # A3: controller Odometry_topic default "odometry" → /odometry from Local SLAM

@@ -211,6 +211,7 @@ def _build(context, *args, **kwargs):
         ('~/landmarks', '/EKFslam/landmarks'),
         ('~/path', '/EKFslam/path'),
         ('~/estimator_reference', '/EKFslam/estimator_reference'),
+        ('~/external_position_xy', '/EKFslam/external_position_xy'),
     ]
     webotbridge_remaps = [
         ('camera', '/camera/image_color'),
@@ -220,6 +221,7 @@ def _build(context, *args, **kwargs):
         ('ds_tfa300l', '/ds_tfa300l'),
         ('EKFslam/estimator_reference', '/EKFslam/estimator_reference'),
         ('ground_truth/path', '/ground_truth/path'),
+        ('external_position_xy', '/EKFslam/external_position_xy'),
     ]
     control_remaps = [
         ('odometry', '/odometry'),

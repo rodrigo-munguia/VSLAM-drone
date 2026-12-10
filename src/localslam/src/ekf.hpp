@@ -3,6 +3,8 @@
 
 //#include </usr/include/armadillo>
 #include <armadillo>
+#include <cstdint>
+#include <string>
 #include "parameters.hpp"
 #include "localslam_types.hpp"
 #include "ekf_types.hpp"
@@ -112,6 +114,8 @@ class EKF
         void Store_info(double time);
 
         double yaw_at_home{0.0};
+        /** Architecture C1: absolute AHRS Euler measurements (Modes 1/2). */
+        bool use_c1_attitude_measurements_{false};
 
         /** Instance-owned altitude home (replaces process-static latch). */
         bool alt_home_ready_{false};
@@ -119,15 +123,103 @@ class EKF
         long int alt_home_time_ms_{0};
         bool alt_home_latched_event_{false};
 
+        /** A3/A4 — Mode 2 external XY origin / temporary aiding / cutoff. */
+        bool external_xy_aiding_active_{false};
+        bool external_xy_origin_ready_{false};
+        bool external_xy_origin_pending_{true};
+        bool external_xy_used_delayed_origin_{false};
+        bool external_xy_handover_completed_{false};
+        /** Acquisition-time EKF initialization epoch (all modes); set at init latch. */
+        int64_t initialization_epoch_t0_ns_{-1};
+        int64_t external_xy_t0_ns_{-1};
+        int64_t external_xy_t_cut_ns_{-1};  // <0 = no cut yet
+        int64_t external_xy_last_fused_ns_{-1};
+        uint64_t external_xy_fused_count_{0};
+        uint64_t external_xy_rejected_post_cut_{0};
+        std::string external_xy_handover_reason_;
+        double external_xy_ref_n_x_{0.0};
+        double external_xy_ref_n_y_{0.0};
+        double external_xy_ref_l_x_{0.0};
+        double external_xy_ref_l_y_{0.0};
+
     public:
         
         STORE store;
         
         void system_init(DATA &dat);
+        /**
+         * Mode 1 / C1: initialize Euler states from historical orientation.
+         * dat provides the init epoch timestamps; φ,θ,ψ override Robot_init_*.
+         */
+        void system_init_c1_orientation(
+          DATA & dat, double phi0, double theta0, double psi0);
         void ekf_step(DATA &dat);       
         bool get_ekf_initialized_state();
         void set_ekf_initialized_statet(bool state);
         double get_yaw_at_home() const { return yaw_at_home; }
+        bool uses_c1_attitude_measurements() const
+        {
+          return use_c1_attitude_measurements_;
+        }
+        void clear_c1_attitude_convention()
+        {
+          use_c1_attitude_measurements_ = false;
+        }
+        /**
+         * A3 — Horizontal position update in internal nav frame.
+         * z observes x(7), x(8); R = σ_xy² I_2. Returns false if rejected.
+         */
+        bool Position_xy_update(const POS_XY & z_xy);
+        /**
+         * A3/A4 — Ingest normalized external XY (N-frame) at acquisition time.
+         * Rejects meas_ns >= t_cut without fusing or committing (caller uses
+         * aiding_active for state-time commit gating).
+         */
+        bool External_xy_n_observe(double x_n, double y_n, int64_t meas_ns = 0);
+        void set_external_xy_aiding_active(bool active);
+        bool external_xy_aiding_active() const { return external_xy_aiding_active_; }
+        void clear_external_xy_origin();
+        bool set_external_xy_origin_at_t0(double ref_n_x, double ref_n_y);
+        bool external_xy_origin_ready() const { return external_xy_origin_ready_; }
+        bool external_xy_origin_pending() const { return external_xy_origin_pending_; }
+        bool external_xy_used_delayed_origin() const
+        {
+          return external_xy_used_delayed_origin_;
+        }
+        /** A4: start aided preparation; t_cut_ns < 0 means wait for command. */
+        void begin_external_xy_aiding(int64_t t0_ns, int64_t t_cut_ns);
+        /**
+         * Latch acquisition-time cutoff (never extends an earlier cut).
+         * Returns true if a new/earlier cut was accepted.
+         */
+        bool latch_external_xy_cutoff(int64_t t_cut_ns, const std::string & reason);
+        /** Complete handover if state/acq time reached cut; returns true if newly completed. */
+        bool maybe_complete_external_xy_handover(int64_t time_ns, const char * reason);
+        bool external_xy_handover_completed() const
+        {
+          return external_xy_handover_completed_;
+        }
+        int64_t initialization_epoch_t0_ns() const
+        {
+          return initialization_epoch_t0_ns_;
+        }
+        int64_t external_xy_t0_ns() const { return external_xy_t0_ns_; }
+        int64_t external_xy_t_cut_ns() const { return external_xy_t_cut_ns_; }
+        int64_t external_xy_last_fused_ns() const { return external_xy_last_fused_ns_; }
+        uint64_t external_xy_fused_count() const { return external_xy_fused_count_; }
+        uint64_t external_xy_rejected_post_cut() const
+        {
+          return external_xy_rejected_post_cut_;
+        }
+        const std::string & external_xy_handover_reason() const
+        {
+          return external_xy_handover_reason_;
+        }
+        /**
+         * Seed P(7,7)/P(8,8) for deterministic XY-update tests (init uses ~ε).
+         * Does not clear cross-covariances.
+         */
+        void seed_position_xy_variance(double variance);
         bool altitude_home_ready() const { return alt_home_ready_; }
         double altitude_home_internal() const { return alt_at_home_; }
         long int altitude_home_time_ms() const { return alt_home_time_ms_; }

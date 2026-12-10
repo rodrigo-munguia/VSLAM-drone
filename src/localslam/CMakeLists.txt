@@ -40,6 +40,7 @@ set(SOURCE_FILES
   src/ekf_speed_update.cpp
   ../common/Transforms/quat2R.cpp
   src/ekf_altitude_update.cpp
+  src/ekf_position_xy_update.cpp
   src/ekf_rangetobase_update.cpp
   src/ekf_visual_update.cpp
   src/ekf_visual_aux_methods.cpp
@@ -184,6 +185,38 @@ if(BUILD_TESTING)
     if(TARGET test_euler_cov_init)
       target_link_libraries(test_euler_cov_init localslam_component)
       target_include_directories(test_euler_cov_init PRIVATE src ../common)
+    endif()
+    ament_add_gtest(test_sigma_att_yaw_a1c test/test_sigma_att_yaw_a1c.cpp)
+    if(TARGET test_sigma_att_yaw_a1c)
+      target_include_directories(test_sigma_att_yaw_a1c PRIVATE src)
+    endif()
+    ament_add_gtest(test_historical_orientation_a2 test/test_historical_orientation_a2.cpp)
+    if(TARGET test_historical_orientation_a2)
+      target_include_directories(test_historical_orientation_a2 PRIVATE src)
+    endif()
+    ament_add_gtest(test_init_mode_c1_a2 test/test_init_mode_c1_a2.cpp)
+    if(TARGET test_init_mode_c1_a2)
+      target_link_libraries(test_init_mode_c1_a2 localslam_component)
+      target_include_directories(test_init_mode_c1_a2 PRIVATE src ../common)
+    endif()
+    ament_add_gtest(test_historical_external_xy_a3 test/test_historical_external_xy_a3.cpp)
+    if(TARGET test_historical_external_xy_a3)
+      target_include_directories(test_historical_external_xy_a3 PRIVATE src)
+    endif()
+    ament_add_gtest(test_external_xy_ekf_a3 test/test_external_xy_ekf_a3.cpp)
+    if(TARGET test_external_xy_ekf_a3)
+      target_link_libraries(test_external_xy_ekf_a3 localslam_component)
+      target_include_directories(test_external_xy_ekf_a3 PRIVATE src ../common)
+    endif()
+    ament_add_gtest(test_mode2_lifecycle_a4 test/test_mode2_lifecycle_a4.cpp)
+    if(TARGET test_mode2_lifecycle_a4)
+      target_link_libraries(test_mode2_lifecycle_a4 localslam_component)
+      target_include_directories(test_mode2_lifecycle_a4 PRIVATE src ../common)
+    endif()
+    ament_add_gtest(test_initialization_epoch_a5d test/test_initialization_epoch_a5d.cpp)
+    if(TARGET test_initialization_epoch_a5d)
+      target_link_libraries(test_initialization_epoch_a5d localslam_component)
+      target_include_directories(test_initialization_epoch_a5d PRIVATE src ../common)
     endif()
 
     # E5e-G2: horizontal-plane range init geometry + Jacobian finite differences.

@@ -450,6 +450,7 @@ parameters make_ahrs_par(double sigma_att)
   par.Mono_cam_2_robot_axis_z = 1.5707963268;
   par.Mono_cam_distortions = {0, 0, 0, 0, 0};
   par.Sigma_att_update = sigma_att;
+  par.Sigma_att_yaw_update = sigma_att;
   par.Sigma_w = 0.1;
   par.Sigma_a = 3.0;
   par.Tau_r = 1.0;

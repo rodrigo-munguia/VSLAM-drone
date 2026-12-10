@@ -1,4 +1,5 @@
 #include "localslam_component.hpp"
+#include "attitude_measurement_noise.hpp"
 #include "meas_time_config.hpp"
 #include "time_diag.hpp"
 #include <cmath>
@@ -52,6 +53,16 @@ void EKFslam::setParameters()
    this->declare_parameter<double>("Robot_init_roll",0.0);
    this->declare_parameter<double>("Robot_init_pitch",0.0);
    this->declare_parameter<double>("Robot_init_yaw",0.0);
+   this->declare_parameter<std::string>("Initialization_mode", "legacy_instant");
+   this->declare_parameter<double>("Initialization_attitude_history_s", 1.0);
+   this->declare_parameter<int>("Initialization_attitude_history_min_samples", 10);
+   this->declare_parameter<double>("Initialization_attitude_max_age_s", 0.1);
+   this->declare_parameter<double>("Initialization_xy_history_s", 2.0);
+   this->declare_parameter<int>("Initialization_xy_history_min_samples", 5);
+   this->declare_parameter<double>("Initialization_xy_max_age_s", 0.3);
+   this->declare_parameter<std::string>(
+     "Initialization_handover_policy", "fixed_duration");
+   this->declare_parameter<double>("Initialization_aiding_duration_s", 20.0);
    this->declare_parameter("Rot_spd_2_r", std::vector<double>{1.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,1.0});
    this->declare_parameter<double>("Range_sensor_offset",0.0);
    this->declare_parameter<double>("Range_sensor_max_range_pattern",6.0);
@@ -74,8 +85,11 @@ void EKFslam::setParameters()
    this->declare_parameter<double>("Robot_Sigma_v",0.01);
    this->declare_parameter<double>("Robot_Sigma_w",0.01);
    this->declare_parameter<double>("Sigma_att_update",0.000000001);
+   // Sentinel < 0 → inherit effective Sigma_att_update after YAML/launch overrides.
+   this->declare_parameter<double>("Sigma_att_yaw_update", -1.0);
    this->declare_parameter<double>("Sigma_spd_update",0.001);   
    this->declare_parameter<double>("Sigma_alt_update",0.1);
+   this->declare_parameter<double>("Sigma_position_update_xy", 1.0);
    this->declare_parameter<double>("Sigma_range_update",0.5);   
    this->declare_parameter<double>("Sigma_cam_uv",3.0);
    this->declare_parameter<double>("Sigma_cam_uv_anchors",5.0);
@@ -203,6 +217,92 @@ void EKFslam::setParameters()
    this->get_parameter("Robot_init_roll",PAR.Robot_init_roll);
    this->get_parameter("Robot_init_pitch",PAR.Robot_init_pitch);
    this->get_parameter("Robot_init_yaw",PAR.Robot_init_yaw);
+   this->get_parameter("Initialization_mode", PAR.Initialization_mode);
+   this->get_parameter(
+     "Initialization_attitude_history_s", PAR.Initialization_attitude_history_s);
+   this->get_parameter(
+     "Initialization_attitude_history_min_samples",
+     PAR.Initialization_attitude_history_min_samples);
+   this->get_parameter(
+     "Initialization_attitude_max_age_s", PAR.Initialization_attitude_max_age_s);
+   this->get_parameter(
+     "Initialization_xy_history_s", PAR.Initialization_xy_history_s);
+   this->get_parameter(
+     "Initialization_xy_history_min_samples",
+     PAR.Initialization_xy_history_min_samples);
+   this->get_parameter(
+     "Initialization_xy_max_age_s", PAR.Initialization_xy_max_age_s);
+   this->get_parameter(
+     "Initialization_handover_policy", PAR.Initialization_handover_policy);
+   this->get_parameter(
+     "Initialization_aiding_duration_s", PAR.Initialization_aiding_duration_s);
+   if (PAR.Initialization_mode != "legacy_instant" &&
+       PAR.Initialization_mode != "historical_attitude" &&
+       PAR.Initialization_mode != "navigation_aided")
+   {
+     throw std::runtime_error(
+       "Initialization_mode='" + PAR.Initialization_mode +
+       "' is invalid; expected legacy_instant | historical_attitude | navigation_aided");
+   }
+   if (PAR.Initialization_handover_policy != "fixed_duration" &&
+       PAR.Initialization_handover_policy != "external_command")
+   {
+     throw std::runtime_error(
+       "Initialization_handover_policy='" + PAR.Initialization_handover_policy +
+       "' is invalid; expected fixed_duration | external_command");
+   }
+   if (!std::isfinite(PAR.Initialization_aiding_duration_s) ||
+       PAR.Initialization_aiding_duration_s <= 0.0)
+   {
+     RCLCPP_WARN(
+       this->get_logger(),
+       "Initialization_aiding_duration_s invalid; using 20.0 s");
+     PAR.Initialization_aiding_duration_s = 20.0;
+   }
+   if (!std::isfinite(PAR.Initialization_xy_history_s) ||
+       PAR.Initialization_xy_history_s <= 0.0)
+   {
+     RCLCPP_WARN(
+       this->get_logger(),
+       "Initialization_xy_history_s invalid; using 2.0 s");
+     PAR.Initialization_xy_history_s = 2.0;
+   }
+   if (PAR.Initialization_xy_history_min_samples < 1) {
+     RCLCPP_WARN(
+       this->get_logger(),
+       "Initialization_xy_history_min_samples invalid; using 5");
+     PAR.Initialization_xy_history_min_samples = 5;
+   }
+   if (!std::isfinite(PAR.Initialization_xy_max_age_s) ||
+       PAR.Initialization_xy_max_age_s <= 0.0)
+   {
+     RCLCPP_WARN(
+       this->get_logger(),
+       "Initialization_xy_max_age_s invalid; using 0.3 s");
+     PAR.Initialization_xy_max_age_s = 0.3;
+   }
+   if (!std::isfinite(PAR.Initialization_attitude_history_s) ||
+       PAR.Initialization_attitude_history_s <= 0.0)
+   {
+     RCLCPP_WARN(
+       this->get_logger(),
+       "Initialization_attitude_history_s invalid; using 1.0 s");
+     PAR.Initialization_attitude_history_s = 1.0;
+   }
+   if (PAR.Initialization_attitude_history_min_samples < 1) {
+     RCLCPP_WARN(
+       this->get_logger(),
+       "Initialization_attitude_history_min_samples invalid; using 10");
+     PAR.Initialization_attitude_history_min_samples = 10;
+   }
+   if (!std::isfinite(PAR.Initialization_attitude_max_age_s) ||
+       PAR.Initialization_attitude_max_age_s <= 0.0)
+   {
+     RCLCPP_WARN(
+       this->get_logger(),
+       "Initialization_attitude_max_age_s invalid; using 0.1 s");
+     PAR.Initialization_attitude_max_age_s = 0.1;
+   }
     rclcpp::Parameter Rot_spd_2_r_par = this->get_parameter("Rot_spd_2_r");
     std::vector<double> Rot_spd_2_r_vec = Rot_spd_2_r_par.as_double_array();
     arma::mat::fixed<3,3> Rot_spd_2_r(&Rot_spd_2_r_vec.front());
@@ -229,8 +329,37 @@ void EKFslam::setParameters()
    this->get_parameter("Robot_Sigma_v",PAR.Robot_Sigma_v);
    this->get_parameter("Robot_Sigma_w",PAR.Robot_Sigma_w);
    this->get_parameter("Sigma_att_update",PAR.Sigma_att_update);
+   {
+     double yaw_sigma = -1.0;
+     this->get_parameter("Sigma_att_yaw_update", yaw_sigma);
+     if (!std::isfinite(PAR.Sigma_att_update) || PAR.Sigma_att_update < 0.0) {
+       RCLCPP_WARN(
+         this->get_logger(),
+         "Sigma_att_update=%f invalid; using declare default 1e-9.",
+         PAR.Sigma_att_update);
+       PAR.Sigma_att_update = 1e-9;
+     }
+     const double resolved =
+       localslam::resolve_sigma_att_yaw_update(PAR.Sigma_att_update, yaw_sigma);
+     if (!std::isfinite(yaw_sigma) || yaw_sigma < 0.0) {
+       RCLCPP_DEBUG(
+         this->get_logger(),
+         "Sigma_att_yaw_update unset/invalid; inheriting Sigma_att_update=%f.",
+         PAR.Sigma_att_update);
+     }
+     PAR.Sigma_att_yaw_update = resolved;
+   }
    this->get_parameter("Sigma_spd_update",PAR.Sigma_spd_update);    
    this->get_parameter("Sigma_alt_update",PAR.Sigma_alt_update);
+   this->get_parameter("Sigma_position_update_xy", PAR.Sigma_position_update_xy);
+   if (!std::isfinite(PAR.Sigma_position_update_xy) ||
+       PAR.Sigma_position_update_xy <= 0.0)
+   {
+     RCLCPP_WARN(
+       this->get_logger(),
+       "Sigma_position_update_xy invalid; using 1.0");
+     PAR.Sigma_position_update_xy = 1.0;
+   }
    this->get_parameter("Sigma_range_update",PAR.Sigma_range_update);   
    this->get_parameter("Sigma_cam_uv",PAR.Sigma_cam_uv);
    this->get_parameter("Sigma_cam_uv_anchors",PAR.Sigma_cam_uv_anchors);

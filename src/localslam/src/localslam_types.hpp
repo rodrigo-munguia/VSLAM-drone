@@ -113,6 +113,15 @@ struct RANGETOBASE
     double range; //  (meters)
 };
 
+/** A3 — External horizontal position already converted to internal nav XY. */
+struct POS_XY
+{
+    long int time{0};
+    TimestampNs time_ns{};
+    double x{0.0};  // internal nav x (meters)
+    double y{0.0};  // internal nav y (meters)
+};
+
 /** Assign legacy ms + ns acquisition fields together. */
 inline void assign_acquisition_time(long int & ms, TimestampNs & ns, TimestampNs t)
 {
@@ -136,6 +145,7 @@ struct DATA
    ODOD odod;
    ODOV odov;
    RANGETOBASE rangetobase;
+   POS_XY pos_xy;
 };
 
 /** Prefer modality time_ns when valid; else DATA.time_ns; else FromMs(DATA.time). */
@@ -167,6 +177,9 @@ inline TimestampNs data_acquisition_time(const DATA & dat)
   }
   if (dat.data_type == "gps" && dat.gps.time_ns.valid) {
     return dat.gps.time_ns;
+  }
+  if (dat.data_type == "pos_xy" && dat.pos_xy.time_ns.valid) {
+    return dat.pos_xy.time_ns;
   }
   if (dat.time_ns.valid) {
     return dat.time_ns;

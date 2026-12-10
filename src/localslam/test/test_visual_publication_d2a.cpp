@@ -29,6 +29,7 @@ parameters make_par(bool visual)
   par.Sigma_w = 0.05;
   par.Sigma_a = 0.5;
   par.Sigma_att_update = 0.001;
+  par.Sigma_att_yaw_update = par.Sigma_att_update;
   par.Sigma_alt_update = 0.1;
   par.Tau_r = 0.5;
   par.Tau_p = 1.0e12;

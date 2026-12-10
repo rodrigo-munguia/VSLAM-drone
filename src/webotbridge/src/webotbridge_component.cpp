@@ -70,6 +70,8 @@ WEBOTb::WEBOTb(const rclcpp::NodeOptions & options)
   pub_RangeToBase_ =
     create_publisher<interfaces::msg::Rangetobase>("Rangetobase_topic", 10);
   pub_GT_ = create_publisher<geometry_msgs::msg::PointStamped>("GT_topic", 10);
+  pub_ExternalXy_ =
+    create_publisher<geometry_msgs::msg::PointStamped>("external_position_xy", 10);
   {
     rclcpp::QoS qos_path(rclcpp::KeepLast(1));
     qos_path.reliable();
@@ -120,6 +122,10 @@ void WEBOTb::setParameters()
   this->declare_parameter<double>("Sigma_pitch", 0.017453);
   this->declare_parameter<double>("Sigma_yaw", 0.032);
   this->declare_parameter<double>("Sigma_Alt", 0.1);
+  this->declare_parameter<bool>("Publish_external_position_xy", true);
+  this->declare_parameter<double>("Sigma_external_position_xy", 0.5);
+  this->declare_parameter<std::string>(
+    "External_position_xy_frame_id", "external_nav_enu");
   this->declare_parameter("Base_location", std::vector<double>{0.0, 0.0, 0.0});
   this->declare_parameter<double>("Sigma_rangetobase", 0.25);
   this->declare_parameter<double>("Sigma_Spd", 0.05);
@@ -152,6 +158,12 @@ void WEBOTb::setParameters()
   this->get_parameter("Sigma_pitch", PAR.Sigma_pitch);
   this->get_parameter("Sigma_yaw", PAR.Sigma_yaw);
   this->get_parameter("Sigma_Alt", PAR.Sigma_Alt);
+  this->get_parameter(
+    "Publish_external_position_xy", PAR.Publish_external_position_xy);
+  this->get_parameter(
+    "Sigma_external_position_xy", PAR.Sigma_external_position_xy);
+  this->get_parameter(
+    "External_position_xy_frame_id", PAR.External_position_xy_frame_id);
   rclcpp::Parameter Base_location_par = this->get_parameter("Base_location");
   PAR.Base_location = Base_location_par.as_double_array();
   this->get_parameter("Sigma_rangetobase", PAR.Sigma_rangetobase);
@@ -609,6 +621,18 @@ void WEBOTb::Gps_callback(const geometry_msgs::msg::PointStamped & msg)
         append_gt_path_pose(stamp, xp, yp, zp);
       }
     }
+  }
+
+  // A3 — normalized external XY (Webots ENU horizontal). Separate from GT_topic.
+  // Sensor noise ≠ LocalSLAM Sigma_position_update_xy. Z published 0 (ignored).
+  if (PAR.Publish_external_position_xy) {
+    auto ext = geometry_msgs::msg::PointStamped();
+    ext.header.stamp = stamp;
+    ext.header.frame_id = PAR.External_position_xy_frame_id;
+    ext.point.x = addGaussianNoise(x, PAR.Sigma_external_position_xy);
+    ext.point.y = addGaussianNoise(y, PAR.Sigma_external_position_xy);
+    ext.point.z = 0.0;
+    pub_ExternalXy_->publish(ext);
   }
 
   // Emulate altitude: GPS height + noise (unchanged). Positive up.

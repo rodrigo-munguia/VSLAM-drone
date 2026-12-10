@@ -1,4 +1,5 @@
 #include "ekf.hpp"
+#include "attitude_measurement_noise.hpp"
 #include "../../common/Transforms/Ra2b_TO_Quat_a2b.hpp"
 #include "../../common/Transforms/Euler_to_Ra2b.hpp"
 #include "../../common/Transforms/AngleWrap.hpp"
@@ -22,8 +23,8 @@ void EKF::Attitude_euler_Update(ATT &att)
 
     double phi = att.roll; 
     double theta = att.pitch;
-    double psi = att.yaw - yaw_at_home;  //  use local yaw measurements
-    //double psi = att.yaw;  //  use local yaw measurements
+    // Mode 0: init-relative yaw. Modes 1/2 (C1): absolute internal AHRS yaw.
+    double psi = use_c1_attitude_measurements_ ? att.yaw : (att.yaw - yaw_at_home);
     AngleWrap(psi);
 
     arma::vec::fixed<3> z;  //  measurement vector    
@@ -47,12 +48,16 @@ void EKF::Attitude_euler_Update(ATT &att)
       arma::mat::fixed<3,3> de_de = arma::mat(3,3,arma::fill::eye);
       H(arma::span(0,2),arma::span(1,3)) = de_de;
       
-      double vs = PAR.Sigma_att_update*PAR.Sigma_att_update;  // variance
+      double vs_rp = 0.0;
+      double vs_pitch = 0.0;
+      double vs_yaw = 0.0;
+      localslam::euler_attitude_R_variances(
+        PAR.Sigma_att_update, PAR.Sigma_att_yaw_update, vs_rp, vs_pitch, vs_yaw);
       arma::mat::fixed<3,3> R;
       R.zeros();
-              R(0,0) = vs; //*.0000001;
-              R(1,1) = vs; //*.0000001;
-              R(2,2) = vs; //*.0000001;              
+              R(0,0) = vs_rp;
+              R(1,1) = vs_pitch;
+              R(2,2) = vs_yaw;
               
               arma::mat H_P = H*P;
               
@@ -111,8 +116,8 @@ void EKF::Attitude_quat_Update(ATT &att)
     
     double axis_x = att.roll; 
     double axis_y = att.pitch;
-    double axis_z = att.yaw - yaw_at_home;  //  use local yaw measurements
-    //double axis_z = att.yaw;  //  use local yaw measurements
+    double axis_z =
+      use_c1_attitude_measurements_ ? att.yaw : (att.yaw - yaw_at_home);
     AngleWrap(axis_z);
       
     //cout << "axis_x: " << axis_x << " axis_y: " << axis_y << " axis_z:" << axis_z << endl;
@@ -183,14 +188,16 @@ void EKF::Attitude_quat_Update(ATT &att)
       arma::mat::fixed<4,4> dq_dq = arma::mat(4,4,arma::fill::eye);
       H(arma::span(0,3),arma::span(0,3)) = dq_dq;
 
-      double vs = PAR.Sigma_att_update*PAR.Sigma_att_update;  // variance
+      // Quaternion attitude path is not production (Euler init/update is). Do not
+      // map Euler-axis Sigma_att_yaw_update onto quaternion component variances.
+      double vs = PAR.Sigma_att_update*PAR.Sigma_att_update;
       
       arma::mat::fixed<4,4> R;
       R.zeros();
-              R(0,0) = vs; //*.0000001;
-              R(1,1) = vs; //*.0000001;
-              R(2,2) = vs; //*.0000001;
-              R(3,3) = vs; //*.0000001; 
+              R(0,0) = vs;
+              R(1,1) = vs;
+              R(2,2) = vs;
+              R(3,3) = vs;
               
               arma::mat H_P = H*P;
               

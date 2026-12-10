@@ -23,6 +23,10 @@ struct parameters
 
     double Sigma_Alt;
     double Sigma_Spd;
+    // A3 — simulated external XY noise (independent of LocalSLAM Sigma_position_update_xy)
+    bool Publish_external_position_xy;
+    double Sigma_external_position_xy;
+    string External_position_xy_frame_id;
     
     vector<double> Base_location;
     double Sigma_rangetobase;

@@ -28,6 +28,8 @@ from sensor_msgs.msg import Imu
 from sensor_msgs.msg import PointCloud2
 from sensor_msgs_py import point_cloud2
 
+from trajectory_time_series import prepare_export_series, write_segments_sidecar
+
 
 def _stamp_sec(stamp) -> float:
     return float(stamp.sec) + 1e-9 * float(stamp.nanosec)
@@ -284,20 +286,19 @@ class A3cRecorder(Node):
                 None if self.last_landmarks is None else self.last_landmarks.copy()
             )
 
-        def _dedupe(arr):
-            if len(arr) == 0:
-                return arr
-            keys = np.round(arr[:, 0] * 1000.0).astype(np.int64)
-            _, idx = np.unique(keys, return_index=True)
-            return arr[np.sort(idx)]
-
-        gt = _dedupe(gt)
-        odom = _dedupe(odom)
+        gt_concat = gt.copy()
+        odom_concat = odom.copy()
+        gt, gt_seg_meta = prepare_export_series(gt)
+        odom, odom_seg_meta = prepare_export_series(odom)
+        write_segments_sidecar(self.out_dir, 'gt', gt_seg_meta)
+        write_segments_sidecar(self.out_dir, 'odom', odom_seg_meta)
 
         np.savez_compressed(
             self.out_dir / 'trajectories.npz',
             gt=gt,
             odom=odom,
+            gt_concat=gt_concat,
+            odom_concat=odom_concat,
             final_global_path=last if last is not None else np.zeros((0, 3)),
             final_global_path_txyz=(
                 last_txyz if last_txyz is not None else np.zeros((0, 4))

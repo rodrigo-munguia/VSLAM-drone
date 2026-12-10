@@ -20,6 +20,9 @@
 #include "meas_time_config.hpp"
 #include "post_cycle_publish.hpp"
 #include "opencv_thread_config.hpp"
+#include "historical_orientation.hpp"
+#include "historical_external_xy.hpp"
+#include "external_xy_frame.hpp"
 
 #include <chrono>
 #include <cmath>
@@ -81,6 +84,31 @@ EKFslam::EKFslam(const rclcpp::NodeOptions & options)
 : Node("lslam", options)
 {
   setParameters();
+  {
+    AttitudeHistoryBufferConfig hist_cfg;
+    hist_cfg.retention_s = 3.0;
+    hist_cfg.capacity = 512;
+    attitude_history_buffer_.set_config(hist_cfg);
+    ExternalXyHistoryBufferConfig xy_cfg;
+    xy_cfg.retention_s = 3.0;
+    xy_cfg.capacity = 128;
+    external_xy_history_buffer_.set_config(xy_cfg);
+  }
+  RCLCPP_INFO(
+    this->get_logger(),
+    "Initialization_mode=%s attitude_history_s=%.3f min_samples=%d max_age_s=%.3f "
+    "xy_history_s=%.3f xy_min_samples=%d xy_max_age_s=%.3f Sigma_position_update_xy=%.3f "
+    "handover_policy=%s aiding_duration_s=%.3f",
+    PAR.Initialization_mode.c_str(),
+    PAR.Initialization_attitude_history_s,
+    PAR.Initialization_attitude_history_min_samples,
+    PAR.Initialization_attitude_max_age_s,
+    PAR.Initialization_xy_history_s,
+    PAR.Initialization_xy_history_min_samples,
+    PAR.Initialization_xy_max_age_s,
+    PAR.Sigma_position_update_xy,
+    PAR.Initialization_handover_policy.c_str(),
+    PAR.Initialization_aiding_duration_s);
   // Before any ORB/FLANN/visual work; pool is shared by all OpenCV in this process.
   configure_opencv_threads(PAR.OpenCV_num_threads, this->get_logger());
   const char * revisit_shadow = std::getenv("GSLAM_REVISIT_SHADOW_DIR");
@@ -142,6 +170,12 @@ EKFslam::EKFslam(const rclcpp::NodeOptions & options)
   srv_reset_ = this->create_service<std_srvs::srv::Trigger>(
     "~/reset",
     std::bind(&EKFslam::Handle_reset_service, this, _1, _2));
+  srv_handover_ = this->create_service<std_srvs::srv::Trigger>(
+    "~/handover",
+    std::bind(&EKFslam::Handle_handover_service, this, _1, _2));
+  RCLCPP_INFO(
+    this->get_logger(),
+    "Mode2 handover service: ~/handover (std_srvs/Trigger)");
 
   pub_lslam_data_ = create_publisher<interfaces::msg::Lslam>("lslam_data_topic", 10);
   pub_kf_ = create_publisher<interfaces::msg::Kf>("Kf_topic", 10);
@@ -310,6 +344,14 @@ void EKFslam::setup_subscriptions()
     sub_Gps_ = this->create_subscription<interfaces::msg::Gps>(
       "Gps_topic", 10, std::bind(&EKFslam::Gps_callback, this, _1));
   }
+  // A3 — normalized external XY (ENU-like N); Modes 0/1 ignore; Mode 2 gated until A4.
+  sub_ExternalXy_ = this->create_subscription<geometry_msgs::msg::PointStamped>(
+    "~/external_position_xy", 10,
+    std::bind(&EKFslam::ExternalXy_callback, this, _1));
+  RCLCPP_INFO(
+    this->get_logger(),
+    "External XY input: geometry_msgs/PointStamped on ~/external_position_xy "
+    "(Z ignored; C=diag(1,-1) into internal nav; Mode2 aiding gated by lifecycle)");
   if (plan.sub_odo_d_legacy) {
     sub_OdoD_ = this->create_subscription<interfaces::msg::Ododiff>(
       "OdometryD_topic", 10, std::bind(&EKFslam::OdoDiff_callback, this, _1));
@@ -622,7 +664,18 @@ void EKFslam::EKF_LOOP()
           if (re_init_sys == true) // this flag can be changed by service "srv_ekf_run_"
           { 
             // tell the ekf object that the system must be initialized again
-            ekf.set_ekf_initialized_statet(false);         
+            ekf.set_ekf_initialized_statet(false);
+            ekf.clear_c1_attitude_convention();
+            ekf.clear_external_xy_origin();
+            epoch_c1_identity_registration_ = false;
+            attitude_history_buffer_.clear();
+            external_xy_history_buffer_.clear();
+            {
+              std::lock_guard<std::mutex> lock_h(mutex_handover_);
+              handover_command_pending_ = false;
+            }
+            external_xy_received_count_ = 0;
+            mode2_preparation_degraded_ = false;
             re_init_sys = false;
             // Drop queued corrections under the same lock used at apply time.
             {
@@ -663,17 +716,21 @@ void EKFslam::EKF_LOOP()
         }
 
       if (ekf.get_ekf_initialized_state() == false)
-        {   
-            // Initialize system state
-            dat = PAR.Attitude_update ? getDataForInit() : getData();
-            if (time_diag::enabled()) {
-              if (dat.data_type.empty()) {
-                time_diag::record_empty_poll();
-              }
-              time_diag::record_ekf_loop_step(false, dat.data_type.c_str());
-            }
+        {
             const bool was_init = ekf.get_ekf_initialized_state();
-            ekf.system_init(dat);
+            if (initialization_mode_uses_attitude_history()) {
+              (void)try_historical_c1_system_init(ekf, dat);
+            } else {
+              // Mode 0 — legacy instant init
+              dat = PAR.Attitude_update ? getDataForInit() : getData();
+              if (time_diag::enabled()) {
+                if (dat.data_type.empty()) {
+                  time_diag::record_empty_poll();
+                }
+                time_diag::record_ekf_loop_step(false, dat.data_type.c_str());
+              }
+              ekf.system_init(dat);
+            }
             if (!was_init && ekf.get_ekf_initialized_state()) {
               {
                 std::lock_guard<std::mutex> lock_pos(mutex_pos_update);
@@ -687,15 +744,24 @@ void EKFslam::EKF_LOOP()
               epoch_heading_time_ms_ =
                 (dat.att.time != 0) ? dat.att.time : dat.time;
               epoch_yaw_at_home_ = ekf.get_yaw_at_home();
+              epoch_c1_identity_registration_ = ekf.uses_c1_attitude_measurements();
               publish_estimator_reference_from_ekf(ekf, dat);
+              log_initialization_epoch(ekf);
+              if (initialization_mode_uses_external_xy_history()) {
+                const TimestampNs t0 = data_acquisition_time(dat);
+                begin_mode2_aiding_after_init(
+                  ekf, t0.valid ? t0.ns : ekf.initialization_epoch_t0_ns());
+              }
             }
         }
       else
         {
+            apply_pending_handover_request(ekf);
             const bool cycle_progress = run_regular_ekf_cycle(ekf, dat);
             if (cycle_progress) {
               execute_post_cycle_publications(ekf);
             }
+            maybe_finish_mode2_handover(ekf);
 
              // -- apply queued Global SLAM Δ (re-validate identity under lock)
              bool publish_correction_notice = false;
@@ -1145,9 +1211,16 @@ void EKFslam::publish_estimator_reference_from_ekf(
   // Use the frozen init-epoch heading (not the current step's observation).
   (void)heading_dat;
   msg.heading_stamp = stamp_from_ms(epoch_heading_time_ms_);
-  msg.yaw_at_home_internal = epoch_yaw_at_home_;
-  // Att.yaw ≈ -yaw_ENU (+ noise). Public ENU equivalent for R_z(-yaw_enu).
-  msg.yaw_enu_equivalent = -msg.yaw_at_home_internal;
+  if (epoch_c1_identity_registration_) {
+    // Mode 1/2 C1: EKF yaw already carries absolute AHRS orientation. Publish
+    // identity registration so adapters must not apply R_z(-yaw) again.
+    msg.yaw_at_home_internal = 0.0;
+    msg.yaw_enu_equivalent = 0.0;
+  } else {
+    msg.yaw_at_home_internal = epoch_yaw_at_home_;
+    // Att.yaw ≈ -yaw_ENU (+ noise). Public ENU equivalent for R_z(-yaw_enu).
+    msg.yaw_enu_equivalent = -msg.yaw_at_home_internal;
+  }
 
   msg.altitude_update_enabled = PAR.Altitude_update;
   if (!PAR.Altitude_update) {
@@ -1547,6 +1620,172 @@ void EKFslam::request_ekf_reinit()
   // A9: clear pressure reference so the next valid FluidPressure re-latches.
   reset_pressure_altitude_converter();
   clear_pending_altitude_observations();
+  attitude_history_buffer_.clear();
+  external_xy_history_buffer_.clear();
+  {
+    std::lock_guard<std::mutex> lock_h(mutex_handover_);
+    handover_command_pending_ = false;
+  }
+  external_xy_received_count_ = 0;
+  mode2_preparation_degraded_ = false;
+  epoch_c1_identity_registration_ = false;
+}
+
+bool EKFslam::initialization_mode_uses_attitude_history() const
+{
+  return PAR.Initialization_mode == "historical_attitude" ||
+         PAR.Initialization_mode == "navigation_aided";
+}
+
+bool EKFslam::initialization_mode_uses_external_xy_history() const
+{
+  return PAR.Initialization_mode == "navigation_aided";
+}
+
+void EKFslam::maybe_record_external_xy_history(
+  double x_n, double y_n, int64_t time_ns)
+{
+  if (!initialization_mode_uses_external_xy_history()) {
+    return;
+  }
+  ExternalXyHistorySample s;
+  s.time_ns = time_ns;
+  s.x_n = x_n;
+  s.y_n = y_n;
+  external_xy_history_buffer_.push(s);
+}
+
+bool EKFslam::try_establish_external_xy_origin(::EKF & ekf, int64_t t0_ns)
+{
+  if (!initialization_mode_uses_external_xy_history()) {
+    return false;
+  }
+  HistoricalExternalXyConfig cfg;
+  cfg.window_s = PAR.Initialization_xy_history_s;
+  cfg.min_samples =
+    static_cast<std::size_t>(PAR.Initialization_xy_history_min_samples);
+  cfg.max_latest_age_s = PAR.Initialization_xy_max_age_s;
+  cfg.min_coverage_s = 0.5;
+  cfg.single_sample_max_dt_s = PAR.Initialization_xy_max_age_s;
+
+  const auto snap = external_xy_history_buffer_.snapshot();
+  const auto est = estimate_external_xy_origin_at_t0(snap, t0_ns, cfg, t0_ns);
+  if (!est.ok) {
+    RCLCPP_INFO(
+      this->get_logger(),
+      "External XY origin pending: reason=%s n=%zu coverage=%.3fs age=%.3fs",
+      est.reject_reason.c_str(),
+      est.n_samples,
+      est.coverage_s,
+      est.latest_age_s);
+    return false;
+  }
+  if (!ekf.set_external_xy_origin_at_t0(est.ref_n_x, est.ref_n_y)) {
+    return false;
+  }
+  RCLCPP_INFO(
+    this->get_logger(),
+    "External XY origin at t0: regression=%d fallback=%d n=%zu coverage=%.3fs "
+    "age=%.3fs ref_n=(%.3f,%.3f) detail=%s",
+    est.used_regression ? 1 : 0,
+    est.used_fallback_single ? 1 : 0,
+    est.n_samples,
+    est.coverage_s,
+    est.latest_age_s,
+    est.ref_n_x,
+    est.ref_n_y,
+    est.detail.c_str());
+  return true;
+}
+
+void EKFslam::maybe_record_attitude_history(const DATA & dat)
+{
+  if (!initialization_mode_uses_attitude_history()) {
+    return;
+  }
+  if (dat.data_type != "attitude") {
+    return;
+  }
+  AttitudeHistorySample s;
+  if (dat.att.time_ns.valid) {
+    s.time_ns = dat.att.time_ns.ns;
+  } else if (dat.time_ns.valid) {
+    s.time_ns = dat.time_ns.ns;
+  } else {
+    s.time_ns = static_cast<int64_t>(dat.att.time) * 1000000LL;
+  }
+  s.roll = static_cast<double>(dat.att.roll);
+  s.pitch = static_cast<double>(dat.att.pitch);
+  s.yaw = static_cast<double>(dat.att.yaw);
+  attitude_history_buffer_.push(s);
+}
+
+bool EKFslam::try_historical_c1_system_init(::EKF & ekf, DATA & heading_dat)
+{
+  const auto snap = attitude_history_buffer_.snapshot();
+  if (snap.empty()) {
+    if (time_diag::enabled()) {
+      time_diag::record_empty_poll();
+      time_diag::record_ekf_loop_step(false, "");
+    }
+    return false;
+  }
+
+  HistoricalOrientationConfig cfg;
+  cfg.window_s = PAR.Initialization_attitude_history_s;
+  cfg.min_samples =
+    static_cast<std::size_t>(PAR.Initialization_attitude_history_min_samples);
+  cfg.max_latest_age_s = PAR.Initialization_attitude_max_age_s;
+  cfg.min_coverage_s = 0.5;
+
+  const int64_t t0_ns = snap.back().time_ns;
+  // Age relative to newest sample (no wall-clock dependency in unit/smoke).
+  const auto est = estimate_orientation_at_t0(snap, t0_ns, cfg, t0_ns);
+  if (!est.ok) {
+    if (time_diag::enabled()) {
+      time_diag::record_empty_poll();
+      time_diag::record_ekf_loop_step(false, "attitude");
+    }
+    return false;
+  }
+
+  DATA dat;
+  dat.data_type = "attitude";
+  dat.att.roll = static_cast<float>(est.roll);
+  dat.att.pitch = static_cast<float>(est.pitch);
+  dat.att.yaw = static_cast<float>(est.yaw);
+  TimestampNs t;
+  t.ns = est.t0_ns;
+  t.valid = true;
+  assign_acquisition_time(dat.att.time, dat.att.time_ns, t);
+  assign_acquisition_time(dat.time, dat.time_ns, t);
+
+  if (time_diag::enabled()) {
+    time_diag::record_ekf_loop_step(false, dat.data_type.c_str());
+  }
+  ekf.system_init_c1_orientation(dat, est.roll, est.pitch, est.yaw);
+  heading_dat = dat;
+
+  RCLCPP_INFO(
+    this->get_logger(),
+    "Mode1 C1 init: regression=%d fallback=%d n=%zu coverage=%.3fs age=%.3fs "
+    "rpy=(%.4f,%.4f,%.4f) t0_ns=%lld detail=%s",
+    est.used_regression ? 1 : 0,
+    est.used_fallback_single ? 1 : 0,
+    est.n_samples,
+    est.coverage_s,
+    est.latest_age_s,
+    est.roll,
+    est.pitch,
+    est.yaw,
+    static_cast<long long>(est.t0_ns),
+    est.detail.empty() ? est.reject_reason.c_str() : est.detail.c_str());
+
+  // A3: Mode 2 may establish external XY origin at the same t0 (aiding still A4).
+  if (initialization_mode_uses_external_xy_history()) {
+    (void)try_establish_external_xy_origin(ekf, est.t0_ns);
+  }
+  return ekf.get_ekf_initialized_state();
 }
 
 void EKFslam::reset_pressure_altitude_converter()
@@ -1591,6 +1830,141 @@ void EKFslam::request_activate_visual_update()
   mutex_vu.lock();
   activate_ekf_visual_update_flag = true;
   mutex_vu.unlock();
+}
+
+void EKFslam::begin_mode2_aiding_after_init(::EKF & ekf, int64_t t0_ns)
+{
+  if (!initialization_mode_uses_external_xy_history()) {
+    return;
+  }
+  if (t0_ns <= 0) {
+    t0_ns = 1;
+  }
+  int64_t t_cut = -1;
+  if (PAR.Initialization_handover_policy == "fixed_duration") {
+    t_cut = t0_ns + static_cast<int64_t>(
+      PAR.Initialization_aiding_duration_s * 1e9);
+  }
+  ekf.begin_external_xy_aiding(t0_ns, t_cut);
+  mode2_preparation_degraded_ = false;
+  log_mode2_status(ekf, "aiding_begin");
+}
+
+void EKFslam::apply_pending_handover_request(::EKF & ekf)
+{
+  bool pending = false;
+  {
+    std::lock_guard<std::mutex> lock(mutex_handover_);
+    pending = handover_command_pending_;
+    handover_command_pending_ = false;
+  }
+  if (!pending) {
+    return;
+  }
+  if (!initialization_mode_uses_external_xy_history()) {
+    return;
+  }
+  if (ekf.external_xy_handover_completed()) {
+    return;
+  }
+  const TimestampNs st = ekf.state_time();
+  if (!st.valid) {
+    // Keep request for a later cycle once state time exists.
+    std::lock_guard<std::mutex> lock(mutex_handover_);
+    handover_command_pending_ = true;
+    return;
+  }
+  (void)ekf.latch_external_xy_cutoff(st.ns, "external_command");
+  log_mode2_status(ekf, "handover_command_latched");
+}
+
+void EKFslam::maybe_finish_mode2_handover(::EKF & ekf)
+{
+  if (!initialization_mode_uses_external_xy_history()) {
+    return;
+  }
+  if (ekf.external_xy_handover_completed()) {
+    return;
+  }
+  const TimestampNs st = ekf.state_time();
+  if (!st.valid) {
+    return;
+  }
+  if (ekf.maybe_complete_external_xy_handover(st.ns, "state_time_cutoff")) {
+    if (ekf.external_xy_fused_count() == 0) {
+      mode2_preparation_degraded_ = true;
+    }
+    log_mode2_status(ekf, "handover_completed");
+  }
+}
+
+void EKFslam::log_initialization_epoch(::EKF & ekf)
+{
+  const int64_t t0 = ekf.initialization_epoch_t0_ns();
+  RCLCPP_INFO(
+    this->get_logger(),
+    "Initialization status event=initialization_epoch mode=%s init=1 "
+    "epoch_id=%llu session_id=%s t0_ns=%lld",
+    PAR.Initialization_mode.c_str(),
+    static_cast<unsigned long long>(estimator_epoch_id_),
+    slam_identity::to_string(estimator_session_id_).c_str(),
+    static_cast<long long>(t0));
+}
+
+void EKFslam::log_mode2_status(::EKF & ekf, const char * event)
+{
+  const int64_t t0 = ekf.external_xy_t0_ns();
+  const int64_t t_cut = ekf.external_xy_t_cut_ns();
+  const int64_t last = ekf.external_xy_last_fused_ns();
+  double elapsed_s = 0.0;
+  const TimestampNs st = ekf.state_time();
+  if (st.valid && t0 > 0) {
+    elapsed_s = static_cast<double>(st.ns - t0) * 1e-9;
+  }
+  const bool ready =
+    ekf.external_xy_origin_ready() && ekf.external_xy_fused_count() > 0;
+  RCLCPP_INFO(
+    this->get_logger(),
+    "Mode2 status event=%s mode=%s init=%d origin_ready=%d origin_pending=%d "
+    "aiding=%d handover_done=%d reason=%s ready=%d degraded=%d "
+    "recv=%llu fused=%llu rejected_post_cut=%llu "
+    "t0_ns=%lld t_cut_ns=%lld last_fused_ns=%lld elapsed_s=%.3f",
+    event ? event : "",
+    PAR.Initialization_mode.c_str(),
+    ekf.get_ekf_initialized_state() ? 1 : 0,
+    ekf.external_xy_origin_ready() ? 1 : 0,
+    ekf.external_xy_origin_pending() ? 1 : 0,
+    ekf.external_xy_aiding_active() ? 1 : 0,
+    ekf.external_xy_handover_completed() ? 1 : 0,
+    ekf.external_xy_handover_reason().c_str(),
+    ready ? 1 : 0,
+    mode2_preparation_degraded_ ? 1 : 0,
+    static_cast<unsigned long long>(external_xy_received_count_),
+    static_cast<unsigned long long>(ekf.external_xy_fused_count()),
+    static_cast<unsigned long long>(ekf.external_xy_rejected_post_cut()),
+    static_cast<long long>(t0),
+    static_cast<long long>(t_cut),
+    static_cast<long long>(last),
+    elapsed_s);
+}
+
+void EKFslam::Handle_handover_service(
+  const std::shared_ptr<std_srvs::srv::Trigger::Request> /*request*/,
+  std::shared_ptr<std_srvs::srv::Trigger::Response> response)
+{
+  if (!initialization_mode_uses_external_xy_history()) {
+    response->success = false;
+    response->message = "handover only applies to Initialization_mode=navigation_aided";
+    return;
+  }
+  {
+    std::lock_guard<std::mutex> lock(mutex_handover_);
+    handover_command_pending_ = true;
+  }
+  // Acceptance ≠ completion; worker latches cutoff in acquisition/state time.
+  response->success = true;
+  response->message = "handover requested (cutoff latched on worker)";
+  RCLCPP_INFO(this->get_logger(), "localslam-> ~/handover requested");
 }
 
 void EKFslam::Handle_enable_service(

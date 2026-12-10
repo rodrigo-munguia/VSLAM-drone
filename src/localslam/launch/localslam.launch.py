@@ -130,6 +130,7 @@ def _build(context, *args, **kwargs):
     # Optional noise overrides (empty = YAML).
     for arg, key in (
         ('sigma_att_update', 'Sigma_att_update'),
+        ('sigma_att_yaw_update', 'Sigma_att_yaw_update'),
         ('sigma_spd_update', 'Sigma_spd_update'),
         ('sigma_alt_update', 'Sigma_alt_update'),
         ('sigma_cam_uv', 'Sigma_cam_uv'),
@@ -232,6 +233,7 @@ def generate_launch_description():
         DeclareLaunchArgument('odometry_frame_id', default_value=''),
         DeclareLaunchArgument('odometry_child_frame_id', default_value=''),
         DeclareLaunchArgument('sigma_att_update', default_value=''),
+        DeclareLaunchArgument('sigma_att_yaw_update', default_value=''),
         DeclareLaunchArgument('sigma_spd_update', default_value=''),
         DeclareLaunchArgument('sigma_alt_update', default_value=''),
         DeclareLaunchArgument('sigma_cam_uv', default_value=''),

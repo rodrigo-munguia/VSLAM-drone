@@ -52,6 +52,7 @@ parameters make_test_par()
   par.Mono_cam_2_robot_axis_z = 0.0;
   par.Mono_cam_distortions = {0.0, 0.0, 0.0, 0.0, 0.0};
   par.Sigma_att_update = 0.001;
+  par.Sigma_att_yaw_update = par.Sigma_att_update;
   par.Sigma_w = 0.1;
   par.Sigma_a = 4.0;
   par.Tau_r = 1.0;

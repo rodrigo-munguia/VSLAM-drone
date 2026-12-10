@@ -19,7 +19,7 @@ typedef std::vector<double> vec_t;
 
 void EKF::system_init(DATA &dat)
 {
-
+       use_c1_attitude_measurements_ = false;
     
        if(PAR.Attitude_update == true)
        {
@@ -41,6 +41,25 @@ void EKF::system_init(DATA &dat)
   }
 
 }
+
+void EKF::system_init_c1_orientation(
+  DATA & dat, double phi0, double theta0, double psi0)
+{
+  if (dat.data_type != "attitude" && PAR.Attitude_update) {
+    return;
+  }
+  init_euler_system_statet(dat);
+  // Architecture C1: actual orientation in EKF; nav axes independent of body heading.
+  x(1) = phi0;
+  x(2) = theta0;
+  x(3) = psi0;
+  yaw_at_home = 0.0;
+  use_c1_attitude_measurements_ = true;
+  initialized = true;
+  if (uses_timestamp_driven_prediction()) {
+    latch_authoritative_state_time_after_init(dat);
+  }
+}
 //----------------------------------------------
 void EKF::init_euler_system_statet(DATA &dat)
 {
@@ -58,7 +77,10 @@ void EKF::init_euler_system_statet(DATA &dat)
 
   yaw_at_home = dat.att.yaw;
   AngleWrap(yaw_at_home);
+  initialization_epoch_t0_ns_ = -1;
   reset_altitude_home();
+  clear_external_xy_origin();
+  set_external_xy_aiding_active(false);
 
   double axis_x = PAR.Robot_init_roll ;
   double axis_y = PAR.Robot_init_pitch ;
@@ -141,6 +163,8 @@ void EKF::init_quat_system_state(DATA &dat)
   yaw_at_home = dat.att.yaw;
   AngleWrap(yaw_at_home);
   reset_altitude_home();
+  clear_external_xy_origin();
+  set_external_xy_aiding_active(false);
 
   double axis_x = PAR.Robot_init_roll ;
   double axis_y = PAR.Robot_init_pitch ;
@@ -421,6 +445,15 @@ void EKF::ekf_step(DATA &dat)
               }
 
             }
+            if (dat.data_type == "pos_xy") {
+              // A3/A4: POS_XY.x/y are normalized external N; cutoff by acquisition time.
+              int64_t meas_ns = 0;
+              const TimestampNs t_acq = data_acquisition_time(dat);
+              if (t_acq.valid) {
+                meas_ns = t_acq.ns;
+              }
+              (void)External_xy_n_observe(dat.pos_xy.x, dat.pos_xy.y, meas_ns);
+            }
             if(dat.data_type == "speed")
             {
               //cout << "Speed : " << dat.spd.speedX << " " << dat.spd.speedY << " " << dat.spd.speedX << endl;
@@ -676,6 +709,7 @@ void EKF::set_ekf_initialized_statet(bool state)
     // A5/A4: on re-init request, drop any pending pre-reset snapshot so the
     // worker cannot publish stale robot/odom/path after clearing outputs.
     if (state == false) {
+      use_c1_attitude_measurements_ = false;
       NewRobotState_available = false;
       NewKF_available = false;
       New_KF_cl = false;
@@ -921,10 +955,13 @@ bool EKF::measurement_time_path_active() const
 
 void EKF::latch_authoritative_state_time_after_init(const DATA & dat)
 {
+  const TimestampNs t = data_acquisition_time(dat);
+  if (t.valid) {
+    initialization_epoch_t0_ns_ = t.ns;
+  }
   if (!uses_timestamp_driven_prediction()) {
     return;
   }
-  const TimestampNs t = data_acquisition_time(dat);
   if (!t.valid) {
     return;
   }
@@ -961,6 +998,9 @@ bool EKF::datatype_commits_state_time(const std::string & data_type) const
   }
   if (data_type == "alt") {
     return PAR.Altitude_update;
+  }
+  if (data_type == "pos_xy") {
+    return external_xy_aiding_active_;
   }
   if (data_type == "speed") {
     return PAR.Speed_update;

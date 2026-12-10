@@ -20,6 +20,7 @@ data_files.append(('share/' + package_name + '/worlds', [
     'worlds/earth_aerial_a3d0_300.wbt',
     'worlds/earth_aerial_a3d0_380.wbt',
     'worlds/earth_aerial_a3d0_380_extended.wbt',
+    'worlds/earth_aerial_a3d0_380_yaw60.wbt',
     'worlds/earth_aerial_texture.jpg',
     'worlds/earth_aerial_texture.PROVENANCE.txt',
     'worlds/earth_aerial_texture_1000m.jpg',

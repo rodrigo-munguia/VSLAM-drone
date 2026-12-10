@@ -83,6 +83,8 @@ private:
   rclcpp::Publisher<interfaces::msg::Rangetobase>::SharedPtr pub_RangeToBase_;
   rclcpp::Publisher<geometry_msgs::msg::PointStamped>::SharedPtr pub_GT_;
   rclcpp::Publisher<nav_msgs::msg::Path>::SharedPtr pub_GT_path_;
+  /** A3 — normalized external XY for LocalSLAM (separate from evaluation GT). */
+  rclcpp::Publisher<geometry_msgs::msg::PointStamped>::SharedPtr pub_ExternalXy_;
 
   rclcpp::Publisher<sensor_msgs::msg::Image>::SharedPtr pub_Image_std_;
   rclcpp::Publisher<sensor_msgs::msg::CameraInfo>::SharedPtr pub_CameraInfo_std_;

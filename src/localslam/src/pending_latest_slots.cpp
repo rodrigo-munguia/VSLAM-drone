@@ -63,7 +63,10 @@ int measurement_tie_rank(const std::string & data_type)
   if (data_type == "gps") {
     return 8;
   }
-  return 9;
+  if (data_type == "pos_xy") {
+    return 9;
+  }
+  return 10;
 }
 
 bool measurement_passes_freq_selection(
@@ -100,6 +103,9 @@ size_t measurement_retention_capacity(const std::string & data_type)
     return 4u;
   }
   if (data_type == "alt") {
+    return 4u;
+  }
+  if (data_type == "pos_xy") {
     return 4u;
   }
   return 1u;

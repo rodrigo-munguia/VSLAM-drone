@@ -43,6 +43,7 @@
 #include <cstdint>
 #include <deque>
 #include <unordered_set>
+#include "geometry_msgs/msg/point_stamped.hpp"
 #include "geometry_msgs/msg/twist_with_covariance_stamped.hpp"
 #include "mavros_msgs/msg/altitude.hpp"
 #include "nav_msgs/msg/odometry.hpp"
@@ -50,6 +51,7 @@
 #include "sensor_msgs/msg/point_cloud2.hpp"
 #include "localslam_types.hpp"
 #include "ekf_types.hpp"
+#include "external_xy_history_buffer.hpp"
 
 #include <condition_variable>
 #include <mutex>
@@ -62,6 +64,7 @@
 #include "../../common/keyframe_types.hpp"
 #include "../../common/slam_identity.hpp"
 #include "pending_latest_slots.hpp"
+#include "attitude_history_buffer.hpp"
 #include "range_frame_association.hpp"
 #include <unordered_set>
 
@@ -101,11 +104,14 @@ private:
   rclcpp::Subscription<mavros_msgs::msg::Altitude>::SharedPtr sub_MavrosAlt_;
   rclcpp::Subscription<sensor_msgs::msg::FluidPressure>::SharedPtr sub_Pressure_;
   rclcpp::Subscription<sensor_msgs::msg::CameraInfo>::SharedPtr sub_CameraInfo_;
+  /** A3 — source-independent external horizontal position (PointStamped). */
+  rclcpp::Subscription<geometry_msgs::msg::PointStamped>::SharedPtr sub_ExternalXy_;
 
   // declare callbacks (legacy)
   void Alt_callback(const interfaces::msg::Alt & msg);
   void Att_callback(const interfaces::msg::Att & msg);
   void Gps_callback(const interfaces::msg::Gps & msg);
+  void ExternalXy_callback(const geometry_msgs::msg::PointStamped & msg);
   void Range_callback(const interfaces::msg::Range & msg);
   void Frame_callback(const interfaces::msg::Frame & msg);
   void Speed_callback(const interfaces::msg::Spd & msg);
@@ -127,6 +133,14 @@ private:
 
   // Shared enqueue into pending slots (noise_driven) or DataBuffer (odometry models).
   void enqueue_observation(const DATA & dat);
+  /** Pre-enable Mode 1/2 attitude history (no EKF side effects). */
+  void maybe_record_attitude_history(const DATA & dat);
+  bool initialization_mode_uses_attitude_history() const;
+  /** Pre-enable Mode 2 external XY history (no EKF side effects). */
+  void maybe_record_external_xy_history(double x_n, double y_n, int64_t time_ns);
+  bool initialization_mode_uses_external_xy_history() const;
+  bool try_establish_external_xy_origin(::EKF & ekf, int64_t t0_ns);
+  bool try_historical_c1_system_init(::EKF & ekf, DATA & heading_dat);
   /** Convert Image → DATA and enqueue, or bound-wait if CameraInfo not ready. */
   void handle_visual_image(const sensor_msgs::msg::Image & msg);
   void flush_waiting_images();
@@ -145,12 +159,21 @@ private:
 
   rclcpp::Service<std_srvs::srv::SetBool>::SharedPtr srv_enable_;
   rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr srv_reset_;
+  rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr srv_handover_;
   void Handle_enable_service(
     const std::shared_ptr<std_srvs::srv::SetBool::Request> request,
     std::shared_ptr<std_srvs::srv::SetBool::Response> response);
   void Handle_reset_service(
     const std::shared_ptr<std_srvs::srv::Trigger::Request> request,
     std::shared_ptr<std_srvs::srv::Trigger::Response> response);
+  void Handle_handover_service(
+    const std::shared_ptr<std_srvs::srv::Trigger::Request> request,
+    std::shared_ptr<std_srvs::srv::Trigger::Response> response);
+  void begin_mode2_aiding_after_init(::EKF & ekf, int64_t t0_ns);
+  void apply_pending_handover_request(::EKF & ekf);
+  void maybe_finish_mode2_handover(::EKF & ekf);
+  void log_mode2_status(::EKF & ekf, const char * event);
+  void log_initialization_epoch(::EKF & ekf);
 
   // Shared control used by legacy SimpleServ and standard services
   void set_ekf_steps_running(bool running);
@@ -284,6 +307,15 @@ private:
   bool estimator_ref_published_valid_{false};
   long int epoch_heading_time_ms_{0};
   double epoch_yaw_at_home_{0.0};
+  /** Mode 1 C1: EstimatorReference publishes identity registration. */
+  bool epoch_c1_identity_registration_{false};
+  AttitudeHistoryBuffer attitude_history_buffer_;
+  ExternalXyHistoryBuffer external_xy_history_buffer_;
+  /** A4 — handover command accepted on service thread; applied on EKF worker. */
+  std::mutex mutex_handover_;
+  bool handover_command_pending_{false};
+  uint64_t external_xy_received_count_{0};
+  bool mode2_preparation_degraded_{false};
   std::unordered_set<uint64_t> applied_correction_ids_;
   /** G6b: monotonically increasing; never reused after reset. */
   uint64_t next_odometry_snapshot_seq_{1};

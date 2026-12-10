@@ -82,6 +82,9 @@ void EKFslam::enqueue_observation(const DATA & dat)
     time_diag::record_measurement_received(dat.data_type.c_str());
   }
 
+  // Mode 1: capture attitude before disabled-estimator ingress rejection.
+  maybe_record_attitude_history(dat);
+
   if (uses_timestamp_driven_ingress()) {
     bool worker_running = false;
     {
@@ -140,6 +143,48 @@ void EKFslam::Gps_callback(const interfaces::msg::Gps & msg)
   const TimestampNs t = TimestampNs::FromMs(msg.time);
   assign_acquisition_time(dat.gps.time, dat.gps.time_ns, t);
   assign_acquisition_time(dat.time, dat.time_ns, t);
+  enqueue_observation(dat);
+}
+
+void EKFslam::ExternalXy_callback(const geometry_msgs::msg::PointStamped & msg)
+{
+  const double x_n = msg.point.x;
+  const double y_n = msg.point.y;
+  // Z is intentionally ignored (not an external altitude observation).
+  if (!std::isfinite(x_n) || !std::isfinite(y_n)) {
+    RCLCPP_WARN_THROTTLE(
+      this->get_logger(), *this->get_clock(), 5000,
+      "External XY rejected: non-finite x/y");
+    return;
+  }
+
+  TimestampNs t;
+  if (msg.header.stamp.sec != 0 || msg.header.stamp.nanosec != 0) {
+    t.ns = static_cast<int64_t>(msg.header.stamp.sec) * 1000000000LL +
+           static_cast<int64_t>(msg.header.stamp.nanosec);
+    t.valid = t.ns > 0;
+  }
+  if (!t.valid) {
+    RCLCPP_WARN_THROTTLE(
+      this->get_logger(), *this->get_clock(), 5000,
+      "External XY rejected: missing acquisition stamp");
+    return;
+  }
+
+  // Pre-enable history for Mode 2 only; Modes 0/1 do not maintain this buffer.
+  maybe_record_external_xy_history(x_n, y_n, t.ns);
+
+  if (!initialization_mode_uses_external_xy_history()) {
+    return;
+  }
+  ++external_xy_received_count_;
+  DATA dat;
+  dat.data_type = "pos_xy";
+  dat.pos_xy.x = x_n;
+  dat.pos_xy.y = y_n;
+  assign_acquisition_time(dat.pos_xy.time, dat.pos_xy.time_ns, t);
+  assign_acquisition_time(dat.time, dat.time_ns, t);
+  // Mode 2: enqueue for delayed-horizon; EKF enforces aiding/cutoff.
   enqueue_observation(dat);
 }
 
