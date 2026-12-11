@@ -662,40 +662,9 @@ void EKFslam::EKF_LOOP()
        
         mutex_init_system.lock();
           if (re_init_sys == true) // this flag can be changed by service "srv_ekf_run_"
-          { 
-            // tell the ekf object that the system must be initialized again
-            ekf.set_ekf_initialized_statet(false);
-            ekf.clear_c1_attitude_convention();
-            ekf.clear_external_xy_origin();
-            epoch_c1_identity_registration_ = false;
-            attitude_history_buffer_.clear();
-            external_xy_history_buffer_.clear();
-            {
-              std::lock_guard<std::mutex> lock_h(mutex_handover_);
-              handover_command_pending_ = false;
-            }
-            external_xy_received_count_ = 0;
-            mode2_preparation_degraded_ = false;
-            re_init_sys = false;
-            // Drop queued corrections under the same lock used at apply time.
-            {
-              std::lock_guard<std::mutex> lock_pos(mutex_pos_update);
-              clear_pending_pos_update_locked();
-              applied_correction_ids_.clear();
-            }
-            last_published_correction_id_ = 0;
-            // Keep EKF identity at current epoch until next successful init
-            // bumps epoch_id; clear any pre-reset KF still sitting in EKF.
-            ekf.set_reference_identity(estimator_session_id_, estimator_epoch_id_);
-            // A4: clear trajectory and publish empty landmark cloud so consumers
-            // drop the previous local map (custom Lslam still follows re-init).
-            clear_and_publish_path();
-            pub_empty_landmarks();
-            map_has_visual_state_ = false;
-            time_diag::on_reset();
-            last_regular_output_state_ns_ = -1;
-            clear_measurement_ingress_state();
-          }      
+          {
+            apply_deferred_reinit_sys(ekf);
+          }
         mutex_init_system.unlock();
 
         // A8: apply CameraInfo intrinsics to the EKF object (PAR is by-value copy).
@@ -1620,6 +1589,8 @@ void EKFslam::request_ekf_reinit()
   // A9: clear pressure reference so the next valid FluidPressure re-latches.
   reset_pressure_altitude_converter();
   clear_pending_altitude_observations();
+  // Explicit reset clears previous-epoch history. Post-reset pre-enable samples
+  // accumulate into these buffers and must survive deferred worker reinit.
   attitude_history_buffer_.clear();
   external_xy_history_buffer_.clear();
   {
@@ -1629,6 +1600,38 @@ void EKFslam::request_ekf_reinit()
   external_xy_received_count_ = 0;
   mode2_preparation_degraded_ = false;
   epoch_c1_identity_registration_ = false;
+}
+
+void EKFslam::apply_deferred_reinit_sys(::EKF & ekf)
+{
+  // Called from EKF_LOOP while holding mutex_init_system when re_init_sys is set.
+  // History buffers are cleared in request_ekf_reinit() at reset time only.
+  // Clearing again here would wipe intentional Mode 1/2 pre-enable history when
+  // reset ran while the worker was disabled (A7va / A7vb).
+  ekf.set_ekf_initialized_statet(false);
+  ekf.clear_c1_attitude_convention();
+  ekf.clear_external_xy_origin();
+  epoch_c1_identity_registration_ = false;
+  {
+    std::lock_guard<std::mutex> lock_h(mutex_handover_);
+    handover_command_pending_ = false;
+  }
+  external_xy_received_count_ = 0;
+  mode2_preparation_degraded_ = false;
+  re_init_sys = false;
+  {
+    std::lock_guard<std::mutex> lock_pos(mutex_pos_update);
+    clear_pending_pos_update_locked();
+    applied_correction_ids_.clear();
+  }
+  last_published_correction_id_ = 0;
+  ekf.set_reference_identity(estimator_session_id_, estimator_epoch_id_);
+  clear_and_publish_path();
+  pub_empty_landmarks();
+  map_has_visual_state_ = false;
+  time_diag::on_reset();
+  last_regular_output_state_ns_ = -1;
+  clear_measurement_ingress_state();
 }
 
 bool EKFslam::initialization_mode_uses_attitude_history() const

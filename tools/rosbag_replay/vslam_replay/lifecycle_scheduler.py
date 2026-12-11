@@ -79,21 +79,37 @@ class RecordedLifecycleScheduler(Node):
         activate_visual_cmd: bool,
         output_path: Path,
         service_timeout_sec: float,
+        reset_acq_s: Optional[float] = None,
+        external_xy_align_service: str = "",
     ) -> None:
         super().__init__("vslam_replay_lifecycle_scheduler")
         self.set_parameters([Parameter("use_sim_time", Parameter.Type.BOOL, True)])
         self._start_acq_s = start_acq_s
         self._stop_acq_s = stop_acq_s
+        if reset_acq_s is not None:
+            reset_before_start = False
         self._reset_before_start = reset_before_start
         self._activate_visual_cmd = activate_visual_cmd
         self._output_path = output_path
         self._service_timeout = service_timeout_sec
+        self._reset_acq_s = reset_acq_s
+        self._align_service = (external_xy_align_service or "").strip()
+        self._align_client = None
+        if self._align_service:
+            self._align_client = self.create_client(Trigger, self._align_service)
 
         self._start_action = LifecycleActionRecord("start_slam", start_acq_s)
         self._stop_action = LifecycleActionRecord("stop_slam", stop_acq_s)
+        self._reset_action = (
+            LifecycleActionRecord("reset_estimator", float(reset_acq_s))
+            if reset_acq_s is not None
+            else None
+        )
         self._pending_start = False
         self._pending_stop = False
+        self._pending_reset = False
         self._start_step_idx = 0
+        self._reset_step_idx = 0
         self._stop_started = False
 
         self._inflight_future = None
@@ -117,8 +133,16 @@ class RecordedLifecycleScheduler(Node):
         )
         self.create_subscription(Clock, "/clock", self._on_clock, qos)
         self.get_logger().info(
-            "Recorded lifecycle scheduler: start=%.9f stop=%.9f reset=%s visual_cmd=%s"
-            % (start_acq_s, stop_acq_s, reset_before_start, activate_visual_cmd)
+            "Recorded lifecycle scheduler: start=%.9f stop=%.9f reset_at_start=%s "
+            "reset_acq_s=%s align=%s visual_cmd=%s"
+            % (
+                start_acq_s,
+                stop_acq_s,
+                reset_before_start,
+                reset_acq_s,
+                self._align_service or "none",
+                activate_visual_cmd,
+            )
         )
 
     @property
@@ -131,6 +155,17 @@ class RecordedLifecycleScheduler(Node):
 
     def _on_clock(self, msg: Clock) -> None:
         clock_s = float(msg.clock.sec) + float(msg.clock.nanosec) * 1e-9
+        if (
+            self._reset_action is not None
+            and not self._reset_action.threshold_reached
+            and clock_s >= self._reset_acq_s
+            and not self._pending_reset
+            and not self._reset_action.completed
+        ):
+            self._reset_action.threshold_reached = True
+            self._reset_action.threshold_clock_s = clock_s
+            self._reset_action.activation_error_s = clock_s - self._reset_acq_s
+            self._pending_reset = True
         if (
             not self._start_action.threshold_reached
             and clock_s >= self._start_acq_s
@@ -178,6 +213,15 @@ class RecordedLifecycleScheduler(Node):
                 step_rec.mark_response(success=False, message="service unavailable")
                 return False
             self._inflight_future = self._reset.call_async(Trigger.Request())
+            return True
+        if step_name.startswith("/slam/external_position/align_estimator_epoch"):
+            if self._align_client is None:
+                step_rec.mark_response(success=False, message="align client missing")
+                return False
+            if not self._wait_service_client(self._align_client, "align_estimator_epoch"):
+                step_rec.mark_response(success=False, message="service unavailable")
+                return False
+            self._inflight_future = self._align_client.call_async(Trigger.Request())
             return True
         if step_name == "/EKFslam/enable:true":
             if not self._wait_service_client(self._enable, "enable"):
@@ -257,11 +301,52 @@ class RecordedLifecycleScheduler(Node):
         if self._inflight_future is not None and self._inflight_future.done():
             self._finish_inflight()
 
+        if self._pending_reset and self._reset_action is not None and not self._reset_action.completed:
+            self._advance_reset()
+            return
         if self._pending_start and not self._start_action.completed:
             self._advance_start()
             return
         if self._pending_stop and not self._stop_action.completed:
             self._advance_stop()
+
+    def _planned_reset_steps(self) -> List[str]:
+        steps: List[str] = ["/EKFslam/reset"]
+        if self._align_service:
+            steps.append(self._align_service)
+        return steps
+
+    def _advance_reset(self) -> None:
+        assert self._reset_action is not None
+        planned = self._planned_reset_steps()
+        while self._reset_step_idx < len(planned):
+            if len(self._reset_action.steps) > self._reset_step_idx:
+                cur = self._reset_action.steps[self._reset_step_idx]
+                if cur.phase == StepPhase.SUCCESS.value:
+                    self._reset_step_idx += 1
+                    continue
+                if cur.phase == StepPhase.FAILED.value:
+                    self._reset_action.error = cur.message
+                    self._pending_reset = False
+                    self._fatal_error = cur.message
+                    return
+                return
+            step_name = planned[self._reset_step_idx]
+            step_rec = ServiceStepRecord(step_name)
+            self._reset_action.steps.append(step_rec)
+            if not self._dispatch_step(step_name, step_rec):
+                if step_rec.phase == StepPhase.FAILED.value:
+                    self._reset_action.error = step_rec.message
+                    self._pending_reset = False
+                    self._fatal_error = step_rec.message
+                return
+            return
+        self._reset_action.completed = True
+        self._pending_reset = False
+        self.get_logger().info(
+            "reset_estimator completed at threshold_clock=%.9f"
+            % self._reset_action.threshold_clock_s
+        )
 
     def _advance_start(self) -> None:
         planned = self._planned_start_steps()
@@ -315,19 +400,25 @@ class RecordedLifecycleScheduler(Node):
                     "stop_slam completed at threshold_clock=%.9f"
                     % self._stop_action.threshold_clock_s
                 )
+                self.write_result(success=True, note="")
             else:
                 self._stop_action.error = step.message
                 self._pending_stop = False
                 self._fatal_error = step.message
 
     def write_result(self, *, success: bool, note: str = "") -> None:
-        actions = [self._start_action.to_dict(), self._stop_action.to_dict()]
+        actions = []
+        if self._reset_action is not None:
+            actions.append(self._reset_action.to_dict())
+        actions.extend([self._start_action.to_dict(), self._stop_action.to_dict()])
         payload = {
             "schema": "vslam_replay_lifecycle_schedule/2",
             "requested": {
                 "start_slam_acq_s": self._start_acq_s,
                 "stop_slam_acq_s": self._stop_acq_s,
                 "reset_before_start": self._reset_before_start,
+                "reset_acq_s": self._reset_acq_s,
+                "external_xy_align_service": self._align_service,
                 "activate_visual_command": self._activate_visual_cmd,
             },
             "actions": actions,
@@ -376,6 +467,8 @@ def main() -> int:
     parser.add_argument("--stop-acq-s", type=float, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--reset-before-start", action="store_true")
+    parser.add_argument("--reset-acq-s", type=float, default=None)
+    parser.add_argument("--external-xy-align-service", type=str, default="")
     parser.add_argument("--activate-visual", action="store_true")
     parser.add_argument("--service-timeout-sec", type=float, default=45.0)
     args = parser.parse_args()
@@ -388,6 +481,8 @@ def main() -> int:
         activate_visual_cmd=args.activate_visual,
         output_path=args.output,
         service_timeout_sec=args.service_timeout_sec,
+        reset_acq_s=args.reset_acq_s,
+        external_xy_align_service=args.external_xy_align_service,
     )
     stop = {"done": False}
 

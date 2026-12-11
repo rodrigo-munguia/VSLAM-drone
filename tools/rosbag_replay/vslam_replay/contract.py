@@ -14,6 +14,7 @@ STREAM_TYPES = {
     "body_velocity": "geometry_msgs/msg/TwistWithCovarianceStamped",
     "ground_truth_odom": "nav_msgs/msg/Odometry",
     "ground_truth_point": "geometry_msgs/msg/PointStamped",
+    "external_navigation_xy": "geometry_msgs/msg/PointStamped",
 }
 
 PROFILE_REQUIRED_STREAMS = {

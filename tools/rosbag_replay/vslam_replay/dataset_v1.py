@@ -34,6 +34,7 @@ V1_ROLE_TO_STREAM: Dict[str, str] = {
 }
 
 DEFAULT_REMAPS: Dict[str, str] = {
+    "external_navigation_xy": "/EKFslam/external_position_xy",
     "monocular_camera": "/EKFslam/image",
     "camera_calibration": "/EKFslam/camera_info",
     "imu_attitude": "/EKFslam/imu",
@@ -561,6 +562,24 @@ def load_native_replay_bundle(
     if not sensor_ids:
         raise DatasetV1Error("operator config missing native_dataset.sensor_ids")
     streams = build_streams_from_native(package, sensor_ids, native.get("remaps"))
+    extra_streams = native.get("extra_streams") or {}
+    for stream_key, spec in extra_streams.items():
+        if not isinstance(spec, dict):
+            raise DatasetV1Error(f"native_dataset.extra_streams.{stream_key} must be a mapping")
+        bag_topic = str(spec.get("bag_topic", ""))
+        if not bag_topic:
+            raise DatasetV1Error(f"extra_streams.{stream_key}: bag_topic required")
+        msg_type = str(spec.get("message_type") or STREAM_TYPES.get(stream_key, ""))
+        if not msg_type:
+            raise DatasetV1Error(f"extra_streams.{stream_key}: message_type required")
+        rem = dict(DEFAULT_REMAPS, **(native.get("remaps") or {}))
+        streams[stream_key] = StreamSelection(
+            role=stream_key,
+            bag_topic=bag_topic,
+            message_type=msg_type,
+            required=bool(spec.get("required", True)),
+            remaps_to=spec.get("remaps_to") or rem.get(stream_key),
+        )
     cfg.streams = streams
     cfg.bag_uri = bag
     cfg.dataset_package_root = package.root

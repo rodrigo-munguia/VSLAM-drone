@@ -84,6 +84,9 @@ public:
 
   ~EKFslam();
 
+  /** Test harness for A7vb deferred-reinit history lifecycle (gtest friend). */
+  friend class DeferredReinitHistoryHarnessA7vb;
+
 private:
   // declare subscribers (legacy)
   rclcpp::Subscription<interfaces::msg::Alt>::SharedPtr sub_Alt_;
@@ -178,6 +181,8 @@ private:
   // Shared control used by legacy SimpleServ and standard services
   void set_ekf_steps_running(bool running);
   void request_ekf_reinit();
+  /** Worker-side reinit when re_init_sys is pending (does not clear history). */
+  void apply_deferred_reinit_sys(::EKF & ekf);
   void request_log_stats();
   void toggle_cl_uncertainty();
   void request_activate_visual_update();

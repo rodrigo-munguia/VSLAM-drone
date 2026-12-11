@@ -719,7 +719,17 @@ class ReplayOrchestrator:
                     "--service-timeout-sec",
                     str(lifecycle.service_timeout_sec),
                 ]
-                if lifecycle.reset_before_start:
+                proto = (cfg.raw.get("replay") or {}).get("init_protocol") or {}
+                reset_before_start = lifecycle.reset_before_start
+                if proto and playback.playback_start_acq_s is not None:
+                    scheduler_argv.extend(
+                        ["--reset-acq-s", repr(float(playback.playback_start_acq_s))]
+                    )
+                    align_svc = str(proto.get("external_xy_align_service", "") or "").strip()
+                    if align_svc:
+                        scheduler_argv.extend(["--external-xy-align-service", align_svc])
+                    reset_before_start = False
+                elif reset_before_start:
                     scheduler_argv.append("--reset-before-start")
                 if lifecycle.auto_activate_visual:
                     scheduler_argv.append("--activate-visual")
@@ -779,11 +789,18 @@ class ReplayOrchestrator:
                     play_lo = start_offset_s
                 if play_lo is None and recorded_marks is not None:
                     play_lo = recorded_marks.start_slam_acq_s
-                span = playback.playback_stop_acq_s - (play_lo or 0.0)
-                expected_play_s = max(5.0, span + 25.0)
+                # Classification expects wall ≈ acquisition span / rate.
+                # Do not pad here: a +5 s cushion made short clock-stopped
+                # bounded runs fail the 0.85× gate after a correct early stop.
+                span_s = max(
+                    0.0,
+                    (playback.playback_stop_acq_s - (play_lo or 0.0))
+                    / max(playback.rate, 1e-6),
+                )
+                expected_play_s = max(1.0, span_s)
             else:
                 expected_play_s = meta.duration_ns / 1e9 / max(playback.rate, 1e-6)
-            min_wall = 5.0 if playback.playback_stop_acq_s else expected_play_s * 0.85
+            min_wall = expected_play_s * 0.85
             player_rc, player_wall_s = self._wait_for_player(
                 player_proc, expected_min_sec=min_wall
             )

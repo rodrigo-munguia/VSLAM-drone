@@ -156,6 +156,9 @@ def _build(context, *args, **kwargs):
         ('Rangetobase_topic', LaunchConfiguration('rangetobase_topic').perform(context)),
         ('Robotstate_topic', LaunchConfiguration('robotstate_topic').perform(context)),
     ]
+    ext_xy = LaunchConfiguration('external_position_xy_topic').perform(context)
+    if ext_xy:
+        remappings.append(('~/external_position_xy', ext_xy))
 
     node_name = LaunchConfiguration('node_name').perform(context) or 'EKFslam'
     container_name = (
@@ -252,5 +255,9 @@ def generate_launch_description():
         DeclareLaunchArgument('path_topic', default_value='/EKFslam/path'),
         DeclareLaunchArgument('rangetobase_topic', default_value='/Rangetobase_topic'),
         DeclareLaunchArgument('robotstate_topic', default_value='/Robotstate_topic'),
+        DeclareLaunchArgument(
+            'external_position_xy_topic',
+            default_value='',
+            description='Empty = private ~/external_position_xy; set for replay bag topic.'),
         OpaqueFunction(function=_build),
     ])

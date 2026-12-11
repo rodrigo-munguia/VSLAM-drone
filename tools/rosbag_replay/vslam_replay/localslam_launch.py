@@ -57,6 +57,7 @@ def _remap_launch_arg(role: str) -> Optional[str]:
         "downward_range": "downward_range_topic",
         "altitude_relative": "altitude_topic",
         "body_velocity": "body_velocity_topic",
+        "external_navigation_xy": "external_position_xy_topic",
     }.get(role)
 
 
