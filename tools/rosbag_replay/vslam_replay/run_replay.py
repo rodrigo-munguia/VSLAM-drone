@@ -28,6 +28,7 @@ from vslam_replay.lifecycle_scheduler import validate_schedule_document
 from vslam_replay.lifecycle_ros import (
     call_activate_visual,
     call_enable,
+    call_reset,
     resume_bag_player,
     wait_for_clock,
     wait_for_estimator_init,
@@ -35,8 +36,11 @@ from vslam_replay.lifecycle_ros import (
 )
 from vslam_replay.localslam_launch import (
     build_localslam_launch_argv,
+    init_protocol_forces_start_paused,
+    init_protocol_uses_pre_resume_reset,
     launch_env,
     resolve_launch_calibration_source,
+    resolve_localslam_install_setup,
 )
 from vslam_replay.operator_settings import (
     LifecycleSettings,
@@ -147,8 +151,11 @@ class ReplayOrchestrator:
             "process_groups": [],
         }
 
+    def _install_setup(self) -> Path:
+        return resolve_localslam_install_setup(self._repo)
+
     def _env(self, domain: int, time_diag_path: Path | None = None) -> Dict[str, str]:
-        env = launch_env(domain, self._repo / "install/setup.bash")
+        env = launch_env(domain, self._install_setup())
         tool_dir = self.config_path.parent.parent
         env["PYTHONPATH"] = str(tool_dir) + (
             f":{env['PYTHONPATH']}" if env.get("PYTHONPATH") else ""
@@ -157,6 +164,41 @@ class ReplayOrchestrator:
             env["LSLAM_TIME_DIAG"] = "1"
             env["LSLAM_TIME_DIAG_SUMMARY_PATH"] = str(time_diag_path)
         return env
+
+    def _write_execution_provenance(self, extra: Optional[Dict[str, Any]] = None) -> None:
+        setup = self._install_setup()
+        # Prefer the shared library that component_container actually loads.
+        lib_candidates = [
+            setup.parent / "localslam" / "lib" / "liblocalslam_component.so",
+            setup.parent.parent / "lib" / "liblocalslam_component.so",
+        ]
+        lib_path = next((p for p in lib_candidates if p.is_file()), None)
+        payload: Dict[str, Any] = {
+            "schema": "vslam_replay_localslam_execution_provenance/1",
+            "repo_root": str(self._repo),
+            "install_setup_bash": str(setup),
+            "install_setup_exists": setup.is_file(),
+            "liblocalslam_component_so": str(lib_path) if lib_path else None,
+            "liblocalslam_component_mtime_s": (
+                lib_path.stat().st_mtime if lib_path is not None else None
+            ),
+            "liblocalslam_component_size": (
+                lib_path.stat().st_size if lib_path is not None else None
+            ),
+            "env_VSLAM_LOCALSLAM_SETUP": os.environ.get("VSLAM_LOCALSLAM_SETUP"),
+            "env_UAV_LOCALSLAM_INSTALL_SETUP": os.environ.get(
+                "UAV_LOCALSLAM_INSTALL_SETUP"
+            ),
+        }
+        if extra:
+            payload.update(extra)
+        try:
+            (self.output_dir / "localslam_execution_provenance.json").write_text(
+                json.dumps(payload, indent=2),
+                encoding="utf-8",
+            )
+        except Exception:
+            pass
 
     def _write_termination(self) -> None:
         path = self.output_dir / "session_termination.json"
@@ -503,13 +545,26 @@ class ReplayOrchestrator:
                     messages.append(f"playback_start_acq anchor failed: {exc}")
             ev_start, ev_stop = eval_window_override(cfg.raw)
             sched_stop = lifecycle_stop_override(cfg.raw)
+            proto_early = (cfg.raw.get("replay") or {}).get("init_protocol") or {}
+            # A6c reset@preroll requires the scheduler to subscribe before the
+            # bag advances past reset_acq_s; force paused start when armed.
+            start_paused = bool(playback.start_paused)
+            if init_protocol_forces_start_paused(
+                proto_early, playback_start_acq_s=playback.playback_start_acq_s
+            ):
+                start_paused = True
+            pre_resume_reset = init_protocol_uses_pre_resume_reset(
+                proto_early,
+                start_paused=start_paused,
+                playback_start_acq_s=playback.playback_start_acq_s,
+            )
             plan = build_playback_plan(
                 cfg,
                 meta,
                 Path(self.bag),
                 rate=playback.rate,
                 publish_clock=playback.publish_clock,
-                start_paused=playback.start_paused,
+                start_paused=start_paused,
                 extra_bag_topics=playback.extra_bag_topics,
                 start_offset_s=start_offset_s,
             )
@@ -722,12 +777,22 @@ class ReplayOrchestrator:
                 proto = (cfg.raw.get("replay") or {}).get("init_protocol") or {}
                 reset_before_start = lifecycle.reset_before_start
                 if proto and playback.playback_start_acq_s is not None:
-                    scheduler_argv.extend(
-                        ["--reset-acq-s", repr(float(playback.playback_start_acq_s))]
-                    )
-                    align_svc = str(proto.get("external_xy_align_service", "") or "").strip()
+                    # Prefer sync /EKFslam/reset while paused (acknowledged before
+                    # resume). Clock-scheduled reset_acq races the first /clock.
+                    if not pre_resume_reset:
+                        scheduler_argv.extend(
+                            [
+                                "--reset-acq-s",
+                                repr(float(playback.playback_start_acq_s)),
+                            ]
+                        )
+                    align_svc = str(
+                        proto.get("external_xy_align_service", "") or ""
+                    ).strip()
                     if align_svc:
-                        scheduler_argv.extend(["--external-xy-align-service", align_svc])
+                        scheduler_argv.extend(
+                            ["--external-xy-align-service", align_svc]
+                        )
                     reset_before_start = False
                 elif reset_before_start:
                     scheduler_argv.append("--reset-before-start")
@@ -741,6 +806,15 @@ class ReplayOrchestrator:
                     log_dir=logs_dir,
                 )
                 self._append_process(scheduler_proc)
+                if not wait_for_node(
+                    "/vslam_replay_lifecycle_scheduler",
+                    repo_root=self._repo,
+                    env=env_est,
+                    timeout_sec=30.0,
+                ):
+                    lc_notes.append(
+                        "lifecycle scheduler node not visible before bag resume"
+                    )
 
             if outputs.record_bag:
                 record_out = self.output_dir / "estimator_rosbag"
@@ -766,13 +840,30 @@ class ReplayOrchestrator:
                 self._append_process(record_proc)
 
             resumed = True
-            if playback.start_paused:
+            pre_resume_reset_ok = False
+            if start_paused:
                 if not wait_for_clock(
                     repo_root=self._repo,
                     env=env_play,
                     timeout_sec=lifecycle.clock_wait_timeout_sec,
                 ):
                     lc_notes.append("/clock wait timed out before resume")
+                if pre_resume_reset:
+                    pre_resume_reset_ok = call_reset(
+                        repo_root=self._repo,
+                        env=env_est,
+                        timeout_sec=lifecycle.service_timeout_sec,
+                    )
+                    if not pre_resume_reset_ok:
+                        return self._fail(
+                            messages,
+                            "/EKFslam/reset not acknowledged before bag resume",
+                            playback.ros_domain_id,
+                        )
+                    messages.append(
+                        "init_protocol: /EKFslam/reset acknowledged before bag resume"
+                    )
+                    lc_notes.append("pre_resume_reset_acknowledged")
                 resumed = resume_bag_player(
                     repo_root=self._repo,
                     env=env_play,
@@ -782,6 +873,13 @@ class ReplayOrchestrator:
                     return self._fail(
                         messages, "bag player resume failed", playback.ros_domain_id
                     )
+            self._write_execution_provenance(
+                {
+                    "start_paused": start_paused,
+                    "pre_resume_reset_requested": pre_resume_reset,
+                    "pre_resume_reset_acknowledged": pre_resume_reset_ok,
+                }
+            )
 
             if playback.playback_stop_acq_s is not None:
                 play_lo = playback.playback_start_acq_s

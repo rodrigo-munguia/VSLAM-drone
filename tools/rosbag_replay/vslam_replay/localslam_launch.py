@@ -1,11 +1,32 @@
 """Build ros2 launch argv for standalone LocalSLAM."""
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from vslam_replay.config_loader import ReplayConfig
 from vslam_replay.estimator_params import load_localslam_params
+
+
+def resolve_localslam_install_setup(repo_root: Path) -> Path:
+    """Prefer explicit overlay env, else the replay repo install/setup.bash.
+
+    Env (first wins):
+      VSLAM_LOCALSLAM_SETUP
+      UAV_LOCALSLAM_INSTALL_SETUP
+    """
+    for key in ("VSLAM_LOCALSLAM_SETUP", "UAV_LOCALSLAM_INSTALL_SETUP"):
+        raw = (os.environ.get(key) or "").strip()
+        if not raw:
+            continue
+        path = Path(raw).expanduser().resolve()
+        if not path.is_file():
+            raise FileNotFoundError(
+                f"{key}={raw!r} is not a readable setup.bash"
+            )
+        return path
+    return (repo_root / "install" / "setup.bash").resolve()
 
 
 def resolve_launch_calibration_source(
@@ -62,20 +83,50 @@ def _remap_launch_arg(role: str) -> Optional[str]:
 
 
 def launch_env(domain_id: int, repo_install_setup: Path) -> Dict[str, str]:
-    import os
-
     env = os.environ.copy()
     env["ROS_DOMAIN_ID"] = str(domain_id)
     env["RCUTILS_LOGGING_BUFFERED_STREAM"] = "1"
-    env["_VSLAM_REPO_INSTALL"] = str(repo_install_setup)
+    setup = Path(repo_install_setup).expanduser().resolve()
+    env["_VSLAM_REPO_INSTALL"] = str(setup)
+    env["VSLAM_LOCALSLAM_SETUP"] = str(setup)
     return env
 
 
-def shell_prefix(repo_root: Path) -> str:
+def shell_prefix(repo_root: Path, *, install_setup: Optional[Path] = None) -> str:
     jazzy = "/opt/ros/jazzy/setup.bash"
-    install = repo_root / "install/setup.bash"
+    install = Path(install_setup) if install_setup is not None else (
+        repo_root / "install/setup.bash"
+    )
     return (
         f"set -eo pipefail; "
         f"source {jazzy}; "
         f"if [[ -f {install} ]]; then source {install}; fi; "
+    )
+
+
+def init_protocol_forces_start_paused(
+    init_protocol: Optional[Dict[str, Any]],
+    *,
+    playback_start_acq_s: Optional[float],
+) -> bool:
+    """A6c reset@preroll needs the scheduler armed before the bag advances."""
+    if not init_protocol:
+        return False
+    if not init_protocol.get("reset_at_playback_start"):
+        return False
+    return playback_start_acq_s is not None
+
+
+def init_protocol_uses_pre_resume_reset(
+    init_protocol: Optional[Dict[str, Any]],
+    *,
+    start_paused: bool,
+    playback_start_acq_s: Optional[float],
+) -> bool:
+    """When paused, acknowledge /EKFslam/reset before resume (no clock race)."""
+    return bool(
+        start_paused
+        and init_protocol_forces_start_paused(
+            init_protocol, playback_start_acq_s=playback_start_acq_s
+        )
     )

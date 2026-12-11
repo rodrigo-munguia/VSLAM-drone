@@ -1850,6 +1850,7 @@ void EKFslam::begin_mode2_aiding_after_init(::EKF & ekf, int64_t t0_ns)
   }
   ekf.begin_external_xy_aiding(t0_ns, t_cut);
   mode2_preparation_degraded_ = false;
+  mode2_handover_status_logged_ = false;
   log_mode2_status(ekf, "aiding_begin");
 }
 
@@ -1887,6 +1888,12 @@ void EKFslam::maybe_finish_mode2_handover(::EKF & ekf)
     return;
   }
   if (ekf.external_xy_handover_completed()) {
+    // acquisition_cutoff may complete handover inside External_xy_n_observe
+    // before this hook runs; still emit one status snapshot for validation.
+    if (!mode2_handover_status_logged_) {
+      mode2_handover_status_logged_ = true;
+      log_mode2_status(ekf, "handover_completed");
+    }
     return;
   }
   const TimestampNs st = ekf.state_time();
@@ -1897,6 +1904,7 @@ void EKFslam::maybe_finish_mode2_handover(::EKF & ekf)
     if (ekf.external_xy_fused_count() == 0) {
       mode2_preparation_degraded_ = true;
     }
+    mode2_handover_status_logged_ = true;
     log_mode2_status(ekf, "handover_completed");
   }
 }

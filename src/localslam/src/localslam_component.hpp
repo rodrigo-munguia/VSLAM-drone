@@ -321,6 +321,8 @@ private:
   bool handover_command_pending_{false};
   uint64_t external_xy_received_count_{0};
   bool mode2_preparation_degraded_{false};
+  /** Ensures one handover_completed status even if acquisition_cutoff wins the race. */
+  bool mode2_handover_status_logged_{false};
   std::unordered_set<uint64_t> applied_correction_ids_;
   /** G6b: monotonically increasing; never reused after reset. */
   uint64_t next_odometry_snapshot_seq_{1};
