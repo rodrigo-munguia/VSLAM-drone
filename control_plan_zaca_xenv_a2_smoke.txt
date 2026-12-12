@@ -1,0 +1,3 @@
+TakeOff
+pointa,40,0,50,0
+pointa,0,0,50,0

@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "id": "orbit-and-inspect",
+  "frame": {
+    "registration": "earth-aerial",
+    "altitude": "world_up"
+  },
+  "items": [
+    {
+      "id": "survey",
+      "type": "orbit",
+      "center_xy": [
+        0,
+        0
+      ],
+      "radius_m": 55,
+      "start_deg": -90,
+      "direction": "ccw",
+      "laps": 1,
+      "z_m": 60
+    },
+    {
+      "id": "exit",
+      "type": "line",
+      "from": [
+        0,
+        -55,
+        60
+      ],
+      "to": [
+        25,
+        -55,
+        60
+      ]
+    },
+    {
+      "id": "inspect",
+      "type": "hover",
+      "at": [
+        25,
+        -55,
+        60
+      ],
+      "seconds": 8
+    }
+  ]
+}

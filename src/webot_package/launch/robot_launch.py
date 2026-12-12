@@ -15,12 +15,47 @@ import os
 
 import launch
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, ExecuteProcess, RegisterEventHandler
+from launch.actions import (
+    DeclareLaunchArgument,
+    ExecuteProcess,
+    RegisterEventHandler,
+    SetEnvironmentVariable,
+    TimerAction,
+)
 from launch.event_handlers import OnProcessExit
 from launch.events import Shutdown
 from launch.substitutions import LaunchConfiguration
 from launch.substitutions.path_join_substitution import PathJoinSubstitution
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
+
+def _sanitize_webots_path() -> str:
+    """Prefer system + ROS tools over pixi shim directories on PATH."""
+    base = ['/usr/bin', '/bin', '/opt/ros/jazzy/bin']
+    for entry in os.environ.get('PATH', '').split(':'):
+        if not entry or '/.pixi/envs/' in entry:
+            continue
+        if entry not in base:
+            base.append(entry)
+    return ':'.join(base)
+
+
+def _sanitize_webots_pythonpath() -> str:
+    """Drop foreign overlays (pixi, other workspaces) that shadow Jazzy rclpy."""
+    skip_substrings = (
+        '/.pixi/envs/',
+        '/uav_accelerator/ros2_ws/install/',
+    )
+    parts: list[str] = []
+    for entry in os.environ.get('PYTHONPATH', '').split(':'):
+        if not entry or any(s in entry for s in skip_substrings):
+            continue
+        if entry not in parts:
+            parts.append(entry)
+    dist_pkgs = '/usr/lib/python3/dist-packages'
+    if os.path.isdir(dist_pkgs) and dist_pkgs not in parts:
+        parts.append(dist_pkgs)
+    return ':'.join(parts)
+
 
 _INSTALL_HINT = (
     'webots_ros2_driver is required for this launch file.\n'
@@ -41,6 +76,15 @@ def generate_launch_description():
     except ImportError as exc:
         raise RuntimeError('{0}\n({1})'.format(_INSTALL_HINT, exc)) from exc
 
+    # Pixi (or other shims) on PATH/PYTHONPATH shadow apt Python + rclpy and break
+    # webots_ros2_driver embedded WebotsNode / ros2_supervisor.
+    os.environ['PATH'] = _sanitize_webots_path()
+    os.environ['PYTHONPATH'] = _sanitize_webots_pythonpath()
+    driver_env_base = {
+        'PATH': os.environ['PATH'],
+        'PYTHONPATH': os.environ['PYTHONPATH'],
+    }
+
     package_dir = get_package_share_directory('webot_package')
     world = LaunchConfiguration('world')
     robot_description_path = os.path.join(
@@ -49,9 +93,26 @@ def generate_launch_description():
     webots = WebotsLauncher(
         world=PathJoinSubstitution([package_dir, 'worlds', world]),
         ros2_supervisor=True,
+        additional_env=driver_env_base,
     )
 
     driver_prefix = get_package_prefix('webots_ros2_driver')
+    # WEBOTS_HOME must point at the system Webots install (Python API under
+    # lib/controller/python). The ROS prefix only ships libController.so and
+    # lacks Python bindings — WEBOTS_HOME=/opt/ros/jazzy breaks WebotsNode.
+    system_webots = (os.environ.get('WEBOTS_HOME') or '/usr/local/webots').strip()
+    if not os.path.isdir(os.path.join(system_webots, 'lib', 'controller', 'python')):
+        raise RuntimeError(
+            'WEBOTS_HOME must be a Webots install with lib/controller/python '
+            f'(got {system_webots!r}). See docs/history/A6_webots_jazzy_bringup.md'
+        )
+    controller_lib_dir = os.path.join(driver_prefix, 'lib', 'controller')
+    ld_path = os.environ.get('LD_LIBRARY_PATH', '')
+    if os.path.isdir(controller_lib_dir):
+        if controller_lib_dir not in ld_path.split(':'):
+            ld_path = (
+                controller_lib_dir + (':' + ld_path if ld_path else '')
+            )
     webots_controller = os.path.join(
         get_package_share_directory('webots_ros2_driver'),
         'scripts',
@@ -93,8 +154,13 @@ def generate_launch_description():
         '-p', ['tracker_v_max_z:=', tracker_v_max_z],
     ])
 
-    # Match WebotsController: WEBOTS_HOME -> driver package prefix so the
-    # controller library loads from the ROS install, not /usr/local/webots.
+    webots_py = os.path.join(system_webots, 'lib', 'controller', 'python')
+
+    def _driver_pythonpath() -> str:
+        parts = [p for p in _sanitize_webots_pythonpath().split(':') if p]
+        if os.path.isdir(webots_py) and webots_py not in parts:
+            parts.insert(0, webots_py)
+        return ':'.join(parts)
     # cwd must be writable: MavicDriver writes logfile_*.csv relative to cwd
     # unless WEBOT_DRIVER_LOG_DIR is set (driver resolves under ~/.ros/...).
     log_dir = os.path.join(os.path.expanduser('~'), '.ros', 'webot_package_logs')
@@ -108,7 +174,10 @@ def generate_launch_description():
         respawn=True,
         cwd=log_dir,
         additional_env={
-            'WEBOTS_HOME': driver_prefix,
+            **driver_env_base,
+            'WEBOTS_HOME': system_webots,
+            'LD_LIBRARY_PATH': ld_path,
+            'PYTHONPATH': _driver_pythonpath(),
             'WEBOT_DRIVER_LOG_DIR': log_dir,
             'WEBOT_TRAJ_V_MAX': traj_v_max,
             'WEBOT_TRAJ_V_MAX_XY': traj_v_max_xy,
@@ -120,11 +189,18 @@ def generate_launch_description():
         },
     )
 
+    path_env = _sanitize_webots_path()
+    pythonpath_env = _sanitize_webots_pythonpath()
     return LaunchDescription([
+        SetEnvironmentVariable('PATH', path_env),
+        SetEnvironmentVariable('PYTHONPATH', pythonpath_env),
         DeclareLaunchArgument(
             'world',
             default_value='earth_aerial_a3d0_380_extended.wbt',
-            description='World file under webot_package/worlds (A3.1 extended 1000x1000 m default)',
+            description=(
+                'World file under webot_package/worlds '
+                '(default A3.1 extended; Zaca: zaca/zaca_aerial.wbt)'
+            ),
         ),
         DeclareLaunchArgument(
             'traj_v_max',
@@ -163,7 +239,8 @@ def generate_launch_description():
         ),
         webots,
         webots._supervisor,
-        webot_robot_driver,
+        # Large worlds (Zaca) need Webots IPC before the extern driver attaches.
+        TimerAction(period=12.0, actions=[webot_robot_driver]),
         RegisterEventHandler(
             event_handler=OnProcessExit(
                 target_action=webots,

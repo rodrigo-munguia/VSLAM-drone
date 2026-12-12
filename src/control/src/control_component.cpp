@@ -418,10 +418,17 @@ namespace control
 
     ifstream file_Control_plan;
     file_Control_plan.open(PAR.Control_plan_path);   // open file for reading    
+    Control_plan.clear();
+    cmd_idx = 0;
 
     string cmd_line;
      while ( getline(file_Control_plan,cmd_line))
         {
+            // Skip blanks and '# comments (planner text files are not shell scripts).
+            const auto start = cmd_line.find_first_not_of(" \t\r");
+            if (start == string::npos || cmd_line[start] == '#') {
+              continue;
+            }
             stringstream ss(cmd_line);
             vector<string> cmd_args;
             while( ss.good() ) // parse each comma-separated element into a vector of strings
@@ -501,22 +508,33 @@ namespace control
           cout << "control-> TakeOff: webot_service unavailable" << endl;
           result = false;
         } else {
-          auto request = std::make_shared<interfaces::srv::SimpleServ::Request>();
-          request->cmd = 't';
-          auto fut = client_webot_run_->async_send_request(request);
-          if (fut.wait_for(std::chrono::seconds(5)) == std::future_status::ready) {
-            result = true;
-          } else {
-            cout << "control-> TakeOff: webot_service call timed out" << endl;
-            result = false;
+          // Webots MavicDriver services run on spin_once() in the physics step;
+          // RMw may drop the reply even when the command was applied — retry.
+          auto webot_simple_call = [&](uint8_t cmd, const char *label) -> bool {
+            for (int attempt = 0; attempt < 4; ++attempt) {
+              auto request = std::make_shared<interfaces::srv::SimpleServ::Request>();
+              request->cmd = cmd;
+              auto fut = client_webot_run_->async_send_request(request);
+              if (fut.wait_for(std::chrono::seconds(8)) == std::future_status::ready) {
+                auto resp = fut.get();
+                if (resp && resp->response) {
+                  return true;
+                }
+              }
+              cout << "control-> TakeOff: " << label
+                   << " webot_service retry " << (attempt + 1) << "/4" << endl;
+              std::this_thread::sleep_for(std::chrono::milliseconds(300));
+            }
+            return false;
+          };
+          result = webot_simple_call('t', "arm");
+          if (!result) {
+            cout << "control-> TakeOff: webot_service arm failed after retries" << endl;
           }
           // R4d: after arming, latch unified ownership once (no legacy climb).
           if (result && PAR.Unified_mission) {
-            auto ureq = std::make_shared<interfaces::srv::SimpleServ::Request>();
-            ureq->cmd = 'u';
-            auto ufut = client_webot_run_->async_send_request(ureq);
-            if (ufut.wait_for(std::chrono::seconds(5)) != std::future_status::ready) {
-              cout << "control-> TakeOff: unified latch timed out" << endl;
+            if (!webot_simple_call('u', "unified latch")) {
+              cout << "control-> TakeOff: unified latch failed after retries" << endl;
               result = false;
             } else {
               cout << "control-> TakeOff: unified mode latched (arm only)" << endl;

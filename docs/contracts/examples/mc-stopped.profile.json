@@ -1,0 +1,18 @@
+{
+  "profile_version": 1,
+  "id": "mc-stopped",
+  "platform": "multirotor",
+  "guidance": "stop_and_go",
+  "heading": {
+    "type": "fixed",
+    "heading_deg": 0
+  },
+  "speed": {
+    "kind": "ground_horizontal",
+    "target_mps": 3
+  },
+  "navigation_source": "simulator",
+  "entry": "acquire_first_waypoint",
+  "terminal": "hold",
+  "cancel": "brake_to_hold"
+}

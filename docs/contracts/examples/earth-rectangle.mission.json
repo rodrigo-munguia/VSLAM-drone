@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "id": "earth-rectangle",
+  "frame": {
+    "registration": "earth-aerial",
+    "altitude": "world_up"
+  },
+  "items": [
+    {
+      "id": "loop",
+      "type": "rounded_waypoints",
+      "closed": true,
+      "laps": 2,
+      "radius_m": 65,
+      "vertices": [
+        [
+          -120,
+          -100,
+          60
+        ],
+        [
+          120,
+          -100,
+          60
+        ],
+        [
+          120,
+          100,
+          60
+        ],
+        [
+          -120,
+          100,
+          60
+        ]
+      ]
+    }
+  ]
+}

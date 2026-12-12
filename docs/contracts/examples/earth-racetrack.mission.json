@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "id": "earth-racetrack",
+  "frame": {
+    "registration": "earth-aerial",
+    "altitude": "world_up"
+  },
+  "items": [
+    {
+      "id": "laps",
+      "type": "circuit",
+      "laps": 2,
+      "segments": [
+        {
+          "id": "south",
+          "type": "line",
+          "from": [
+            -90,
+            -60,
+            60
+          ],
+          "to": [
+            90,
+            -60,
+            60
+          ]
+        },
+        {
+          "id": "east-turn",
+          "type": "arc",
+          "center_xy": [
+            90,
+            0
+          ],
+          "radius_m": 60,
+          "start_deg": -90,
+          "sweep_deg": 180,
+          "z_m": [
+            60,
+            60
+          ]
+        },
+        {
+          "id": "north",
+          "type": "line",
+          "from": [
+            90,
+            60,
+            60
+          ],
+          "to": [
+            -90,
+            60,
+            60
+          ]
+        },
+        {
+          "id": "west-turn",
+          "type": "arc",
+          "center_xy": [
+            -90,
+            0
+          ],
+          "radius_m": 60,
+          "start_deg": 90,
+          "sweep_deg": 180,
+          "z_m": [
+            60,
+            60
+          ]
+        }
+      ]
+    }
+  ]
+}

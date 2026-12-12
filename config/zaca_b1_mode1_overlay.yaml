@@ -1,0 +1,8 @@
+# Minimal experiment overlay (VSLAM-XENV-A3). Merge onto quad_params_no_velocity_tfa300l.yaml at launch.
+# LocalSLAM Mode 1 — historical attitude / C1 (velocity aiding remains off via base YAML).
+/lslam:
+  ros__parameters:
+    Initialization_mode: "historical_attitude"
+    Initialization_attitude_history_s: 1.0
+    Initialization_attitude_history_min_samples: 10
+    Initialization_attitude_max_age_s: 0.1

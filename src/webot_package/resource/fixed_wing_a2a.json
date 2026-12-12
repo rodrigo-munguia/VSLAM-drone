@@ -1,0 +1,37 @@
+{
+  "model": {},
+  "fixtures": {
+    "east": {
+      "spawn": {"position": [-135, -100, 55]},
+      "segments": [{"seconds": 10}],
+      "image_seconds": [6]
+    },
+    "north": {
+      "spawn": {"position": [-100, -135, 55], "air_course_deg": 90},
+      "segments": [{"seconds": 10}]
+    },
+    "left": {
+      "spawn": {"position": [0, 0, 55], "bank_deg": -25},
+      "segments": [{"seconds": 8, "bank_deg": -25}],
+      "image_seconds": [3]
+    },
+    "right": {
+      "spawn": {"position": [0, 0, 55], "bank_deg": 25},
+      "segments": [{"seconds": 8, "bank_deg": 25}],
+      "image_seconds": [3]
+    },
+    "transitions": {
+      "spawn": {"position": [-125, 40, 55]},
+      "segments": [
+        {"seconds": 4, "bank_deg": 25, "flight_path_deg": 6},
+        {"seconds": 5, "bank_deg": -25, "flight_path_deg": -6},
+        {"seconds": 5}
+      ],
+      "image_seconds": [3, 8]
+    },
+    "speed": {
+      "spawn": {"position": [-220, -145, 55], "airspeed": 10},
+      "segments": [{"seconds": 20, "airspeed": 25}]
+    }
+  }
+}

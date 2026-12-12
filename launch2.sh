@@ -353,6 +353,38 @@ source /opt/ros/jazzy/setup.bash
 source "$INSTALL_DIR/setup.bash"
 set -u
 
+# Pixi / foreign PYTHONPATH shadows apt rclpy and breaks webots_ros2_driver.
+sanitize_webots_pythonpath() {
+  python3 - <<'PY'
+import os
+skip = ("/.pixi/envs/", "/uav_accelerator/ros2_ws/install/")
+parts = []
+for entry in os.environ.get("PYTHONPATH", "").split(":"):
+    if not entry or any(s in entry for s in skip):
+        continue
+    if entry not in parts:
+        parts.append(entry)
+dist = "/usr/lib/python3/dist-packages"
+if os.path.isdir(dist) and dist not in parts:
+    parts.append(dist)
+print(":".join(parts))
+PY
+}
+export PYTHONPATH="$(sanitize_webots_pythonpath)"
+sanitize_webots_path() {
+  python3 - <<'PY'
+import os
+base = ["/usr/bin", "/bin", "/opt/ros/jazzy/bin"]
+for entry in os.environ.get("PATH", "").split(":"):
+    if not entry or "/.pixi/envs/" in entry:
+        continue
+    if entry not in base:
+        base.append(entry)
+print(":".join(base))
+PY
+}
+export PATH="$(sanitize_webots_path)"
+
 if [[ -z "${WEBOTS_HOME:-}" ]]; then
   for candidate in /usr/local/webots /snap/webots/current/usr/share/webots; do
     if [[ -x "$candidate/webots" ]]; then
@@ -408,7 +440,7 @@ open_term() {
 
 # Propagate GTSAM lib path into helper terminals when Global SLAM is on
 # (component_container inherits this shell's environment directly).
-SETUP_CMD="source /opt/ros/jazzy/setup.bash; source '$INSTALL_DIR/setup.bash'; export WEBOTS_HOME='${WEBOTS_HOME:-}'; export EKF_VIEWER='$VIEWER'"
+SETUP_CMD="source /opt/ros/jazzy/setup.bash; source '$INSTALL_DIR/setup.bash'; export WEBOTS_HOME='${WEBOTS_HOME:-}'; export EKF_VIEWER='$VIEWER'; export PYTHONPATH='${PYTHONPATH}'; export PATH='${PATH}'"
 if [[ "$GLOBALSLAM" == "true" ]]; then
   SETUP_CMD+="; export GTSAM_PREFIX='${GTSAM_PREFIX:-}'; export LD_LIBRARY_PATH='${LD_LIBRARY_PATH:-}'; export CMAKE_PREFIX_PATH='${CMAKE_PREFIX_PATH:-}'"
 fi

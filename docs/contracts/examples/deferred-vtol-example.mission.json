@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "id": "deferred-vtol-example",
+  "frame": {
+    "registration": "registered-vtol-test-site",
+    "altitude": "world_up"
+  },
+  "items": [
+    {
+      "id": "lift",
+      "type": "vertical_takeoff",
+      "from": [
+        -180,
+        0,
+        15
+      ],
+      "to": [
+        -180,
+        0,
+        60
+      ]
+    },
+    {
+      "id": "transition-out",
+      "type": "vtol_transition",
+      "to_mode": "forward",
+      "from": [
+        -180,
+        0,
+        60
+      ],
+      "to": [
+        -100,
+        0,
+        60
+      ]
+    },
+    {
+      "id": "forward-leg",
+      "type": "line",
+      "from": [
+        -100,
+        0,
+        60
+      ],
+      "to": [
+        100,
+        0,
+        60
+      ]
+    },
+    {
+      "id": "transition-in",
+      "type": "vtol_transition",
+      "to_mode": "hover",
+      "from": [
+        100,
+        0,
+        60
+      ],
+      "to": [
+        180,
+        0,
+        60
+      ]
+    },
+    {
+      "id": "land",
+      "type": "vertical_land",
+      "from": [
+        180,
+        0,
+        60
+      ],
+      "to": [
+        180,
+        0,
+        15
+      ]
+    }
+  ]
+}

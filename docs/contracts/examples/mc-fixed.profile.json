@@ -1,0 +1,19 @@
+{
+  "profile_version": 1,
+  "id": "mc-fixed",
+  "platform": "multirotor",
+  "guidance": "continuous_holonomic",
+  "heading": {
+    "type": "fixed",
+    "heading_deg": 0
+  },
+  "speed": {
+    "kind": "ground_horizontal",
+    "target_mps": 4,
+    "max_mps": 4.5
+  },
+  "navigation_source": "simulator",
+  "entry": "first_tangent",
+  "terminal": "end_simulation",
+  "cancel": "brake_to_hold"
+}

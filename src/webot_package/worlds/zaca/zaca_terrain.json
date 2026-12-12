@@ -1,0 +1,152 @@
+{
+  "site": "Zaca Preserve, Bobcat Springs Road, Buellton, California",
+  "bbox_wgs84": [
+    -120.202,
+    34.627,
+    -120.184,
+    34.641
+  ],
+  "center_wgs84": [
+    -120.193,
+    34.634
+  ],
+  "origin": {
+    "lon": -120.193,
+    "lat": 34.634,
+    "alt_navd88_m": 160.54880829763405,
+    "earth_radius_m": 6378137.0
+  },
+  "boundary_file": "scripts/terrain/zaca_boundary.geojson",
+  "allowed_flight_area": {
+    "wgs84": [
+      [
+        -120.1972,
+        34.6321
+      ],
+      [
+        -120.189,
+        34.6305
+      ],
+      [
+        -120.187,
+        34.6355
+      ],
+      [
+        -120.1858,
+        34.6395
+      ],
+      [
+        -120.193,
+        34.6402
+      ],
+      [
+        -120.1988,
+        34.6378
+      ],
+      [
+        -120.1972,
+        34.6321
+      ]
+    ],
+    "local_xy_m": [
+      [
+        -384.69309675761355,
+        -211.50703250712235
+      ],
+      [
+        366.37437786507564,
+        -389.61821777673595
+      ],
+      [
+        549.5615667969627,
+        166.97923618991666
+      ],
+      [
+        659.4738801560949,
+        612.2571993627643
+      ],
+      [
+        0.0,
+        690.1808429182695
+      ],
+      [
+        -531.2428479044247,
+        423.0140650142447
+      ],
+      [
+        -384.69309675761355,
+        -211.50703250712235
+      ]
+    ],
+    "note": "APPROX operational AOI, not a legal parcel boundary; outside is purple-tinted in the texture. For future runtime geofencing use this polygon in local ENU metres."
+  },
+  "entrance": {
+    "wgs84": [
+      -120.1886656,
+      34.6345129
+    ],
+    "local_xy_m": [
+      397.0032758545443,
+      57.09576682751587
+    ],
+    "terrain_z_rel_m": -17.862648001472508
+  },
+  "out_of_bounds_tint": {
+    "rgb": [
+      150,
+      40,
+      200
+    ],
+    "alpha": 0.42,
+    "fraction_of_texture": 0.6449
+  },
+  "local_size_m": [
+    1648.684700390888,
+    1558.4728711053617
+  ],
+  "dem_grid": [
+    257,
+    257
+  ],
+  "mesh_grid": [
+    1025,
+    1025
+  ],
+  "mesh_spacing_m": [
+    1.6100436527254767,
+    1.5219461631888298
+  ],
+  "mesh_vertices": 1050625,
+  "mesh_triangles": 2097152,
+  "upsample": "bicubic_hermite_local_derivatives",
+  "smooth_iters": 2,
+  "smooth_strength": 0.35,
+  "center_elevation_navd88_m": 160.54880829763405,
+  "elevation_range_relative_m": [
+    -43.558260612728716,
+    124.08577135168522
+  ],
+  "sources": {
+    "elevation": {
+      "name": "USGS 3DEP Bare Earth DEM",
+      "license": "United States public domain",
+      "url": "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=-120.20200000%2C34.62700000%2C-120.18400000%2C34.64100000&bboxSR=4326&imageSR=4326&size=257%2C257&format=tiff&f=image&pixelType=F32&interpolation=RSP_Bilinear&noDataInterpretation=esriNoDataMatchAny"
+    },
+    "imagery": {
+      "name": "USDA NAIP 2022 RGB 60 cm California",
+      "license": "United States public domain",
+      "url": "https://planetarycomputer.microsoft.com/api/stac/v1/search?collection=naip&datetime=2022&bbox=-120.202,34.627,-120.184,34.641&items=ca_m_3412031_nw_10_060_20220521,ca_m_3412031_ne_10_060_20220521,ca_m_3412023_sw_10_060_20220521,ca_m_3412023_se_10_060_20220521"
+    }
+  },
+  "heightfield_file": "assets/generated/zaca_heightfield.json",
+  "agl_grid": [
+    257,
+    257
+  ],
+  "outputs": {
+    "zaca_terrain.usda": "2c1e8ea001530b62e1e6ee52e1a5fe84b2fab83cdbd38790de70044659b2084b",
+    "zaca_naip.jpg": "fc4467cffba324109611ce63096b9443776f2e2d0bfcf42511242b15cf0c6c2a",
+    "zaca_overlay.usda": "9a68110eb8b72199106bf95ecb39ac83c1f230a12c59c22aebb2ef32220eaf5f",
+    "zaca_heightfield.json": "39b167e4beaccfa95986bcd071bb5b40a121047eaffb3bf46ff1729684020e43"
+  }
+}
