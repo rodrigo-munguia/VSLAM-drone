@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "id": "altitude",
+  "frame": {
+    "registration": "earth-aerial",
+    "altitude": "world_up"
+  },
+  "items": [
+    {
+      "id": "level-in",
+      "type": "line",
+      "from": [
+        -260,
+        -120,
+        60
+      ],
+      "to": [
+        -160,
+        -120,
+        60
+      ]
+    },
+    {
+      "id": "climb",
+      "type": "line",
+      "from": [
+        -160,
+        -120,
+        60
+      ],
+      "to": [
+        0,
+        -120,
+        72
+      ]
+    },
+    {
+      "id": "descent",
+      "type": "line",
+      "from": [
+        0,
+        -120,
+        72
+      ],
+      "to": [
+        160,
+        -120,
+        60
+      ]
+    },
+    {
+      "id": "level-out",
+      "type": "line",
+      "from": [
+        160,
+        -120,
+        60
+      ],
+      "to": [
+        260,
+        -120,
+        60
+      ]
+    }
+  ]
+}

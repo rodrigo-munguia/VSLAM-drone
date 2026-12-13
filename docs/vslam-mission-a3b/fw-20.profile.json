@@ -1,0 +1,18 @@
+{
+  "profile_version": 1,
+  "id": "fw-20",
+  "platform": "fixed_wing",
+  "guidance": "continuous_fixed_wing",
+  "heading": {
+    "type": "aircraft_managed"
+  },
+  "speed": {
+    "kind": "air_total",
+    "target_mps": 20,
+    "max_mps": 21
+  },
+  "navigation_source": "simulator",
+  "entry": "first_tangent",
+  "terminal": "end_simulation",
+  "cancel": "end_simulation"
+}

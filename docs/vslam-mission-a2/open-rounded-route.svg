@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="500" viewBox="0 0 940 500" role="img">
+<title>Open rounded route</title>
+<rect width="940" height="500" fill="#fafaf8"/>
+<defs><marker id="direction" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+<path d="M0 0 L7 4 L0 8 Z" fill="#243748"/></marker></defs>
+<g font-family="system-ui, sans-serif" fill="#243748">
+<text x="34" y="39" font-size="23" font-weight="650">Open rounded route</text>
+<rect x="36" y="66" width="632" height="363" fill="#fff" stroke="#dce3e6"/>
+<clipPath id="map"><rect x="37" y="67" width="630" height="361"/></clipPath>
+<g stroke="#e8edef" clip-path="url(#map)">
+<path d="M46.75 66 V429"/>
+<path d="M185.50 66 V429"/>
+<path d="M324.25 66 V429"/>
+<path d="M463.00 66 V429"/>
+<path d="M601.75 66 V429"/>
+<path d="M740.50 66 V429"/>
+<path d="M36 362.94 H668"/>
+<path d="M36 224.19 H668"/>
+<path d="M36 85.44 H668"/>
+</g>
+<polyline fill="none" stroke="#a6aeb4" stroke-dasharray="5 5" points="74.50,307.44 268.75,307.44 435.25,182.56 629.50,182.56"/>
+<path d="M 74.50 307.44 L 250.25 307.44" fill="none" stroke="#15768a" stroke-width="3"><title>$.items[0].generated_line[0] · bend</title></path>
+<path d="M164.16 307.44 L178.16 307.44" stroke="#243748" stroke-width="1.4" marker-end="url(#direction)"/>
+<text x="171.16" y="325.44" text-anchor="middle" font-size="12" paint-order="stroke" stroke="white" stroke-width="3">1</text>
+<circle cx="250.25" cy="307.44" r="3.2" fill="white" stroke="#243748"/>
+<text x="702" y="125" font-size="12"><tspan fill="#15768a">1 · line</tspan>  generated_line[0]</text>
+<path d="M 250.25 307.44 A 55.5000 55.5000 0 0 0 283.55 296.34" fill="none" stroke="#ca6032" stroke-width="3"><title>$.items[0].generated_arc[1] · bend</title></path>
+<path d="M262.92 306.42 L276.05 301.57" stroke="#243748" stroke-width="1.4" marker-end="url(#direction)"/>
+<text x="274.34" y="321.13" text-anchor="middle" font-size="12" paint-order="stroke" stroke="white" stroke-width="3">2</text>
+<circle cx="283.55" cy="296.34" r="3.2" fill="white" stroke="#243748"/>
+<text x="702" y="147" font-size="12"><tspan fill="#ca6032">2 · arc</tspan>  generated_arc[1]</text>
+<path d="M 283.55 296.34 L 420.45 193.66" fill="none" stroke="#15768a" stroke-width="3"><title>$.items[0].generated_line[1] · bend</title></path>
+<path d="M353.25 244.07 L364.45 235.67" stroke="#243748" stroke-width="1.4" marker-end="url(#direction)"/>
+<text x="367.25" y="255.07" text-anchor="middle" font-size="12" paint-order="stroke" stroke="white" stroke-width="3">3</text>
+<circle cx="420.45" cy="193.66" r="3.2" fill="white" stroke="#243748"/>
+<text x="702" y="169" font-size="12"><tspan fill="#15768a">3 · line</tspan>  generated_line[1]</text>
+<path d="M 420.45 193.66 A 55.5000 55.5000 0 0 1 453.75 182.56" fill="none" stroke="#ca6032" stroke-width="3"><title>$.items[0].generated_arc[2] · bend</title></path>
+<path d="M431.19 186.87 L444.61 182.87" stroke="#243748" stroke-width="1.4" marker-end="url(#direction)"/>
+<text x="441.90" y="202.29" text-anchor="middle" font-size="12" paint-order="stroke" stroke="white" stroke-width="3">4</text>
+<circle cx="453.75" cy="182.56" r="3.2" fill="white" stroke="#243748"/>
+<text x="702" y="191" font-size="12"><tspan fill="#ca6032">4 · arc</tspan>  generated_arc[2]</text>
+<path d="M 453.75 182.56 L 629.50 182.56" fill="none" stroke="#15768a" stroke-width="3"><title>$.items[0].generated_line[2] · bend</title></path>
+<path d="M543.41 182.56 L557.41 182.56" stroke="#243748" stroke-width="1.4" marker-end="url(#direction)"/>
+<text x="550.41" y="200.56" text-anchor="middle" font-size="12" paint-order="stroke" stroke="white" stroke-width="3">5</text>
+<text x="702" y="213" font-size="12"><tspan fill="#15768a">5 · line</tspan>  generated_line[2]</text>
+<path d="M70.50 303.44 l8 8 m-8 0 l8 -8" stroke="#828c94"/>
+<path d="M264.75 303.44 l8 8 m-8 0 l8 -8" stroke="#828c94"/>
+<path d="M431.25 178.56 l8 8 m-8 0 l8 -8" stroke="#828c94"/>
+<path d="M625.50 178.56 l8 8 m-8 0 l8 -8" stroke="#828c94"/>
+<circle cx="74.50" cy="307.44" r="6" fill="#fff" stroke="#1d393f" stroke-width="2"/>
+<text x="84.50" y="297.44" font-size="12" stroke="white" stroke-width="3" paint-order="stroke">Entry</text>
+<text x="702" y="101" font-size="13" font-weight="650">Segments in traversal order</text>
+<text x="36" y="452" font-size="13">Local ENU plan view · east right, north up · grid 10 m</text>
+<text x="36" y="473" font-size="12" fill="#62737f">× authored vertex · ○ segment join · arrows show traversal direction</text>
+</g></svg>
