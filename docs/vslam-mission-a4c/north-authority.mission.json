@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "id": "north-authority",
+  "frame": {
+    "registration": "earth-aerial",
+    "altitude": "world_up"
+  },
+  "items": [
+    {
+      "id": "north",
+      "type": "line",
+      "from": [
+        3,
+        -20,
+        45
+      ],
+      "to": [
+        3,
+        190,
+        45
+      ]
+    }
+  ]
+}

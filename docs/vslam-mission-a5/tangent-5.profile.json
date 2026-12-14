@@ -1,0 +1,18 @@
+{
+  "profile_version": 1,
+  "id": "tangent-5",
+  "platform": "multirotor",
+  "guidance": "continuous_holonomic",
+  "heading": {
+    "type": "path_tangent"
+  },
+  "speed": {
+    "kind": "ground_horizontal",
+    "target_mps": 5,
+    "max_mps": 7
+  },
+  "navigation_source": "simulator",
+  "entry": "first_tangent",
+  "terminal": "end_simulation",
+  "cancel": "brake_to_hold"
+}

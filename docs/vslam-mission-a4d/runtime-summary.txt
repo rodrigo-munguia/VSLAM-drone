@@ -1,0 +1,152 @@
+baseline: complete at 84.544 s; 12 deg/2.5 m/s², effective 2.0852
+  settled: 23.616 s; mean speed 2.9130; RMS/p95/max {'cross': (0.14165, 0.14165, 0.14165), 'speed': (1.08698, 1.08699, 1.08699), 'altitude': (0.42361, 0.42361, 0.42361), 'heading': (0.00333, 0.00333, 0.00333)}
+  active mean/min 2.9028/2.6431 m/s; RMS/p95/max {'cross': (0.14087, 0.14512, 0.14732), 'speed': (1.09779, 1.15863, 1.35693), 'altitude': (0.42357, 0.42373, 0.42379), 'heading': (0.00696, 0.02091, 0.02683)}
+  cap fractions velocity/accel/tilt/slew: [1.0, 1.0, 1.0, 0.0] settled, [0.0, 0.2108, 0.2851, 0.0] accel/brake
+  mean internal/command speed 4.5000 m/s; accel demand p95 3.9740, reserve bound 1.6614, limited accel mean 2.5000 m/s²
+  realized mean/peak tilt 11.662/11.662 deg; collective mean 69.873 rad/s; settled motor API peak 70.088 rad/s, full peak fraction 16.87%; GPS accel magnitude p95 0.0000 m/s²
+  events {'altitude_acquired': 1, 'entry_acquired': 1, 'tracking_started': 1, 'mission_completed': 1, 'hold_established': 1}; terminal speed 0.0570 m/s; braking from 77.264 s, 10.291 m horizontal displacement
+H0: complete at 94.256 s; 25 deg/4.5 m/s², effective 4.5000
+  settled: 30.984 s; mean speed 4.2850; RMS/p95/max {'cross': (0.07516, 0.07516, 0.07516), 'speed': (0.71497, 0.71497, 0.71497), 'altitude': (0.11483, 0.11484, 0.11485), 'heading': (0.00337, 0.00337, 0.00337)}
+  active mean/min 4.2794/3.9344 m/s; RMS/p95/max {'cross': (0.07499, 0.07516, 0.0752), 'speed': (0.72168, 0.71905, 1.06565), 'altitude': (0.11377, 0.11842, 0.21044), 'heading': (0.01224, 0.01526, 0.0963)}
+  cap fractions velocity/accel/tilt/slew: [1.0, 0.0, 0.0, 0.0] settled, [0.0, 0.0, 0.0, 0.0] accel/brake
+  mean internal/command speed 5.5000 m/s; accel demand p95 3.0403, reserve bound 4.1722, limited accel mean 3.0403 m/s²
+  realized mean/peak tilt 16.889/16.889 deg; collective mean 70.689 rad/s; settled motor API peak 70.907 rad/s, full peak fraction 16.87%; GPS accel magnitude p95 0.0000 m/s²
+  events {'altitude_acquired': 1, 'entry_acquired': 1, 'tracking_started': 1, 'mission_completed': 1, 'hold_established': 1}; terminal speed 0.0567 m/s; braking from 85.800 s, 15.796 m horizontal displacement
+  target 5, ceiling 5.5, empirical equilibrium ceiling 4.3037, peak measured speed 4.3278 m/s; guard events 0
+  trim mean/p95 0.5000/0.5000 m/s; combined pre/post p95 5.5003/5.5000 m/s
+  p95 reserves velocity -0.0003 m/s, acceleration 1.4597 m/s², target tilt 7.7788 deg
+  settled fractions trim/vector/vector-slew/lateral correction limited [1.0, 1.0, 0.0, 0.0]
+  full tracking fractions trim/vector/vector-slew/lateral correction limited [0.9817, 0.9817, 0.0, 0.0]
+  brake duration 8.456 s, travel 16.045 m at initial ground speed 4.2850 m/s
+  occupied ENU bounds [(-0.151, 3.295), (-20.37, 205.935), (15.56, 45.539)]
+H1: complete at 91.144 s; 25 deg/4.5 m/s², effective 4.5000
+  settled: 27.288 s; mean speed 4.6759; RMS/p95/max {'cross': (0.07546, 0.07546, 0.07547), 'speed': (0.32409, 0.3241, 0.3241), 'altitude': (0.00294, 0.00296, 0.00296), 'heading': (0.00338, 0.00339, 0.00339)}
+  active mean/min 4.6527/3.9344 m/s; RMS/p95/max {'cross': (0.07525, 0.07547, 0.07557), 'speed': (0.36538, 0.44052, 1.06565), 'altitude': (0.03127, 0.06003, 0.21044), 'heading': (0.01732, 0.05164, 0.0963)}
+  cap fractions velocity/accel/tilt/slew: [1.0, 0.0, 0.0, 0.0] settled, [0.0, 0.0, 0.0, 0.0] accel/brake
+  mean internal/command speed 6.0000 m/s; accel demand p95 3.3129, reserve bound 4.1722, limited accel mean 3.3129 m/s²
+  realized mean/peak tilt 18.330/18.330 deg; collective mean 70.972 rad/s; settled motor API peak 71.191 rad/s, full peak fraction 16.87%; GPS accel magnitude p95 0.0000 m/s²
+  events {'altitude_acquired': 1, 'entry_acquired': 1, 'tracking_started': 1, 'mission_completed': 1, 'hold_established': 1}; terminal speed 0.0569 m/s; braking from 82.104 s, 18.630 m horizontal displacement
+  target 5, ceiling 6, empirical equilibrium ceiling 4.6950, peak measured speed 4.7340 m/s; guard events 0
+  trim mean/p95 1.0000/1.0000 m/s; combined pre/post p95 6.0003/6.0000 m/s
+  p95 reserves velocity -0.0003 m/s, acceleration 1.1871 m/s², target tilt 6.3377 deg
+  settled fractions trim/vector/vector-slew/lateral correction limited [1.0, 1.0, 0.0, 0.0]
+  full tracking fractions trim/vector/vector-slew/lateral correction limited [0.952, 0.952, 0.0, 0.0]
+  brake duration 9.040 s, travel 18.878 m at initial ground speed 4.6759 m/s
+  occupied ENU bounds [(-0.151, 3.308), (-20.37, 208.741), (15.56, 45.539)]
+H2: complete at 89.168 s; 25 deg/4.5 m/s², effective 4.5000
+  settled: 24.824 s; mean speed 5.0000; RMS/p95/max {'cross': (0.07573, 0.07573, 0.07573), 'speed': (4e-05, 0.00011, 0.00022), 'altitude': (0.0961, 0.09611, 0.09614), 'heading': (0.00339, 0.00339, 0.0034)}
+  active mean/min 4.9408/3.9344 m/s; RMS/p95/max {'cross': (0.07547, 0.07573, 0.07573), 'speed': (0.19858, 0.48803, 1.06565), 'altitude': (0.09712, 0.10662, 0.21044), 'heading': (0.01565, 0.03127, 0.0963)}
+  cap fractions velocity/accel/tilt/slew: [0.0, 0.0, 0.0, 0.0] settled, [0.0, 0.0, 0.0, 0.0] accel/brake
+  mean internal/command speed 6.4146 m/s; accel demand p95 3.5390, reserve bound 4.1722, limited accel mean 3.5390 m/s²
+  realized mean/peak tilt 19.508/19.508 deg; collective mean 71.222 rad/s; settled motor API peak 71.442 rad/s, full peak fraction 16.87%; GPS accel magnitude p95 0.0001 m/s²
+  events {'altitude_acquired': 1, 'entry_acquired': 1, 'tracking_started': 1, 'mission_completed': 1, 'hold_established': 1}; terminal speed 0.0569 m/s; braking from 79.640 s, 21.155 m horizontal displacement
+  target 5, ceiling 6.5, empirical equilibrium ceiling 5.0862, peak measured speed 5.0000 m/s; guard events 0
+  trim mean/p95 1.4143/1.4143 m/s; combined pre/post p95 6.4146/6.4146 m/s
+  p95 reserves velocity 0.0854 m/s, acceleration 0.9610 m/s², target tilt 5.1605 deg
+  settled fractions trim/vector/vector-slew/lateral correction limited [0.0, 0.0, 0.0, 0.0]
+  full tracking fractions trim/vector/vector-slew/lateral correction limited [0.0, 0.0, 0.0, 0.0]
+  brake duration 9.528 s, travel 21.404 m at initial ground speed 5.0000 m/s
+  occupied ENU bounds [(-0.151, 3.319), (-20.37, 211.284), (15.56, 45.539)]
+H3: complete at 89.168 s; 25 deg/4.5 m/s², effective 4.5000
+  settled: 24.824 s; mean speed 5.0000; RMS/p95/max {'cross': (0.07573, 0.07573, 0.07573), 'speed': (4e-05, 0.00011, 0.00022), 'altitude': (0.0961, 0.09611, 0.09614), 'heading': (0.00339, 0.00339, 0.0034)}
+  active mean/min 4.9408/3.9344 m/s; RMS/p95/max {'cross': (0.07547, 0.07573, 0.07573), 'speed': (0.19858, 0.48803, 1.06565), 'altitude': (0.09712, 0.10662, 0.21044), 'heading': (0.01565, 0.03127, 0.0963)}
+  cap fractions velocity/accel/tilt/slew: [0.0, 0.0, 0.0, 0.0] settled, [0.0, 0.0, 0.0, 0.0] accel/brake
+  mean internal/command speed 6.4146 m/s; accel demand p95 3.5390, reserve bound 4.1722, limited accel mean 3.5390 m/s²
+  realized mean/peak tilt 19.508/19.508 deg; collective mean 71.222 rad/s; settled motor API peak 71.442 rad/s, full peak fraction 16.87%; GPS accel magnitude p95 0.0001 m/s²
+  events {'altitude_acquired': 1, 'entry_acquired': 1, 'tracking_started': 1, 'mission_completed': 1, 'hold_established': 1}; terminal speed 0.0569 m/s; braking from 79.640 s, 21.155 m horizontal displacement
+  target 5, ceiling 7, empirical equilibrium ceiling 5.4775, peak measured speed 5.0000 m/s; guard events 0
+  trim mean/p95 1.4143/1.4143 m/s; combined pre/post p95 6.4146/6.4146 m/s
+  p95 reserves velocity 0.5854 m/s, acceleration 0.9610 m/s², target tilt 5.1605 deg
+  settled fractions trim/vector/vector-slew/lateral correction limited [0.0, 0.0, 0.0, 0.0]
+  full tracking fractions trim/vector/vector-slew/lateral correction limited [0.0, 0.0, 0.0, 0.0]
+  brake duration 9.528 s, travel 21.404 m at initial ground speed 5.0000 m/s
+  occupied ENU bounds [(-0.151, 3.319), (-20.37, 211.284), (15.56, 45.539)]
+H2-orbit: complete at 84.208 s; 25 deg/4.5 m/s², effective 4.5000
+  settled: 29.440 s; mean speed 4.9866; RMS/p95/max {'cross': (9.54216, 11.06644, 11.0789), 'speed': (0.06099, 0.13942, 0.15582), 'altitude': (0.09007, 0.10878, 0.10964), 'heading': (0.60515, 1.10752, 1.11909)}
+  active mean/min 4.8988/3.7449 m/s; RMS/p95/max {'cross': (8.09896, 11.05088, 11.0789), 'speed': (0.2432, 0.55217, 1.25509), 'altitude': (0.09658, 0.1325, 0.33649), 'heading': (0.67451, 1.09282, 1.11909)}
+  cap fractions velocity/accel/tilt/slew: [0.0, 0.0, 0.0, 0.0] settled, [0.0, 0.0, 0.0, 0.0] accel/brake
+  mean internal/command speed 6.3370 m/s; accel demand p95 3.7220, reserve bound 4.1722, limited accel mean 3.4959 m/s²
+  realized mean/peak tilt 19.821/20.068 deg; collective mean 71.285 rad/s; settled motor API peak 71.577 rad/s, full peak fraction 16.87%; GPS accel magnitude p95 0.6747 m/s²
+  events {'altitude_acquired': 1, 'entry_acquired': 1, 'tracking_started': 1, 'lap_completed': 1, 'mission_completed': 1, 'hold_established': 1}; terminal speed 0.0613 m/s; braking from 74.728 s, 20.853 m horizontal displacement
+  target 5, ceiling 6.5, empirical equilibrium ceiling 5.0862, peak measured speed 5.0589 m/s; guard events 0
+  trim mean/p95 1.3684/1.5000 m/s; combined pre/post p95 6.6977/6.5000 m/s
+  p95 reserves velocity -0.1977 m/s, acceleration 0.7780 m/s², target tilt 4.1880 deg
+  settled fractions trim/vector/vector-slew/lateral correction limited [0.2885, 0.5841, 1.0, 1.0]
+  full tracking fractions trim/vector/vector-slew/lateral correction limited [0.4554, 0.6578, 1.0, 0.8706]
+  radius mean/min/max 39.425/35.867/41.079 m; nominal rotating-reference slew 1.056 m/s² vs 0.85 m/s² cap
+  brake duration 9.480 s, travel 21.154 m at initial ground speed 4.9884 m/s
+  occupied ENU bounds [(-33.148, 40.123), (-5.969, 70.303), (15.56, 45.52)]
+H3-orbit: failed at 57.888 s; 25 deg/4.5 m/s², effective 4.5000
+  last available cruise, exploratory: 9.992 s; mean speed 4.9897; RMS/p95/max {'cross': (8.0955, 11.62852, 11.99814), 'speed': (0.02586, 0.03668, 0.04052), 'altitude': (0.09098, 0.10521, 0.10709), 'heading': (0.72375, 1.08452, 1.08774)}
+  active mean/min 4.8515/3.7449 m/s; RMS/p95/max {'cross': (6.09684, 11.31869, 11.99814), 'speed': (0.35661, 1.05802, 1.25509), 'altitude': (0.12188, 0.23267, 0.33649), 'heading': (0.74481, 1.0844, 1.08774)}
+  cap fractions velocity/accel/tilt/slew: [0.0, 0.0, 0.0, 0.0] settled, [0.0, 0.0, 0.0, 0.0] accel/brake
+  mean internal/command speed 6.3333 m/s; accel demand p95 3.5392, reserve bound 4.1722, limited accel mean 3.4394 m/s²
+  realized mean/peak tilt 19.831/20.054 deg; collective mean 71.289 rad/s; settled motor API peak 71.551 rad/s, full peak fraction 16.87%; GPS accel magnitude p95 0.6727 m/s²
+  events {'altitude_acquired': 1, 'entry_acquired': 1, 'tracking_started': 1, 'failed': 1, 'hold_established': 1}; terminal speed 0.0464 m/s; braking from 48.336 s, 21.403 m horizontal displacement
+  target 5, ceiling 7, empirical equilibrium ceiling 5.4775, peak measured speed 5.0414 m/s; guard events 0
+  trim mean/p95 1.6346/1.6481 m/s; combined pre/post p95 6.8435/6.8435 m/s
+  p95 reserves velocity 0.1565 m/s, acceleration 1.0737 m/s², target tilt 5.6903 deg
+  settled fractions trim/vector/vector-slew/lateral correction limited [0.0, 0.0, 1.0, 1.0]
+  full tracking fractions trim/vector/vector-slew/lateral correction limited [0.0, 0.0, 1.0, 0.685]
+  radius mean/min/max 40.792/39.501/41.998 m; nominal rotating-reference slew 1.058 m/s² vs 0.85 m/s² cap
+  brake duration 9.552 s, travel 21.494 m at initial ground speed 5.0406 m/s
+  occupied ENU bounds [(-33.426, 11.445), (-0.336, 77.284), (15.56, 45.52)]
+H2-rectangle: complete at 400.920 s; 25 deg/4.5 m/s², effective 4.5000
+  settled: 288.696 s; mean speed 5.0000; RMS/p95/max {'cross': (0.05904, 0.09656, 0.11379), 'speed': (0.00566, 0.01197, 0.0156), 'altitude': (0.09988, 0.10828, 0.1109), 'heading': (0.30326, 0.62245, 1.00503)}
+  active mean/min 4.9928/3.9463 m/s; RMS/p95/max {'cross': (0.05783, 0.09619, 0.11379), 'speed': (0.06724, 0.01262, 1.05372), 'altitude': (0.09971, 0.10833, 0.21939), 'heading': (0.29568, 0.62009, 1.00503)}
+  cap fractions velocity/accel/tilt/slew: [0.0, 0.0, 0.0, 0.0] settled, [0.0, 0.0, 0.0, 0.0] accel/brake
+  mean internal/command speed 6.3867 m/s; accel demand p95 3.6543, reserve bound 4.1722, limited accel mean 3.4881 m/s²
+  realized mean/peak tilt 19.571/19.785 deg; collective mean 71.236 rad/s; settled motor API peak 71.501 rad/s, full peak fraction 16.87%; GPS accel magnitude p95 0.3935 m/s²
+  events {'altitude_acquired': 1, 'entry_acquired': 1, 'tracking_started': 1, 'segment_entered': 15, 'lap_completed': 2, 'mission_completed': 1, 'hold_established': 1}; terminal speed 0.0458 m/s; braking from 391.424 s, 21.083 m horizontal displacement
+  joins ±2 s: minimum speed 4.9897, RMS/p95/max {'cross': (0.06138, 0.10317, 0.11379), 'speed': (0.00483, 0.00983, 0.0152), 'altitude': (0.09877, 0.10775, 0.10826), 'heading': (0.39059, 0.91729, 1.00503)}
+  target 5, ceiling 6.5, empirical equilibrium ceiling 5.0862, peak measured speed 5.0156 m/s; guard events 0
+  trim mean/p95 1.3865/1.4587 m/s; combined pre/post p95 6.4587/6.4587 m/s
+  p95 reserves velocity 0.0413 m/s, acceleration 0.8457 m/s², target tilt 4.4889 deg
+  settled fractions trim/vector/vector-slew/lateral correction limited [0.0, 0.0, 0.0, 0.0]
+  full tracking fractions trim/vector/vector-slew/lateral correction limited [0.0, 0.0, 0.0, 0.0]
+  brake duration 9.496 s, travel 21.143 m at initial ground speed 4.9969 m/s
+  occupied ENU bounds [(-119.925, 120.076), (-100.272, 99.985), (15.56, 60.534)]
+H3-rectangle: complete at 400.920 s; 25 deg/4.5 m/s², effective 4.5000
+  settled: 288.696 s; mean speed 5.0000; RMS/p95/max {'cross': (0.05904, 0.09656, 0.11379), 'speed': (0.00566, 0.01197, 0.0156), 'altitude': (0.09988, 0.10828, 0.1109), 'heading': (0.30326, 0.62245, 1.00503)}
+  active mean/min 4.9928/3.9463 m/s; RMS/p95/max {'cross': (0.05783, 0.09619, 0.11379), 'speed': (0.06724, 0.01262, 1.05372), 'altitude': (0.09971, 0.10833, 0.21939), 'heading': (0.29568, 0.62009, 1.00503)}
+  cap fractions velocity/accel/tilt/slew: [0.0, 0.0, 0.0, 0.0] settled, [0.0, 0.0, 0.0, 0.0] accel/brake
+  mean internal/command speed 6.3867 m/s; accel demand p95 3.6543, reserve bound 4.1722, limited accel mean 3.4881 m/s²
+  realized mean/peak tilt 19.571/19.785 deg; collective mean 71.236 rad/s; settled motor API peak 71.501 rad/s, full peak fraction 16.87%; GPS accel magnitude p95 0.3935 m/s²
+  events {'altitude_acquired': 1, 'entry_acquired': 1, 'tracking_started': 1, 'segment_entered': 15, 'lap_completed': 2, 'mission_completed': 1, 'hold_established': 1}; terminal speed 0.0458 m/s; braking from 391.424 s, 21.083 m horizontal displacement
+  joins ±2 s: minimum speed 4.9897, RMS/p95/max {'cross': (0.06138, 0.10317, 0.11379), 'speed': (0.00483, 0.00983, 0.0152), 'altitude': (0.09877, 0.10775, 0.10826), 'heading': (0.39059, 0.91729, 1.00503)}
+  target 5, ceiling 7, empirical equilibrium ceiling 5.4775, peak measured speed 5.0156 m/s; guard events 0
+  trim mean/p95 1.3865/1.4587 m/s; combined pre/post p95 6.4587/6.4587 m/s
+  p95 reserves velocity 0.5413 m/s, acceleration 0.8457 m/s², target tilt 4.4889 deg
+  settled fractions trim/vector/vector-slew/lateral correction limited [0.0, 0.0, 0.0, 0.0]
+  full tracking fractions trim/vector/vector-slew/lateral correction limited [0.0, 0.0, 0.0, 0.0]
+  brake duration 9.496 s, travel 21.143 m at initial ground speed 4.9969 m/s
+  occupied ENU bounds [(-119.925, 120.076), (-100.272, 99.985), (15.56, 60.534)]
+H3-lower: complete at 82.520 s; 25 deg/4.5 m/s², effective 4.5000
+  settled: 30.424 s; mean speed 3.9963; RMS/p95/max {'cross': (0.05666, 0.08817, 0.08914), 'speed': (0.01058, 0.01822, 0.01927), 'altitude': (0.20531, 0.20898, 0.2091), 'heading': (0.39671, 0.72131, 0.72921)}
+  active mean/min 3.9576/3.0860 m/s; RMS/p95/max {'cross': (0.05883, 0.08703, 0.08914), 'speed': (0.15375, 0.3116, 0.91405), 'altitude': (0.22043, 0.32299, 0.46612), 'heading': (0.44793, 0.72318, 0.72921)}
+  cap fractions velocity/accel/tilt/slew: [0.0, 0.0, 0.0, 0.0] settled, [0.0, 0.0, 0.0, 0.0] accel/brake
+  mean internal/command speed 5.0725 m/s; accel demand p95 2.9969, reserve bound 4.1722, limited accel mean 2.7879 m/s²
+  realized mean/peak tilt 16.083/16.164 deg; collective mean 70.540 rad/s; settled motor API peak 70.779 rad/s, full peak fraction 16.87%; GPS accel magnitude p95 0.5415 m/s²
+  events {'altitude_acquired': 1, 'entry_acquired': 1, 'tracking_started': 1, 'lap_completed': 1, 'mission_completed': 1, 'hold_established': 1}; terminal speed 0.0609 m/s; braking from 74.536 s, 13.689 m horizontal displacement
+  target 4, ceiling 7, empirical equilibrium ceiling 5.4775, peak measured speed 4.0210 m/s; guard events 0
+  trim mean/p95 1.0713/1.1421 m/s; combined pre/post p95 5.1454/5.1454 m/s
+  p95 reserves velocity 1.8546 m/s, acceleration 1.5031 m/s², target tilt 8.0104 deg
+  settled fractions trim/vector/vector-slew/lateral correction limited [0.0, 0.0, 0.0, 0.0]
+  full tracking fractions trim/vector/vector-slew/lateral correction limited [0.0, 0.0, 0.0, 0.0]
+  radius mean/min/max 30.022/29.929/30.089 m; nominal rotating-reference slew 0.676 m/s² vs 0.85 m/s² cap
+  brake duration 7.984 s, travel 13.986 m at initial ground speed 3.9893 m/s
+  occupied ENU bounds [(-29.925, 30.06), (-0.336, 59.966), (15.56, 45.52)]
+cancelled: cancelled at 70.440 s; 25 deg/4.5 m/s², effective 4.5000
+  last available cruise, exploratory: 9.992 s; mean speed 4.9996; RMS/p95/max {'cross': (0.07573, 0.07573, 0.07573), 'speed': (0.00059, 0.00149, 0.00199), 'altitude': (0.09606, 0.09615, 0.09615), 'heading': (0.0034, 0.00347, 0.0035)}
+  active mean/min 4.8883/3.9344 m/s; RMS/p95/max {'cross': (0.07524, 0.07573, 0.07573), 'speed': (0.27281, 0.84649, 1.06565), 'altitude': (0.09801, 0.11819, 0.21044), 'heading': (0.02127, 0.06014, 0.0963)}
+  cap fractions velocity/accel/tilt/slew: [0.0, 0.0, 0.0, 0.0] settled, [0.0, 0.0, 0.0, 0.0] accel/brake
+  mean internal/command speed 6.4142 m/s; accel demand p95 3.5390, reserve bound 4.1722, limited accel mean 3.5390 m/s²
+  realized mean/peak tilt 19.507/19.508 deg; collective mean 71.222 rad/s; settled motor API peak 71.442 rad/s, full peak fraction 16.87%; GPS accel magnitude p95 0.0008 m/s²
+  events {'altitude_acquired': 1, 'entry_acquired': 1, 'tracking_started': 1, 'cancelled': 1, 'hold_established': 1}; terminal speed 0.0569 m/s; braking from 60.912 s, 21.155 m horizontal displacement
+  target 5, ceiling 6.5, empirical equilibrium ceiling 5.0862, peak measured speed 5.0000 m/s; guard events 0
+  trim mean/p95 1.4143/1.4143 m/s; combined pre/post p95 6.4146/6.4146 m/s
+  p95 reserves velocity 0.0854 m/s, acceleration 0.9610 m/s², target tilt 5.1605 deg
+  settled fractions trim/vector/vector-slew/lateral correction limited [0.0, 0.0, 0.0, 0.0]
+  full tracking fractions trim/vector/vector-slew/lateral correction limited [0.0, 0.0, 0.0, 0.0]
+  brake duration 9.528 s, travel 21.404 m at initial ground speed 5.0000 m/s
+  occupied ENU bounds [(-0.151, 3.319), (-20.37, 117.123), (15.56, 45.539)]

@@ -38,6 +38,7 @@ from webot_package.traj_request_manager import (
     TrajRequestManager,
 )
 from webot_package.unified_position_control import (
+    A_MAX_XY,
     HOVER_OMEGA,
     TRAJ_A_MAX,
     TRAJ_J_MAX,
@@ -315,9 +316,16 @@ def saturate_attitude_setpoint(angle_rad, limit_rad=None):
 
 
 class MavicDriver:
-    def init(self, webots_node, properties):
+    def init(self, webots_node, properties, *, tick_reference=None, native_unified=False,
+             authority_sink=None, horizontal_authority=None):
         self.__robot = webots_node.robot
         self.__timestep = int(self.__robot.getBasicTimeStep())
+        self._tick_reference = tick_reference
+        self._native_unified = native_unified
+        self._authority_sink = authority_sink
+        if horizontal_authority is not None and tick_reference is None:
+            raise ValueError("experimental authority requires a native tick reference")
+        self._horizontal_authority = horizontal_authority
 
         # Sensors
         self.__gps = self.__robot.getDevice('gps')
@@ -397,6 +405,17 @@ class MavicDriver:
         self._traj_profile_ok = True
         self._traj_profile_msg = "default R5a"
 
+        if tick_reference is not None:
+            # Native experiment owns the velocity branch. Never create ROS command
+            # ingress, keyboard/mission services or diagnostic mode switches.
+            global K_VERTICAL_THRUST
+            K_VERTICAL_THRUST = HOVER_OMEGA
+            self.__land = False
+            self.logger_lc = Logger('logfile_lc.csv')
+            for sensor in (self.__gps, self.__imu, self.__gyro):
+                sensor.enable(self.__timestep)
+            return
+
         # ROS interface
         rclpy.init(args=None)
         self.__node = rclpy.create_node('mavic_driver')
@@ -432,13 +451,10 @@ class MavicDriver:
         self._pub_traj_status = self.__node.create_publisher(
             UnifiedTrajectoryStatus, "unified_trajectory_status", 10
         )
-    
         self.__land = False
-        
-        # log file
         self.logger_lc = Logger('logfile_lc.csv')
         self.logger_eh = Logger_h('logfile_eh.csv')
-        
+
     def __service_callback(self, request, response):
         global K_VERTICAL_THRUST
         cmd = request.cmd
@@ -830,7 +846,11 @@ class MavicDriver:
         self.__SLAM_robot_state = Robotstate
 
     def step(self):
-        rclpy.spin_once(self.__node, timeout_sec=0)
+        if self._tick_reference is None:
+            rclpy.spin_once(self.__node, timeout_sec=0)
+        else:
+            # Clear the prior reference before sampling on every physics boundary.
+            self.__target_twist = Twist()
 
         velocity_x = 0.0
         velocity_y = 0.0
@@ -887,19 +907,34 @@ class MavicDriver:
             v_enu = (float(gps_vx), float(gps_vy), float(gps_vz))
             vz = float(gps_vz)
         except Exception:
-            v_enu = (0.0, 0.0, 0.0)
+            v_enu = (0.0 if self._tick_reference is None else float("nan"),) * 3
             vz = 0.0
+
+        if self._tick_reference is not None:
+            native_reference = self._tick_reference(
+                self.__robot.getTime(), (self.gps_x, self.gps_y, gps_z),
+                v_enu, (roll, pitch, yaw), twist_yaw,
+            )
+            if not self._native_unified:
+                self.__target_twist = native_reference
+
+        authority = self._horizontal_authority
+        tilt_limit = authority.tilt_rad if authority else K_TILT_MAX
+        accel_limit = authority.accel_mps2 if authority else K_ACCEL_XY_MAX
 
         # ---------------------------------------------------------------
         # CTRL-R4b/R4c: exclusive unified ENU cascade (+ optional traj FF).
         # Disables legacy climb/hold, cmd_vel S3, and diagnostic att/accel.
         # ---------------------------------------------------------------
-        if self._unified_mode and not self.__land:
+        if (self._unified_mode or self._native_unified) and not self.__land:
             p_enu = (float(self.gps_x), float(self.gps_y), float(gps_z))
             # Sample active trajectory in simulation time.
             v_d = (0.0, 0.0, 0.0)
             a_d = (0.0, 0.0, 0.0)
             p_ref = self._unified_p_d
+            if self._native_unified:
+                p_ref, v_d, a_d = (native_reference.position, native_reference.velocity,
+                                     native_reference.acceleration)
             if self._traj is not None and self._traj_t0 is not None:
                 t_el = float(self.__robot.getTime()) - self._traj_t0
                 if t_el < 0.0:
@@ -951,8 +986,10 @@ class MavicDriver:
                     p_ref, p_enu, v_enu, roll, pitch, v_d=v_d, a_d=a_d,
                     v_max_xy=self._tracker_v_max_xy,
                     v_max_z=self._tracker_v_max_z,
+                    a_max_xy=authority.accel_mps2 if authority else A_MAX_XY,
                 )
-                roll_cmd, pitch_cmd = accel_to_attitude(a_sp[0], a_sp[1], yaw)
+                roll_cmd, pitch_cmd = accel_to_attitude(a_sp[0], a_sp[1], yaw,
+                                                        tilt_max=tilt_limit, accel_max=accel_limit)
             if abs(roll) > K_ATT_SAFE or abs(pitch) > K_ATT_SAFE:
                 roll_cmd = 0.0
                 pitch_cmd = 0.0
@@ -976,6 +1013,9 @@ class MavicDriver:
                 K_ATT_MIXER_LIMIT,
             )
             yaw_ref = 0.0
+            if self._native_unified:
+                from .multirotor_guidance import wrap
+                yaw_ref = clamp(1.2 * wrap(native_reference.heading - yaw), -0.6, 0.6)
             yaw_input = K_YAW_P * (yaw_ref - twist_yaw)
             # Collective already includes tilt compensation — do not re-apply
             # collective_tilt_compensation (would double-count cosine).
@@ -989,6 +1029,14 @@ class MavicDriver:
             self.__propellers[1].setVelocity(m2)
             self.__propellers[2].setVelocity(m3)
             self.__propellers[3].setVelocity(-m4)
+            if self._authority_sink is not None:
+                self._authority_sink(
+                    v_sp=_v_sp, accel_limited=a_sp, collective_limited=self._unified_sat,
+                    attitude_target=(roll_cmd, pitch_cmd), attitude_slewed=(self._roll_d, self._pitch_d),
+                    collective=collective, motors=(-m1, m2, m3, -m4),
+                    motor_max=[motor.getMaxVelocity() for motor in self.__propellers],
+                    yaw_command=yaw_ref,
+                )
             if vertical > 1:
                 self.logger_lc.log(
                     self._unified_p_d[0], self.gps_x,
@@ -1088,11 +1136,13 @@ class MavicDriver:
             # v_d = 0 still runs the loop (brake toward measured v = 0).
             v_dx = self.__target_twist.linear.x
             v_dy = self.__target_twist.linear.y
-            a_bx, a_by = velocity_to_accel(v_dx, v_dy, velocity_x, velocity_y)
+            a_bx, a_by = velocity_to_accel(v_dx, v_dy, velocity_x, velocity_y,
+                                               accel_max=accel_limit)
             a_e, a_n = body_accel_to_enu(a_bx, a_by, yaw)
             self._a_e_cmd = a_e
             self._a_n_cmd = a_n
-            roll_cmd, pitch_cmd = accel_to_attitude(a_e, a_n, yaw)
+            roll_cmd, pitch_cmd = accel_to_attitude(a_e, a_n, yaw,
+                                                    tilt_max=tilt_limit, accel_max=accel_limit)
             self._roll_d_cmd = roll_cmd
             self._pitch_d_cmd = pitch_cmd
         # Safety: if already heavily tilted, drive setpoints to level.
@@ -1140,6 +1190,15 @@ class MavicDriver:
         self.__propellers[1].setVelocity(m2)
         self.__propellers[2].setVelocity(m3)
         self.__propellers[3].setVelocity(-m4)
+
+        if self._authority_sink is not None:
+            self._authority_sink(
+                accel_limited=(a_e, a_n), attitude_target=(roll_cmd, pitch_cmd),
+                attitude_slewed=(roll_d, pitch_d), collective=collective,
+                motors=(-m1, m2, m3, -m4),
+                motor_max=[motor.getMaxVelocity() for motor in self.__propellers],
+                yaw_command=yaw_ref,
+            )
 
         # log out
         if self.__land == False and vertical > 1:

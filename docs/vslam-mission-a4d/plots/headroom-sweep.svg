@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 250">
+<rect width="800" height="250" fill="white"/>
+<g font-family="sans-serif" fill="#203142"><text x="22" y="29" font-size="20">E3 · 5 m/s requested Webots North flight</text>
+<text x="65" y="65" font-size="14">Reference ceiling (m/s) / measured or empirical speed (m/s)</text>
+<rect x="65" y="76" width="705" height="132" fill="#f5f8fa"/>
+<text x="65" y="223" font-size="11">5.5 → 7</text>
+<text x="3" y="88" font-size="11">5.48</text>
+<text x="3" y="208" font-size="11">4.29</text>
+<polyline points="65.00,208.00 300.00,164.73 535.00,128.86 770.00,128.86" stroke="#087e8b" fill="none" stroke-width="1.7"/>
+<text x="250" y="223" font-size="11" fill="#087e8b">Measured</text>
+<polyline points="65.00,205.93 300.00,162.62 535.00,119.31 770.00,76.00" stroke="#c64c22" fill="none" stroke-width="1.7" stroke-dasharray="5 3"/>
+<text x="400" y="223" font-size="11" fill="#c64c22">Empirical ceiling</text>
+<polyline points="65.00,128.86 300.00,128.86 535.00,128.86 770.00,128.86" stroke="#6246a8" fill="none" stroke-width="1.7" stroke-dasharray="5 3"/>
+<text x="550" y="223" font-size="11" fill="#6246a8">Mission target</text>
+</g></svg>

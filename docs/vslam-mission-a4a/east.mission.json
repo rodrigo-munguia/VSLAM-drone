@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "id": "east",
+  "frame": {
+    "registration": "earth-aerial",
+    "altitude": "world_up"
+  },
+  "items": [
+    {
+      "id": "east",
+      "type": "line",
+      "from": [
+        -20,
+        3,
+        45
+      ],
+      "to": [
+        100,
+        3,
+        45
+      ]
+    }
+  ]
+}

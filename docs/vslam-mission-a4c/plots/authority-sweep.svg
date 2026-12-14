@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450">
+<rect width="800" height="450" fill="white"/>
+<g font-family="sans-serif" fill="#203142"><text x="22" y="29" font-size="20">Northbound straight flight · Webots</text>
+<text x="65" y="65" font-size="14">Configured tilt (deg) vs realized steady ground speed (m/s)</text>
+<rect x="65" y="76" width="705" height="132" fill="#f5f8fa"/>
+<text x="65" y="223" font-size="11">12 → 30</text>
+<text x="3" y="88" font-size="11">4.29</text>
+<text x="3" y="208" font-size="11">2.91</text>
+<polyline points="65.00,208.00 182.50,151.22 378.33,151.22 574.17,151.22 770.00,151.22" stroke="#087e8b" fill="none" stroke-width="1.7"/>
+<text x="250" y="223" font-size="11" fill="#087e8b">4 m/s target</text>
+<polyline points="65.00,208.00 182.50,150.61 378.33,76.00 574.17,76.00 770.00,76.00" stroke="#c64c22" fill="none" stroke-width="1.7" stroke-dasharray="5 3"/>
+<text x="400" y="223" font-size="11" fill="#c64c22">5 m/s target</text>
+<text x="65" y="265" font-size="14">Effective acceleration (m/s²) vs realized steady ground speed (m/s)</text>
+<rect x="65" y="276" width="705" height="132" fill="#f5f8fa"/>
+<text x="65" y="423" font-size="11">2.09 → 5.5</text>
+<text x="3" y="288" font-size="11">4.29</text>
+<text x="3" y="408" font-size="11">2.91</text>
+<polyline points="65.00,408.00 150.64,351.22 357.09,351.22 563.55,351.22 770.00,351.22" stroke="#087e8b" fill="none" stroke-width="1.7"/>
+<text x="250" y="423" font-size="11" fill="#087e8b">4 m/s target</text>
+<polyline points="65.00,408.00 150.64,350.61 357.09,276.00 563.55,276.00 770.00,276.00" stroke="#c64c22" fill="none" stroke-width="1.7" stroke-dasharray="5 3"/>
+<text x="400" y="423" font-size="11" fill="#c64c22">5 m/s target</text>
+</g></svg>

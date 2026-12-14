@@ -175,6 +175,8 @@ def unified_step(
     a_d: Sequence[float] = (0.0, 0.0, 0.0),
     v_max_xy: float = V_MAX_XY,
     v_max_z: float = V_MAX_Z,
+    *,
+    a_max_xy: float = A_MAX_XY,
 ) -> Tuple[Vec3, Vec3, Vec3, float, bool]:
     """One cascade step (hold: v_d=a_d=0; traj: feedforward once).
 
@@ -186,7 +188,7 @@ def unified_step(
     v_sp = position_to_velocity_sp(
         e, v_d=v_d, v_max_xy=v_max_xy, v_max_z=v_max_z
     )
-    a_sp = velocity_to_accel_sp(v_sp, v, a_d=a_d)
+    a_sp = velocity_to_accel_sp(v_sp, v, a_d=a_d, a_max_xy=a_max_xy)
     f_d = desired_force(a_sp)
     omega, _thrust, sat = force_to_collective_omega(f_d, roll, pitch)
     return v_sp, a_sp, f_d, omega, sat

@@ -1,0 +1,72 @@
+east-v: complete at 83.368 s; directed final gate
+  cruise 38.152–76.856 s; speed mean 2.9999 m/s settled, 2.9670 m/s full; full min 2.3916 m/s
+  settled RMS/p95/max: XTE (0.00126, 0.00126, 0.00128), speed (0.00039, 0.00099, 0.00223), altitude (0.37171, 0.37171, 0.37176), heading (0.00334, 0.00337, 0.00342)
+  full cruise RMS/p95/max: XTE (0.00133, 0.00189, 0.00222), speed (0.10684, 0.27957, 0.60835)
+  settled raw accel >2.5 0.0%, tilt bound demand 0.0%; attitude slew active 0.0%
+  realized tilt mean/peak 12.000/12.109 deg; peak API motor target 98.197 rad/s (17.05% of rating); events {'altitude_acquired': 1, 'entry_acquired': 1, 'tracking_started': 1, 'mission_completed': 1, 'hold_established': 1}
+  GPS-derived horizontal acceleration magnitude RMS/p95/max (0.00021, 0.00055, 0.00123) m/s² (0.16 s difference)
+east-u: complete at 97.888 s; physical terminal capture
+  cruise 54.784–89.480 s; speed mean 2.9828 m/s settled, 2.9580 m/s full; full min 2.7142 m/s
+  settled RMS/p95/max: XTE (0.00308, 0.00327, 0.00339), speed (0.01728, 0.0205, 0.02308), altitude (0.08787, 0.08787, 0.08788), heading (0.00339, 0.00368, 0.00394)
+  full cruise RMS/p95/max: XTE (0.00408, 0.00662, 0.01232), speed (0.07242, 0.22657, 0.28582)
+  settled raw accel >2.5 0.0%, tilt bound demand 0.0%; attitude slew active 0.0%
+  realized tilt mean/peak 11.935/11.936 deg; peak API motor target 97.480 rad/s (16.92% of rating); events {'takeoff': 1, 'acquire': 1, 'accelerate': 1, 'tracking': 1, 'braking': 1, 'terminal_hold': 1, 'mission_completed': 1}
+  full cruise lead (2.01999, 2.08025, 2.08025), position (2.02191, 2.08211, 2.08211), settled velocity-vector (0.01728, 0.0205, 0.02308)
+  feedforward max 0.0000 m/s²; collective-limit hits 0
+  discrete reference derivative max 2.11e-12 m/s / 0 m/s²; committed final 120.000, last scheduled 120.000 m
+  GPS-derived horizontal acceleration magnitude RMS/p95/max (0.00057, 0.00155, 0.00258) m/s² (0.16 s difference)
+north-v: complete at 84.544 s; directed final gate
+  cruise 38.640–77.256 s; speed mean 2.9130 m/s settled, 2.9028 m/s full; full min 2.6431 m/s
+  settled RMS/p95/max: XTE (0.14166, 0.1417, 0.14179), speed (1.087, 1.08709, 1.08726), altitude (0.42361, 0.42361, 0.42361), heading (0.00333, 0.00333, 0.00333)
+  full cruise RMS/p95/max: XTE (0.14087, 0.14512, 0.14732), speed (1.09779, 1.15863, 1.35693)
+  settled raw accel >2.5 100.0%, tilt bound demand 100.0%; attitude slew active 0.0%
+  realized tilt mean/peak 11.662/11.662 deg; peak API motor target 97.155 rad/s (16.87% of rating); events {'altitude_acquired': 1, 'entry_acquired': 1, 'tracking_started': 1, 'mission_completed': 1, 'hold_established': 1}
+  GPS-derived horizontal acceleration magnitude RMS/p95/max (3e-05, 7e-05, 0.0002) m/s² (0.16 s difference)
+north-u: failed at 72.640 s; tracking lead or projection corridor exceeded
+  cruise 55.168–65.488 s; speed mean 2.9149 m/s settled, 2.8962 m/s full; full min 2.7798 m/s
+  settled RMS/p95/max: XTE (0.57963, 0.58353, 0.58396), speed (1.08509, 1.0851, 1.0851), altitude (0.02124, 0.02124, 0.02124), heading (0.00345, 0.00346, 0.00346)
+  full cruise RMS/p95/max: XTE (0.44287, 0.57005, 0.58396), speed (1.10419, 1.17959, 1.22015)
+  settled raw accel >2.5 100.0%, tilt bound demand 100.0%; attitude slew active 0.0%
+  realized tilt mean/peak 11.670/11.673 deg; peak API motor target 96.433 rad/s (16.74% of rating); events {'takeoff': 1, 'acquire': 1, 'accelerate': 1, 'tracking': 1, 'abort_braking': 1, 'hold_established': 1}
+  full cruise lead (9.98402, 14.44528, 14.99262), position (9.99386, 14.45654, 15.004), settled velocity-vector (1.08555, 1.08556, 1.08556)
+  feedforward max 0.0000 m/s²; collective-limit hits 0
+  discrete reference derivative max 2.22e-12 m/s / 0 m/s²; committed final 40.449, last scheduled 55.450 m
+  GPS-derived horizontal acceleration magnitude RMS/p95/max (0.00018, 0.00019, 0.00019) m/s² (0.16 s difference)
+left30-v: complete at 97.840 s; directed final gate
+  cruise 27.904–91.296 s; speed mean 2.9028 m/s settled, 2.8975 m/s full; full min 2.2583 m/s
+  settled RMS/p95/max: XTE (0.11749, 0.238, 0.24656), speed (0.16389, 0.25602, 0.25751), altitude (0.23684, 0.24461, 0.24476), heading (0.19998, 0.31702, 0.32367)
+  full cruise RMS/p95/max: XTE (0.10861, 0.2349, 0.24656), speed (0.17312, 0.25719, 0.74165)
+  settled raw accel >2.5 78.2%, tilt bound demand 89.6%; attitude slew active 0.0%
+  realized tilt mean/peak 11.736/12.890 deg; peak API motor target 98.197 rad/s (17.05% of rating); events {'altitude_acquired': 1, 'entry_acquired': 1, 'tracking_started': 1, 'lap_completed': 1, 'mission_completed': 1, 'hold_established': 1}
+  GPS-derived horizontal acceleration magnitude RMS/p95/max (0.28399, 0.33553, 0.34259) m/s² (0.16 s difference)
+left30-u: complete at 105.936 s; physical terminal capture
+  cruise 39.560–97.088 s; speed mean 2.8801 m/s settled, 2.8799 m/s full; full min 2.7197 m/s
+  settled RMS/p95/max: XTE (0.86798, 1.391, 1.39929), speed (0.16961, 0.25815, 0.25944), altitude (0.04185, 0.08737, 0.08746), heading (0.21088, 0.32343, 0.32888)
+  full cruise RMS/p95/max: XTE (0.79389, 1.38724, 1.39929), speed (0.16474, 0.25776, 0.28029)
+  settled raw accel >2.5 80.6%, tilt bound demand 93.2%; attitude slew active 0.0%
+  realized tilt mean/peak 11.673/12.872 deg; peak API motor target 97.480 rad/s (16.92% of rating); events {'takeoff': 1, 'acquire': 1, 'accelerate': 1, 'tracking': 1, 'braking': 1, 'terminal_hold': 1, 'mission_completed': 1, 'lap_completed': 1}
+  full cruise lead (3.88507, 5.56272, 5.58519), position (4.03932, 5.85425, 5.87985), settled velocity-vector (0.44452, 0.56042, 0.56232)
+  feedforward max 0.3000 m/s²; collective-limit hits 0
+  discrete reference derivative max 3.2e-07 m/s / 3.2e-08 m/s²; committed final 188.496, last scheduled 188.496 m
+  GPS-derived horizontal acceleration magnitude RMS/p95/max (0.28536, 0.33552, 0.34793) m/s² (0.16 s difference)
+right30-u: complete at 97.784 s; physical terminal capture
+  cruise 41.328–81.384 s; speed mean 3.0456 m/s settled, 2.9717 m/s full; full min 2.6218 m/s
+  settled RMS/p95/max: XTE (6.8575, 7.96734, 7.98001), speed (0.95896, 1.1163, 1.15238), altitude (0.04011, 0.05091, 0.05103), heading (0.25795, 0.42686, 0.43202)
+  full cruise RMS/p95/max: XTE (6.02254, 7.95756, 7.98001), speed (1.03975, 1.30272, 1.37825)
+  settled raw accel >2.5 100.0%, tilt bound demand 100.0%; attitude slew active 0.0%
+  realized tilt mean/peak 12.382/12.854 deg; peak API motor target 96.433 rad/s (16.74% of rating); events {'takeoff': 1, 'acquire': 1, 'accelerate': 1, 'tracking': 1, 'braking': 1, 'terminal_hold': 1, 'mission_completed': 1, 'lap_completed': 1}
+  full cruise lead (11.56892, 13.37631, 13.40957), position (14.72651, 17.1804, 17.21344), settled velocity-vector (2.05734, 2.17603, 2.17675)
+  feedforward max 0.5333 m/s²; collective-limit hits 0
+  discrete reference derivative max 7.59e-07 m/s / 1.01e-07 m/s²; committed final 188.496, last scheduled 188.496 m
+  GPS-derived horizontal acceleration magnitude RMS/p95/max (0.38794, 0.42573, 0.42597) m/s² (0.16 s difference)
+east-realtime: complete at 97.888 s; physical terminal capture
+  cruise 54.784–89.480 s; speed mean 2.9828 m/s settled, 2.9580 m/s full; full min 2.7142 m/s
+  settled RMS/p95/max: XTE (0.00308, 0.00327, 0.00339), speed (0.01728, 0.0205, 0.02308), altitude (0.08787, 0.08787, 0.08788), heading (0.00339, 0.00368, 0.00394)
+  full cruise RMS/p95/max: XTE (0.00408, 0.00662, 0.01232), speed (0.07242, 0.22657, 0.28582)
+  settled raw accel >2.5 0.0%, tilt bound demand 0.0%; attitude slew active 0.0%
+  realized tilt mean/peak 11.935/11.936 deg; peak API motor target 97.480 rad/s (16.92% of rating); events {'takeoff': 1, 'acquire': 1, 'accelerate': 1, 'tracking': 1, 'braking': 1, 'terminal_hold': 1, 'mission_completed': 1}
+  full cruise lead (2.01999, 2.08025, 2.08025), position (2.02191, 2.08211, 2.08211), settled velocity-vector (0.01728, 0.0205, 0.02308)
+  feedforward max 0.0000 m/s²; collective-limit hits 0
+  discrete reference derivative max 2.11e-12 m/s / 0 m/s²; committed final 120.000, last scheduled 120.000 m
+  GPS-derived horizontal acceleration magnitude RMS/p95/max (0.00057, 0.00155, 0.00258) m/s² (0.16 s difference)
+  repeat: samples 12236/12236, peak sequence-aligned position delta 0 m

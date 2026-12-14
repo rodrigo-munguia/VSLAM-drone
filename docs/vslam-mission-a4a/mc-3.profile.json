@@ -1,0 +1,19 @@
+{
+  "profile_version": 1,
+  "id": "mc-a4a-3",
+  "platform": "multirotor",
+  "guidance": "continuous_holonomic",
+  "heading": {
+    "type": "fixed",
+    "heading_deg": 25
+  },
+  "speed": {
+    "kind": "ground_horizontal",
+    "target_mps": 3,
+    "max_mps": 4.5
+  },
+  "navigation_source": "simulator",
+  "entry": "first_tangent",
+  "terminal": "end_simulation",
+  "cancel": "brake_to_hold"
+}
