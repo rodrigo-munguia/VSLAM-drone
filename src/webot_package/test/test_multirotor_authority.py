@@ -1,6 +1,6 @@
 """Native authority validation, propagation and default compatibility."""
 
-from math import hypot, radians, tan
+from math import cos, hypot, radians, sqrt, tan
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -56,6 +56,53 @@ class AuthorityTests(unittest.TestCase):
                                             accel_max=authority.accel_mps2)
             self.assertAlmostEqual(roll, 0)
             self.assertAlmostEqual(9.81*tan(pitch), authority.effective(9.81))
+
+    def test_collective_compensation_limits_and_combined_tilt(self):
+        from webot_package.webot_robot_driver import collective_tilt_compensation
+
+        limit = HorizontalAuthority(25, 4.5).tilt_rad
+        for tilt in (0, 10, 12, 19.5, 25, 28):
+            angle = radians(tilt)
+            with self.subTest(tilt=tilt):
+                baseline = collective_tilt_compensation(angle, 0)
+                experimental = collective_tilt_compensation(angle, 0, tilt_max=limit)
+                self.assertAlmostEqual(baseline, 1 / sqrt(cos(radians(min(12, tilt)))))
+                self.assertAlmostEqual(experimental, 1 / sqrt(cos(radians(min(25, tilt)))))
+                if tilt <= 12:
+                    self.assertEqual(baseline, experimental)
+        roll, pitch = radians(11), radians(17)
+        self.assertAlmostEqual(collective_tilt_compensation(roll, pitch, limit),
+                               1 / sqrt(cos(roll) * cos(pitch)))
+        self.assertAlmostEqual(collective_tilt_compensation(limit - 1e-10, 0, limit),
+                               collective_tilt_compensation(limit + 1e-10, 0, limit))
+
+    def test_native_collective_call_and_diagnostics_share_resolved_bound(self):
+        from geometry_msgs.msg import Twist
+        from webot_package import webot_robot_driver as driver
+
+        for authority in (None, HorizontalAuthority(), HorizontalAuthority(20, 3.5),
+                          HorizontalAuthority(25, 4.5)):
+            with self.subTest(authority=authority):
+                robot = Mock()
+                robot.getBasicTimeStep.return_value = 8
+                robot.getTime.return_value = 0.008
+                devices = {name: Mock() for name in ("inertial unit", "gps", "gyro")}
+                devices["inertial unit"].getRollPitchYaw.return_value = radians(11), radians(17), 0
+                devices["gps"].getValues.return_value = 0, 0, 45
+                devices["gps"].getSpeedVector.return_value = 0, 0, 0
+                devices["gyro"].getValues.return_value = 0, 0, 0
+                robot.getDevice.side_effect = lambda name: devices.setdefault(name, Mock())
+                mavic, sink = driver.MavicDriver(), Mock()
+                with patch.object(driver, "Logger"), patch.object(driver, "K_VERTICAL_THRUST", 0):
+                    mavic.init(SimpleNamespace(robot=robot), {}, tick_reference=Mock(return_value=Twist()),
+                               horizontal_authority=authority, altitude_sink=sink)
+                    mavic.step()
+                values = sink.call_args.kwargs
+                bound = authority.tilt_rad if authority else radians(12)
+                self.assertEqual(values["compensation_limit_rad"], bound)
+                expected = 1 / sqrt(max(cos(radians(11)) * cos(radians(17)), cos(bound)))
+                self.assertAlmostEqual(values["tilt_compensation"], expected)
+                self.assertAlmostEqual(values["collective_target"], values["uncompensated_collective"] * expected)
 
     def test_authority_requires_native_ownership(self):
         from webot_package import webot_robot_driver as driver

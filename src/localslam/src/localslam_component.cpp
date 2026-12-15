@@ -22,6 +22,7 @@
 #include "opencv_thread_config.hpp"
 #include "historical_orientation.hpp"
 #include "historical_external_xy.hpp"
+#include "historical_external_velocity.hpp"
 #include "external_xy_frame.hpp"
 
 #include <chrono>
@@ -90,7 +91,7 @@ EKFslam::EKFslam(const rclcpp::NodeOptions & options)
     hist_cfg.capacity = 512;
     attitude_history_buffer_.set_config(hist_cfg);
     ExternalXyHistoryBufferConfig xy_cfg;
-    xy_cfg.retention_s = 3.0;
+    xy_cfg.retention_s = HistoricalExternalVelocity::window_s;
     xy_cfg.capacity = 128;
     external_xy_history_buffer_.set_config(xy_cfg);
   }
@@ -177,6 +178,9 @@ EKFslam::EKFslam(const rclcpp::NodeOptions & options)
     this->get_logger(),
     "Mode2 handover service: ~/handover (std_srvs/Trigger)");
 
+  if (declare_parameter<bool>("Publish_visual_tracks", false)) {
+    pub_image_tracks_ = create_publisher<geometry_msgs::msg::PolygonStamped>("~/image_tracks", 10);
+  }
   pub_lslam_data_ = create_publisher<interfaces::msg::Lslam>("lslam_data_topic", 10);
   pub_kf_ = create_publisher<interfaces::msg::Kf>("Kf_topic", 10);
   pub_kf_cl_ = create_publisher<interfaces::msg::Kf>("Kf_cl_topic", 10);
@@ -587,6 +591,24 @@ void EKFslam::publish_visual_outputs_if_available(EKF & ekf)
   }
   pub_lslam_Data(lslam_data);
   pub_landmarks_from_lslam(lslam_data);
+  const auto stamp = ekf.visual_image_stamp();
+  if (pub_image_tracks_ && stamp.valid) {
+    geometry_msgs::msg::PolygonStamped tracks;
+    tracks.header.stamp = rclcpp::Time(stamp.ns);
+    tracks.header.frame_id = PAR.Camera_info_expected_frame_id;
+    const auto append = [&tracks](const auto & points, float kind) {
+      for (const auto & point : points) {
+        geometry_msgs::msg::Point32 pixel;
+        pixel.x = point.x;
+        pixel.y = point.y;
+        pixel.z = kind;
+        tracks.polygon.points.push_back(pixel);
+      }
+    };
+    append(lslam_data.matched_img_feats, 0.0f);
+    append(lslam_data.matched_img_anchors, 1.0f);
+    pub_image_tracks_->publish(tracks);
+  }
 }
 
 void EKFslam::publish_keyframes_if_generated(EKF & ekf)
@@ -1648,7 +1670,7 @@ bool EKFslam::initialization_mode_uses_external_xy_history() const
 void EKFslam::maybe_record_external_xy_history(
   double x_n, double y_n, int64_t time_ns)
 {
-  if (!initialization_mode_uses_external_xy_history()) {
+  if (!initialization_mode_uses_attitude_history()) {
     return;
   }
   ExternalXyHistorySample s;
@@ -1766,7 +1788,31 @@ bool EKFslam::try_historical_c1_system_init(::EKF & ekf, DATA & heading_dat)
   if (time_diag::enabled()) {
     time_diag::record_ekf_loop_step(false, dat.data_type.c_str());
   }
-  ekf.system_init_c1_orientation(dat, est.roll, est.pitch, est.yaw);
+  const auto velocity = estimate_external_velocity(
+    external_xy_history_buffer_.snapshot(), est.t0_ns,
+    static_cast<std::size_t>(PAR.Initialization_xy_history_min_samples),
+    PAR.Initialization_xy_max_age_s);
+  ekf.system_init_c1_orientation(
+    dat, est.roll, est.pitch, est.yaw, velocity.enu[0], velocity.enu[1]);
+  arma::vec::fixed<13> state;
+  arma::mat::fixed<13, 13> covariance;
+  ekf.copy_robot_state_and_cov(state, covariance);
+  RCLCPP_INFO(
+    get_logger(),
+    "Historical velocity init mode=%s t0_ns=%lld source=%s fallback=%s "
+    "window_s=%.1f span_s=%.3f n=%zu oldest_ns=%lld newest_ns=%lld age_s=%.3f "
+    "residual_rms_m=(%.6f,%.6f) slope_std_mps=(%.6f,%.6f) enu_mps=(%.6f,%.6f,0) "
+    "origin_internal_m=(%.6f,%.6f,%.6f) velocity_cov_diag=(%.6g,%.6g,%.6g) "
+    "internal_body_mps=(%.6f,%.6f,%.6f) public_body_mps=(%.6f,%.6f,%.6f)",
+    PAR.Initialization_mode.c_str(), static_cast<long long>(est.t0_ns),
+    velocity.fallback ? "zero_velocity_fallback" : "historical_external_xy",
+    velocity.fallback ? velocity.fallback : "none",
+    HistoricalExternalVelocity::window_s, velocity.span_s, velocity.count,
+    static_cast<long long>(velocity.oldest_ns), static_cast<long long>(velocity.newest_ns),
+    velocity.age_s, velocity.residual_rms[0], velocity.residual_rms[1],
+    velocity.slope_std[0], velocity.slope_std[1], velocity.enu[0], velocity.enu[1],
+    state(7), state(8), state(9), covariance(10,10), covariance(11,11), covariance(12,12),
+    state(10), state(11), state(12), state(10), -state(11), -state(12));
   heading_dat = dat;
 
   RCLCPP_INFO(

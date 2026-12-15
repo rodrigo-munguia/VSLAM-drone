@@ -1,0 +1,429 @@
+Control comparison fixed
+  C0 67.504–70.808 s n=414 | signed altitude bias -0.53074 m; RMS/p95/max (0.53078, 0.53561, 0.53564) | target 45.000 m | actual altitude 44.4644–44.4934 m
+    world ref 45.25053–45.25053 m; mean hold error +0.78127 m | raw/limited mean +0.42459/+0.42459 m/s; blocked 100.00%; updates 0 | Vz RMS/p95/max (0.01672, 0.04243, 0.05251) | h-accel RMS/p95/max (0.03808, 0.05018, 0.05033) | Vz acceleration RMS/p95/max (0.02623, 0.05973, 0.06632)
+    measured tilt mean 19.415°; applied bound 12°; factor mean 1.011109 | mean uncompensated/compensated collective 70.464/71.247 rad/s | peak motor request 71.483 rad/s
+  C1 67.512–70.816 s n=414 | signed altitude bias -0.01106 m; RMS/p95/max (0.01106, 0.0111, 0.0111) | target 45.000 m | actual altitude 44.9889–44.9890 m
+    world ref 45.24805–45.24805 m; mean hold error +0.25911 m | raw/limited mean +0.00885/+0.00885 m/s; blocked 100.00%; updates 0 | Vz RMS/p95/max (6e-05, 8e-05, 0.00012) | h-accel RMS/p95/max (0.04665, 0.06663, 0.06683) | Vz acceleration RMS/p95/max (8e-05, 0.00017, 0.0003)
+    measured tilt mean 19.459°; applied bound 25°; factor mean 1.029847 | mean uncompensated/compensated collective 69.148/71.212 rad/s | peak motor request 71.445 rad/s
+Control comparison tangent
+  C0 76.096–79.256 s n=396 | signed altitude bias -0.52907 m; RMS/p95/max (0.52912, 0.53412, 0.53414) | target 45.000 m | actual altitude 44.4659–44.4951 m
+    world ref 45.25066–45.25066 m; mean hold error +0.77973 m | raw/limited mean +0.42326/+0.42326 m/s; blocked 100.00%; updates 0 | Vz RMS/p95/max (0.01626, 0.0398, 0.04791) | h-accel RMS/p95/max (0.03696, 0.04797, 0.0481) | Vz acceleration RMS/p95/max (0.02332, 0.05088, 0.05589)
+    measured tilt mean 19.426°; applied bound 12°; factor mean 1.011109 | mean uncompensated/compensated collective 70.461/71.244 rad/s | peak motor request 71.473 rad/s
+  C1 76.096–79.256 s n=396 | signed altitude bias -0.00964 m; RMS/p95/max (0.00964, 0.00967, 0.00968) | target 45.000 m | actual altitude 44.9903–44.9905 m
+    world ref 45.24930–45.24930 m; mean hold error +0.25894 m | raw/limited mean +0.00771/+0.00771 m/s; blocked 100.00%; updates 0 | Vz RMS/p95/max (8e-05, 0.00016, 0.00016) | h-accel RMS/p95/max (0.04513, 0.06461, 0.06478) | Vz acceleration RMS/p95/max (0.0002, 0.00039, 0.00073)
+    measured tilt mean 19.465°; applied bound 25°; factor mean 1.029865 | mean uncompensated/compensated collective 69.147/71.213 rad/s | peak motor request 71.445 rad/s
+Control comparison hold-resume
+  C0 77.864–85.680 s n=978 | signed altitude bias -0.51937 m; RMS/p95/max (0.51939, 0.5275, 0.52765) | target 45.000 m | actual altitude 44.4724–44.5020 m
+    world ref 45.25858–45.25858 m; mean hold error +0.77795 m | raw/limited mean +0.41549/+0.41549 m/s; blocked 100.00%; updates 0 | Vz RMS/p95/max (0.01118, 0.03076, 0.05308) | h-accel RMS/p95/max (0.0251, 0.04941, 0.05025) | Vz acceleration RMS/p95/max (0.0172, 0.04944, 0.06642)
+    measured tilt mean 19.465°; applied bound 12°; factor mean 1.011109 | mean uncompensated/compensated collective 70.449/71.231 rad/s | peak motor request 71.483 rad/s
+    C0 hover resets 2; vertical error max in valid hover 0.4430 m
+  C1 77.872–85.688 s n=978 | signed altitude bias -0.00052 m; RMS/p95/max (0.00054, 0.00061, 0.00061) | target 45.000 m | actual altitude 44.9994–44.9998 m
+    world ref 45.25852–45.25852 m; mean hold error +0.25904 m | raw/limited mean +0.00042/+0.00042 m/s; blocked 100.00%; updates 0 | Vz RMS/p95/max (9e-05, 0.0002, 0.00021) | h-accel RMS/p95/max (0.03067, 0.06568, 0.06676) | Vz acceleration RMS/p95/max (6e-05, 0.00013, 0.00014)
+    measured tilt mean 19.484°; applied bound 25°; factor mean 1.029925 | mean uncompensated/compensated collective 69.148/71.217 rad/s | peak motor request 71.445 rad/s
+    C1 hover resets 2; vertical error max in valid hover 0.4448 m
+Control comparison uninterrupted
+  C0 33.776–41.536 s n=971 | signed altitude bias -0.07698 m; RMS/p95/max (0.07724, 0.08777, 0.08802) | target 45.000 m | actual altitude 44.9120–44.9405 m
+    world ref 45.70238–45.70238 m; mean hold error +0.77937 m | raw/limited mean +0.06159/+0.06159 m/s; blocked 100.00%; updates 0 | Vz RMS/p95/max (0.01162, 0.03118, 0.05594) | h-accel RMS/p95/max (0.02503, 0.04906, 0.04991) | Vz acceleration RMS/p95/max (0.01908, 0.05473, 0.07399)
+    measured tilt mean 19.462°; applied bound 12°; factor mean 1.011109 | mean uncompensated/compensated collective 70.451/71.234 rad/s | peak motor request 71.500 rad/s
+  C1 33.776–41.528 s n=970 | signed altitude bias +0.44188 m; RMS/p95/max (0.44188, 0.44359, 0.4436) | target 45.000 m | actual altitude 45.4386–45.4436 m
+    world ref 45.70238–45.70238 m; mean hold error +0.26050 m | raw/limited mean -0.35350/-0.35350 m/s; blocked 100.00%; updates 0 | Vz RMS/p95/max (0.00119, 0.00186, 0.0042) | h-accel RMS/p95/max (0.03058, 0.06505, 0.06614) | Vz acceleration RMS/p95/max (0.00189, 0.00517, 0.00722)
+    measured tilt mean 19.482°; applied bound 25°; factor mean 1.029917 | mean uncompensated/compensated collective 69.151/71.219 rad/s | peak motor request 71.452 rad/s
+Control comparison mixed-control
+  C0 89.616–97.160 s n=944 | signed altitude bias -0.25609 m; RMS/p95/max (0.30276, 0.57813, 0.58127) | target 45.000 m | actual altitude 44.4187–44.8756 m
+    world ref 45.30523–45.61896 m; mean hold error +0.86081 m | raw/limited mean +0.20487/+0.20487 m/s; blocked 90.89%; updates 86 | Vz RMS/p95/max (0.09082, 0.17815, 0.18063) | h-accel RMS/p95/max (0.02941, 0.08049, 0.083) | Vz acceleration RMS/p95/max (0.07901, 0.18927, 0.20957)
+    measured tilt mean 19.399°; applied bound 12°; factor mean 1.011109 | mean uncompensated/compensated collective 70.568/71.352 rad/s | peak motor request 72.343 rad/s
+    C0 hover resets 0; vertical error max in valid hover 0.2170 m
+  C1 89.640–97.184 s n=944 | signed altitude bias -0.08256 m; RMS/p95/max (0.08256, 0.08268, 0.08268) | target 45.000 m | actual altitude 44.9173–44.9179 m
+    world ref 45.17643–45.17643 m; mean hold error +0.25899 m | raw/limited mean +0.06605/+0.06605 m/s; blocked 100.00%; updates 0 | Vz RMS/p95/max (0.00013, 0.00034, 0.00037) | h-accel RMS/p95/max (0.02958, 0.06373, 0.06477) | Vz acceleration RMS/p95/max (0.00014, 0.00035, 0.00074)
+    measured tilt mean 19.487°; applied bound 25°; factor mean 1.029933 | mean uncompensated/compensated collective 69.148/71.217 rad/s | peak motor request 71.445 rad/s
+    C1 hover resets 0; vertical error max in valid hover 0.2192 m
+Control comparison orbit
+  C0 45.072–102.208 s n=7143 | signed altitude bias -0.15016 m; RMS/p95/max (0.15016, 0.15016, 0.15022) | target 45.000 m | actual altitude 44.8498–44.8500 m
+    world ref 45.67157–45.67157 m; mean hold error +0.82173 m | raw/limited mean +0.12013/+0.12013 m/s; blocked 100.00%; updates 0 | Vz RMS/p95/max (7e-05, 1e-05, 0.00215) | h-accel RMS/p95/max (0.83856, 0.83931, 0.83931) | Vz acceleration RMS/p95/max (0.00061, 1e-05, 0.01392)
+    measured tilt mean 20.026°; applied bound 12°; factor mean 1.011109 | mean uncompensated/compensated collective 70.554/71.338 rad/s | peak motor request 71.561 rad/s
+  C1 45.072–102.200 s n=7142 | signed altitude bias +0.41253 m; RMS/p95/max (0.41253, 0.41253, 0.41253) | target 45.000 m | actual altitude 45.4125–45.4125 m
+    world ref 45.67156–45.67156 m; mean hold error +0.25902 m | raw/limited mean -0.33003/-0.33003 m/s; blocked 100.00%; updates 0 | Vz RMS/p95/max (2e-05, 0.0, 0.00024) | h-accel RMS/p95/max (0.83857, 0.83931, 0.83931) | Vz acceleration RMS/p95/max (8e-05, 0.0, 0.00171)
+    measured tilt mean 20.026°; applied bound 25°; factor mean 1.031677 | mean uncompensated/compensated collective 69.148/71.338 rad/s | peak motor request 71.561 rad/s
+C0 straight-stop {'record': 'terminal', 'time': 51.256, 'status': 'complete', 'cause': 'final stationary action completed'}
+  native events: {'altitude_acquired': 1, 'entry_acquired': 1, 'tracking_started': 1, 'mission_completed': 1}; mixed events: {'block_started': 1, 'approach_started': 1, 'endpoint_capture_started': 1, 'action_started': 1, 'block_completed': 1, 'action_completed': 1}
+  block 0: peak moving 4.998 m/s; max active target 5.000 m/s
+    cruise 33.776–40.856 s; XTE/speed/altitude/heading RMS,p95,max (0.07563, 0.07572, 0.07572) (0.0527, 0.11443, 0.12574) (0.07029, 0.08163, 0.08192) (0.00821, 0.02109, 0.03864)
+      23.776 s {'event': 'block_started', 'block': 0}
+      40.864 s {'event': 'approach_started', 'block': 0, 'remaining_m': 22.707054053846278} measured 4.998→0.992 m/s; mean deceleration 0.498 m/s²; reference 6.402→1.053 m/s
+      48.912 s {'event': 'endpoint_capture_started', 'block': 0, 'progress_m': 89.00289461195673}
+      48.912 s {'event': 'action_started', 'item': 'stop', 'kind': 'stop'}
+      51.256 s {'event': 'block_completed', 'block': 0} settle 2.344 s; overshoot 0.000 m; directed recovery 0.000 m; settled XY 0.200 m, altitude -0.449 m, XY/Z speed 0.020/0.000 m/s; settled ENU (0.09, 89.821, 45.449)
+      51.256 s {'event': 'action_completed', 'item': 'stop', 'kind': 'stop'}
+  mixed acceptance True
+C1 straight-stop {'record': 'terminal', 'time': 51.264, 'status': 'complete', 'cause': 'final stationary action completed'}
+  native events: {'altitude_acquired': 1, 'entry_acquired': 1, 'tracking_started': 1, 'mission_completed': 1}; mixed events: {'block_started': 1, 'approach_started': 1, 'endpoint_capture_started': 1, 'action_started': 1, 'block_completed': 1, 'action_completed': 1}
+  block 0: peak moving 4.997 m/s; max active target 5.000 m/s
+    cruise 33.776–40.856 s; XTE/speed/altitude/heading RMS,p95,max (0.07563, 0.07572, 0.07572) (0.05708, 0.13304, 0.14969) (0.44956, 0.45138, 0.45138) (0.00516, 0.00844, 0.0242)
+      23.776 s {'event': 'block_started', 'block': 0}
+      40.864 s {'event': 'approach_started', 'block': 0, 'remaining_m': 22.692073061458018} measured 4.997→0.993 m/s; mean deceleration 0.498 m/s²; reference 6.402→1.054 m/s
+      48.912 s {'event': 'endpoint_capture_started', 'block': 0, 'progress_m': 89.00072277672436}
+      48.912 s {'event': 'action_started', 'item': 'stop', 'kind': 'stop'}
+      51.264 s {'event': 'block_completed', 'block': 0} settle 2.352 s; overshoot 0.000 m; directed recovery 0.000 m; settled XY 0.201 m, altitude -0.451 m, XY/Z speed 0.019/0.000 m/s; settled ENU (0.09, 89.821, 45.451)
+      51.264 s {'event': 'action_completed', 'item': 'stop', 'kind': 'stop'}
+  mixed acceptance True
+C0 straight-hover {'record': 'terminal', 'time': 67.184, 'status': 'complete', 'cause': 'final stationary action completed'}
+  native events: {'altitude_acquired': 1, 'entry_acquired': 1, 'tracking_started': 1, 'mission_completed': 1}; mixed events: {'block_started': 1, 'approach_started': 1, 'endpoint_capture_started': 1, 'action_started': 2, 'block_completed': 1, 'action_completed': 2, 'hover_started': 3, 'hover_interrupted': 2}
+  block 0: peak moving 4.998 m/s; max active target 5.000 m/s
+    cruise 33.776–40.856 s; XTE/speed/altitude/heading RMS,p95,max (0.07563, 0.07572, 0.07572) (0.0527, 0.11443, 0.12574) (0.07029, 0.08163, 0.08192) (0.00821, 0.02109, 0.03864)
+      23.776 s {'event': 'block_started', 'block': 0}
+      40.864 s {'event': 'approach_started', 'block': 0, 'remaining_m': 22.707054053846278} measured 4.998→0.992 m/s; mean deceleration 0.498 m/s²; reference 6.402→1.053 m/s
+      48.912 s {'event': 'endpoint_capture_started', 'block': 0, 'progress_m': 89.00289461195673}
+      48.912 s {'event': 'action_started', 'item': 'stop', 'kind': 'stop'}
+      51.256 s {'event': 'block_completed', 'block': 0} settle 2.344 s; overshoot 0.000 m; directed recovery 0.000 m; settled XY 0.200 m, altitude -0.449 m, XY/Z speed 0.020/0.000 m/s; settled ENU (0.09, 89.821, 45.449)
+      51.256 s {'event': 'action_completed', 'item': 'stop', 'kind': 'stop'}
+      51.256 s {'event': 'action_started', 'item': 'inspect', 'kind': 'hover'}
+      52.264 s {'event': 'hover_started', 'item': 'inspect'}
+      54.944 s {'event': 'hover_interrupted', 'item': 'inspect'}
+      58.520 s {'event': 'hover_started', 'item': 'inspect'}
+      59.760 s {'event': 'hover_interrupted', 'item': 'inspect'}
+      62.184 s {'event': 'hover_started', 'item': 'inspect'}
+      67.184 s {'event': 'action_completed', 'item': 'inspect', 'kind': 'hover', 'valid_seconds': 4.999999999999993} peak XY/altitude error 0.104/0.199 m
+  mixed acceptance True
+C1 straight-hover {'record': 'terminal', 'time': 67.176, 'status': 'complete', 'cause': 'final stationary action completed'}
+  native events: {'altitude_acquired': 1, 'entry_acquired': 1, 'tracking_started': 1, 'mission_completed': 1}; mixed events: {'block_started': 1, 'approach_started': 1, 'endpoint_capture_started': 1, 'action_started': 2, 'block_completed': 1, 'action_completed': 2, 'hover_started': 3, 'hover_interrupted': 2}
+  block 0: peak moving 4.997 m/s; max active target 5.000 m/s
+    cruise 33.776–40.856 s; XTE/speed/altitude/heading RMS,p95,max (0.07563, 0.07572, 0.07572) (0.05708, 0.13304, 0.14969) (0.44956, 0.45138, 0.45138) (0.00516, 0.00844, 0.0242)
+      23.776 s {'event': 'block_started', 'block': 0}
+      40.864 s {'event': 'approach_started', 'block': 0, 'remaining_m': 22.692073061458018} measured 4.997→0.993 m/s; mean deceleration 0.498 m/s²; reference 6.402→1.054 m/s
+      48.912 s {'event': 'endpoint_capture_started', 'block': 0, 'progress_m': 89.00072277672436}
+      48.912 s {'event': 'action_started', 'item': 'stop', 'kind': 'stop'}
+      51.264 s {'event': 'block_completed', 'block': 0} settle 2.352 s; overshoot 0.000 m; directed recovery 0.000 m; settled XY 0.201 m, altitude -0.451 m, XY/Z speed 0.019/0.000 m/s; settled ENU (0.09, 89.821, 45.451)
+      51.264 s {'event': 'action_completed', 'item': 'stop', 'kind': 'stop'}
+      51.264 s {'event': 'action_started', 'item': 'inspect', 'kind': 'hover'}
+      52.272 s {'event': 'hover_started', 'item': 'inspect'}
+      54.936 s {'event': 'hover_interrupted', 'item': 'inspect'}
+      58.520 s {'event': 'hover_started', 'item': 'inspect'}
+      59.760 s {'event': 'hover_interrupted', 'item': 'inspect'}
+      62.176 s {'event': 'hover_started', 'item': 'inspect'}
+      67.176 s {'event': 'action_completed', 'item': 'inspect', 'kind': 'hover', 'valid_seconds': 5.0} peak XY/altitude error 0.104/0.199 m
+  mixed acceptance True
+C0 fixed {'record': 'terminal', 'time': 81.296, 'status': 'complete', 'cause': 'final stationary action completed'}
+  native events: {'altitude_acquired': 1, 'entry_acquired': 2, 'tracking_started': 2, 'mission_completed': 1}; mixed events: {'action_started': 3, 'action_completed': 3, 'heading_prepare_started': 2, 'heading_prepared': 2, 'block_started': 2, 'approach_started': 2, 'endpoint_capture_started': 2, 'block_completed': 2}
+  block 0: peak moving 4.978 m/s; max active target 5.000 m/s
+    cruise 43.048–46.208 s; XTE/speed/altitude/heading RMS,p95,max (0.01116, 0.01183, 0.01184) (0.07478, 0.12378, 0.12974) (0.49559, 0.50004, 0.50006) (0.0323, 0.08008, 0.09384)
+  block 1: peak moving 4.978 m/s; max active target 5.000 m/s
+    cruise 67.504–70.808 s; XTE/speed/altitude/heading RMS,p95,max (0.0625, 0.06387, 0.0639) (0.08012, 0.13337, 0.1399) (0.53078, 0.53561, 0.53564) (0.02673, 0.05948, 0.06066)
+      23.776 s {'event': 'action_started', 'item': 'start', 'kind': 'stop'}
+      29.064 s {'event': 'action_completed', 'item': 'start', 'kind': 'stop'}
+      29.064 s {'event': 'heading_prepare_started', 'heading_rad': 0.0}
+      33.048 s {'event': 'heading_prepared', 'residual_rad': -5.6762485784084084e-05}
+      33.048 s {'event': 'block_started', 'block': 0}
+      46.216 s {'event': 'approach_started', 'block': 0, 'remaining_m': 22.691754142980002} measured 4.978→1.062 m/s; mean deceleration 0.501 m/s²; reference 6.222→1.053 m/s
+      54.088 s {'event': 'endpoint_capture_started', 'block': 0, 'progress_m': 69.71247153883455}
+      54.088 s {'event': 'action_started', 'item': 'out', 'kind': 'stop'}
+      56.496 s {'event': 'block_completed', 'block': 0} settle 2.408 s; overshoot 0.000 m; directed recovery 0.000 m; settled XY 0.089 m, altitude -0.020 m, XY/Z speed 0.015/0.006 m/s; settled ENU (49.967, -49.917, 45.02)
+      56.496 s {'event': 'action_completed', 'item': 'out', 'kind': 'stop'}
+      56.496 s {'event': 'heading_prepare_started', 'heading_rad': 0.0}
+      57.504 s {'event': 'heading_prepared', 'residual_rad': 0.0003929368358697536}
+      57.504 s {'event': 'block_started', 'block': 1}
+      70.816 s {'event': 'approach_started', 'block': 1, 'remaining_m': 22.724085774696654} measured 4.978→0.955 m/s; mean deceleration 0.492 m/s²; reference 6.397→1.051 m/s
+      79.000 s {'event': 'endpoint_capture_started', 'block': 1, 'progress_m': 69.71426555132322}
+      79.000 s {'event': 'action_started', 'item': 'return', 'kind': 'stop'}
+      81.296 s {'event': 'block_completed', 'block': 1} settle 2.296 s; overshoot 0.000 m; directed recovery 0.000 m; settled XY 0.235 m, altitude 0.009 m, XY/Z speed 0.021/0.001 m/s; settled ENU (0.197, -0.129, 44.991)
+      81.296 s {'event': 'action_completed', 'item': 'return', 'kind': 'stop'}
+  mixed acceptance False
+C1 fixed {'record': 'terminal', 'time': 81.304, 'status': 'complete', 'cause': 'final stationary action completed'}
+  native events: {'altitude_acquired': 1, 'entry_acquired': 2, 'tracking_started': 2, 'mission_completed': 1}; mixed events: {'action_started': 3, 'action_completed': 3, 'heading_prepare_started': 2, 'heading_prepared': 2, 'block_started': 2, 'approach_started': 2, 'endpoint_capture_started': 2, 'block_completed': 2}
+  block 0: peak moving 4.977 m/s; max active target 5.000 m/s
+    cruise 43.048–46.200 s; XTE/speed/altitude/heading RMS,p95,max (0.01141, 0.01189, 0.01189) (0.07942, 0.14052, 0.14907) (0.02529, 0.02587, 0.02589) (0.01586, 0.02579, 0.03666)
+  block 1: peak moving 4.977 m/s; max active target 5.000 m/s
+    cruise 67.512–70.816 s; XTE/speed/altitude/heading RMS,p95,max (0.06226, 0.06296, 0.06301) (0.08507, 0.1519, 0.16125) (0.01106, 0.0111, 0.0111) (0.01042, 0.01666, 0.02049)
+      23.776 s {'event': 'action_started', 'item': 'start', 'kind': 'stop'}
+      29.064 s {'event': 'action_completed', 'item': 'start', 'kind': 'stop'}
+      29.064 s {'event': 'heading_prepare_started', 'heading_rad': 0.0}
+      33.048 s {'event': 'heading_prepared', 'residual_rad': -5.6762485784084084e-05}
+      33.048 s {'event': 'block_started', 'block': 0}
+      46.208 s {'event': 'approach_started', 'block': 0, 'remaining_m': 22.715581407719725} measured 4.977→1.062 m/s; mean deceleration 0.499 m/s²; reference 6.221→1.052 m/s
+      54.096 s {'event': 'endpoint_capture_started', 'block': 0, 'progress_m': 69.71413952735338}
+      54.096 s {'event': 'action_started', 'item': 'out', 'kind': 'stop'}
+      56.504 s {'event': 'block_completed', 'block': 0} settle 2.408 s; overshoot 0.000 m; directed recovery 0.000 m; settled XY 0.089 m, altitude -0.022 m, XY/Z speed 0.015/0.006 m/s; settled ENU (49.967, -49.917, 45.022)
+      56.504 s {'event': 'action_completed', 'item': 'out', 'kind': 'stop'}
+      56.504 s {'event': 'heading_prepare_started', 'heading_rad': 0.0}
+      57.512 s {'event': 'heading_prepared', 'residual_rad': 0.0003932932428452156}
+      57.512 s {'event': 'block_started', 'block': 1}
+      70.824 s {'event': 'approach_started', 'block': 1, 'remaining_m': 22.710788854254233} measured 4.977→0.956 m/s; mean deceleration 0.492 m/s²; reference 6.397→1.053 m/s
+      79.008 s {'event': 'endpoint_capture_started', 'block': 1, 'progress_m': 69.71182073904097}
+      79.008 s {'event': 'action_started', 'item': 'return', 'kind': 'stop'}
+      81.304 s {'event': 'block_completed', 'block': 1} settle 2.296 s; overshoot 0.000 m; directed recovery 0.000 m; settled XY 0.236 m, altitude 0.010 m, XY/Z speed 0.021/0.001 m/s; settled ENU (0.197, -0.13, 44.99)
+      81.304 s {'event': 'action_completed', 'item': 'return', 'kind': 'stop'}
+  mixed acceptance True
+C0 tangent {'record': 'terminal', 'time': 89.536, 'status': 'complete', 'cause': 'final stationary action completed'}
+  native events: {'altitude_acquired': 1, 'entry_acquired': 2, 'tracking_started': 2, 'mission_completed': 1}; mixed events: {'action_started': 3, 'action_completed': 3, 'heading_prepare_started': 2, 'heading_prepared': 2, 'block_started': 2, 'approach_started': 2, 'endpoint_capture_started': 2, 'block_completed': 2}
+  block 0: peak moving 4.978 m/s; max active target 5.000 m/s
+    cruise 43.208–46.368 s; XTE/speed/altitude/heading RMS,p95,max (0.0268, 0.02681, 0.02681) (0.07563, 0.12592, 0.13238) (0.49004, 0.49483, 0.49485) (0.00338, 0.00368, 0.00382)
+    tangent velocity angle/lateral RMS,p95,max (0.00354, 0.00445, 0.00482) (0.0003, 0.00038, 0.00041); positive forward 100.000%
+  block 1: peak moving 4.978 m/s; max active target 5.000 m/s
+    cruise 76.096–79.256 s; XTE/speed/altitude/heading RMS,p95,max (0.02678, 0.02681, 0.02681) (0.07554, 0.12583, 0.13231) (0.52912, 0.53412, 0.53414) (0.00341, 0.00378, 0.0039)
+    tangent velocity angle/lateral RMS,p95,max (0.00355, 0.00378, 0.00415) (0.00031, 0.00033, 0.00035); positive forward 100.000%
+      23.936 s {'event': 'action_started', 'item': 'start', 'kind': 'stop'}
+      29.136 s {'event': 'action_completed', 'item': 'start', 'kind': 'stop'}
+      29.136 s {'event': 'heading_prepare_started', 'heading_rad': -0.7853981633974483}
+      33.208 s {'event': 'heading_prepared', 'residual_rad': -5.682597248568566e-05}
+      33.208 s {'event': 'block_started', 'block': 0}
+      46.376 s {'event': 'approach_started', 'block': 0, 'remaining_m': 22.724631640873312} measured 4.978→1.062 m/s; mean deceleration 0.501 m/s²; reference 6.215→1.053 m/s
+      54.256 s {'event': 'endpoint_capture_started', 'block': 0, 'progress_m': 69.71135398445813}
+      54.256 s {'event': 'action_started', 'item': 'out', 'kind': 'stop'}
+      56.656 s {'event': 'block_completed', 'block': 0} settle 2.400 s; overshoot 0.000 m; directed recovery 0.000 m; settled XY 0.090 m, altitude -0.024 m, XY/Z speed 0.018/0.009 m/s; settled ENU (49.918, -49.963, 45.024)
+      56.656 s {'event': 'action_completed', 'item': 'out', 'kind': 'stop'}
+      56.656 s {'event': 'heading_prepare_started', 'heading_rad': 2.356194490192345}
+      66.096 s {'event': 'heading_prepared', 'residual_rad': -0.003558394425412725}
+      66.096 s {'event': 'block_started', 'block': 1}
+      79.264 s {'event': 'approach_started', 'block': 1, 'remaining_m': 22.70705660228819} measured 4.978→1.060 m/s; mean deceleration 0.501 m/s²; reference 6.215→1.050 m/s
+      87.144 s {'event': 'endpoint_capture_started', 'block': 1, 'progress_m': 69.7171481896704}
+      87.144 s {'event': 'action_started', 'item': 'return', 'kind': 'stop'}
+      89.536 s {'event': 'block_completed', 'block': 1} settle 2.392 s; overshoot 0.000 m; directed recovery 0.000 m; settled XY 0.089 m, altitude 0.012 m, XY/Z speed 0.016/0.000 m/s; settled ENU (0.082, -0.036, 44.988)
+      89.536 s {'event': 'action_completed', 'item': 'return', 'kind': 'stop'}
+  mixed acceptance False
+C1 tangent {'record': 'terminal', 'time': 89.536, 'status': 'complete', 'cause': 'final stationary action completed'}
+  native events: {'altitude_acquired': 1, 'entry_acquired': 2, 'tracking_started': 2, 'mission_completed': 1}; mixed events: {'action_started': 3, 'action_completed': 3, 'heading_prepare_started': 2, 'heading_prepared': 2, 'block_started': 2, 'approach_started': 2, 'endpoint_capture_started': 2, 'block_completed': 2}
+  block 0: peak moving 4.977 m/s; max active target 5.000 m/s
+    cruise 43.208–46.368 s; XTE/speed/altitude/heading RMS,p95,max (0.0268, 0.02684, 0.02685) (0.08048, 0.14275, 0.15168) (0.03058, 0.03116, 0.03118) (0.00339, 0.00354, 0.00363)
+    tangent velocity angle/lateral RMS,p95,max (0.00328, 0.00374, 0.00375) (0.00028, 0.00032, 0.00032); positive forward 100.000%
+  block 1: peak moving 4.977 m/s; max active target 5.000 m/s
+    cruise 76.096–79.256 s; XTE/speed/altitude/heading RMS,p95,max (0.02678, 0.02683, 0.02685) (0.08043, 0.14271, 0.15165) (0.00964, 0.00967, 0.00968) (0.00341, 0.00363, 0.00371)
+    tangent velocity angle/lateral RMS,p95,max (0.00335, 0.00411, 0.00412) (0.00029, 0.00036, 0.00036); positive forward 100.000%
+      23.936 s {'event': 'action_started', 'item': 'start', 'kind': 'stop'}
+      29.136 s {'event': 'action_completed', 'item': 'start', 'kind': 'stop'}
+      29.136 s {'event': 'heading_prepare_started', 'heading_rad': -0.7853981633974483}
+      33.208 s {'event': 'heading_prepared', 'residual_rad': -5.682597248568566e-05}
+      33.208 s {'event': 'block_started', 'block': 0}
+      46.376 s {'event': 'approach_started', 'block': 0, 'remaining_m': 22.70754831070022} measured 4.977→1.059 m/s; mean deceleration 0.501 m/s²; reference 6.215→1.050 m/s
+      54.264 s {'event': 'endpoint_capture_started', 'block': 0, 'progress_m': 69.71800194328742}
+      54.264 s {'event': 'action_started', 'item': 'out', 'kind': 'stop'}
+      56.656 s {'event': 'block_completed', 'block': 0} settle 2.392 s; overshoot 0.000 m; directed recovery 0.000 m; settled XY 0.089 m, altitude -0.026 m, XY/Z speed 0.016/0.009 m/s; settled ENU (49.919, -49.964, 45.026)
+      56.656 s {'event': 'action_completed', 'item': 'out', 'kind': 'stop'}
+      56.656 s {'event': 'heading_prepare_started', 'heading_rad': 2.356194490192345}
+      66.096 s {'event': 'heading_prepared', 'residual_rad': -0.0035593931134525465}
+      66.096 s {'event': 'block_started', 'block': 1}
+      79.264 s {'event': 'approach_started', 'block': 1, 'remaining_m': 22.69031691915623} measured 4.977→1.060 m/s; mean deceleration 0.501 m/s²; reference 6.215→1.051 m/s
+      87.144 s {'event': 'endpoint_capture_started', 'block': 1, 'progress_m': 69.71519697415417}
+      87.144 s {'event': 'action_started', 'item': 'return', 'kind': 'stop'}
+      89.536 s {'event': 'block_completed', 'block': 1} settle 2.392 s; overshoot 0.000 m; directed recovery 0.000 m; settled XY 0.090 m, altitude 0.011 m, XY/Z speed 0.017/0.001 m/s; settled ENU (0.082, -0.037, 44.989)
+      89.536 s {'event': 'action_completed', 'item': 'return', 'kind': 'stop'}
+  mixed acceptance True
+C0 orbit-hover {'record': 'terminal', 'time': 147.04, 'status': 'complete', 'cause': 'final stationary action completed'}
+  native events: {'altitude_acquired': 1, 'entry_acquired': 1, 'tracking_started': 1, 'segment_entered': 1, 'lap_completed': 1, 'mission_completed': 1}; mixed events: {'block_started': 1, 'approach_started': 1, 'endpoint_capture_started': 1, 'action_started': 1, 'block_completed': 1, 'hover_started': 1, 'action_completed': 1}
+  block 0: peak moving 5.001 m/s; max active target 5.000 m/s
+    cruise 62.312–128.776 s; XTE/speed/altitude/heading RMS,p95,max (0.01296, 0.013, 0.02309) (0.14947, 0.14422, 1.04918) (0.44672, 0.45462, 0.46208) (1.54936, 1.55996, 1.57063)
+    tangent velocity angle/lateral RMS,p95,max (1.52477, 1.53509, 1.9054) (0.13227, 0.13394, 0.13517); positive forward 100.000%
+      55.928 s {'event': 'block_started', 'block': 0}
+     128.784 s {'event': 'approach_started', 'block': 0, 'remaining_m': 22.689722130977145} measured 5.001→1.060 m/s; mean deceleration 0.502 m/s²; reference 6.308→1.050 m/s
+     136.648 s {'event': 'endpoint_capture_started', 'block': 0, 'progress_m': 369.58234468307234}
+     136.648 s {'event': 'action_started', 'item': 'inspect', 'kind': 'hover'}
+     139.040 s {'event': 'block_completed', 'block': 0} settle 2.392 s; overshoot 0.000 m; directed recovery 0.000 m; settled XY 0.089 m, altitude -0.065 m, XY/Z speed 0.016/0.019 m/s; settled ENU (24.917, -55.032, 60.065)
+     139.040 s {'event': 'hover_started', 'item': 'inspect'}
+     147.040 s {'event': 'action_completed', 'item': 'inspect', 'kind': 'hover', 'valid_seconds': 8.0} peak XY/altitude error 0.102/0.065 m
+  mixed acceptance True
+C1 orbit-hover {'record': 'terminal', 'time': 154.648, 'status': 'complete', 'cause': 'final stationary action completed'}
+  native events: {'altitude_acquired': 1, 'entry_acquired': 1, 'tracking_started': 1, 'segment_entered': 1, 'lap_completed': 1, 'mission_completed': 1}; mixed events: {'block_started': 1, 'approach_started': 1, 'endpoint_capture_started': 1, 'action_started': 1, 'block_completed': 1, 'hover_started': 3, 'hover_interrupted': 2, 'action_completed': 1}
+  block 0: peak moving 5.000 m/s; max active target 5.000 m/s
+    cruise 62.304–128.760 s; XTE/speed/altitude/heading RMS,p95,max (0.01294, 0.013, 0.02312) (0.14826, 0.16614, 1.05773) (0.45491, 0.45506, 0.45708) (1.54946, 1.56121, 1.5675)
+    tangent velocity angle/lateral RMS,p95,max (1.52494, 1.53503, 1.918) (0.13228, 0.13394, 0.13444); positive forward 100.000%
+      55.920 s {'event': 'block_started', 'block': 0}
+     128.768 s {'event': 'approach_started', 'block': 0, 'remaining_m': 22.712721326677126} measured 5.000→1.062 m/s; mean deceleration 0.501 m/s²; reference 6.308→1.053 m/s
+     136.640 s {'event': 'endpoint_capture_started', 'block': 0, 'progress_m': 369.57572534036774}
+     136.640 s {'event': 'action_started', 'item': 'inspect', 'kind': 'hover'}
+     139.040 s {'event': 'block_completed', 'block': 0} settle 2.400 s; overshoot 0.000 m; directed recovery 0.000 m; settled XY 0.090 m, altitude -0.408 m, XY/Z speed 0.017/0.105 m/s; settled ENU (24.916, -55.032, 60.408)
+     139.040 s {'event': 'hover_started', 'item': 'inspect'}
+     139.400 s {'event': 'hover_interrupted', 'item': 'inspect'}
+     142.992 s {'event': 'hover_started', 'item': 'inspect'}
+     144.216 s {'event': 'hover_interrupted', 'item': 'inspect'}
+     146.648 s {'event': 'hover_started', 'item': 'inspect'}
+     154.648 s {'event': 'action_completed', 'item': 'inspect', 'kind': 'hover', 'valid_seconds': 8.0} peak XY/altitude error 0.104/0.199 m
+  mixed acceptance True
+C0 mixed-fixed {'record': 'terminal', 'time': 99.264, 'status': 'complete', 'cause': 'directed final gate'}
+  native events: {'altitude_acquired': 1, 'entry_acquired': 2, 'tracking_started': 2, 'segment_entered': 1, 'mission_completed': 1, 'hold_established': 1}; mixed events: {'block_started': 2, 'approach_started': 1, 'endpoint_capture_started': 1, 'action_started': 2, 'block_completed': 2, 'action_completed': 2, 'hover_started': 2, 'hover_interrupted': 1, 'heading_prepare_started': 1, 'heading_prepared': 1}
+  block 0: peak moving 5.014 m/s; max active target 5.000 m/s
+    cruise 30.160–51.336 s; XTE/speed/altitude/heading RMS,p95,max (0.03562, 0.06714, 0.0844) (0.26535, 0.82568, 1.05462) (0.1418, 0.16628, 0.16805) (0.22646, 0.60393, 0.73442)
+  block 1: peak moving 4.999 m/s; max active target 5.000 m/s
+    cruise 84.560–92.168 s; XTE/speed/altitude/heading RMS,p95,max (0.07591, 0.07648, 0.0765) (0.04598, 0.07541, 0.09534) (0.2362, 0.57348, 0.60759) (0.01392, 0.02745, 0.03882)
+      23.776 s {'event': 'block_started', 'block': 0}
+      51.344 s {'event': 'approach_started', 'block': 0, 'remaining_m': 22.709853884817107} measured 4.982→0.994 m/s; mean deceleration 0.499 m/s²; reference 6.337→1.053 m/s
+      59.352 s {'event': 'endpoint_capture_started', 'block': 0, 'progress_m': 141.8323033251442}
+      59.352 s {'event': 'action_started', 'item': 'turn-stop', 'kind': 'stop'}
+      61.712 s {'event': 'block_completed', 'block': 0} settle 2.360 s; overshoot 0.000 m; directed recovery 0.000 m; settled XY 0.193 m, altitude -0.376 m, XY/Z speed 0.023/0.000 m/s; settled ENU (120.07, 39.82, 45.376)
+      61.712 s {'event': 'action_completed', 'item': 'turn-stop', 'kind': 'stop'}
+      61.712 s {'event': 'action_started', 'item': 'inspect', 'kind': 'hover'}
+      62.720 s {'event': 'hover_started', 'item': 'inspect'}
+      65.448 s {'event': 'hover_interrupted', 'item': 'inspect'}
+      68.552 s {'event': 'hover_started', 'item': 'inspect'}
+      73.552 s {'event': 'action_completed', 'item': 'inspect', 'kind': 'hover', 'valid_seconds': 5.0} peak XY/altitude error 0.105/0.220 m
+      73.552 s {'event': 'heading_prepare_started', 'heading_rad': 0.0}
+      74.560 s {'event': 'heading_prepared', 'residual_rad': -5.760273166571373e-05}
+      74.560 s {'event': 'block_started', 'block': 1}
+      92.176 s {'event': 'block_completed', 'block': 1}
+  mixed acceptance True
+C1 mixed-fixed {'record': 'terminal', 'time': 99.248, 'status': 'complete', 'cause': 'directed final gate'}
+  native events: {'altitude_acquired': 1, 'entry_acquired': 2, 'tracking_started': 2, 'segment_entered': 1, 'mission_completed': 1, 'hold_established': 1}; mixed events: {'block_started': 2, 'approach_started': 1, 'endpoint_capture_started': 1, 'action_started': 2, 'block_completed': 2, 'action_completed': 2, 'hover_started': 2, 'hover_interrupted': 1, 'heading_prepare_started': 1, 'heading_prepared': 1}
+  block 0: peak moving 5.013 m/s; max active target 5.000 m/s
+    cruise 30.160–51.336 s; XTE/speed/altitude/heading RMS,p95,max (0.03559, 0.06704, 0.0842) (0.26327, 0.80635, 1.06388) (0.38382, 0.42669, 0.4512) (0.22655, 0.60203, 0.73483)
+  block 1: peak moving 4.998 m/s; max active target 5.000 m/s
+    cruise 84.560–92.160 s; XTE/speed/altitude/heading RMS,p95,max (0.07571, 0.07574, 0.0758) (0.05331, 0.12821, 0.14576) (0.14054, 0.14069, 0.14069) (0.00527, 0.0106, 0.01754)
+      23.776 s {'event': 'block_started', 'block': 0}
+      51.344 s {'event': 'approach_started', 'block': 0, 'remaining_m': 22.691885784082487} measured 4.982→0.991 m/s; mean deceleration 0.498 m/s²; reference 6.337→1.049 m/s
+      59.360 s {'event': 'endpoint_capture_started', 'block': 0, 'progress_m': 141.83820395697046}
+      59.360 s {'event': 'action_started', 'item': 'turn-stop', 'kind': 'stop'}
+      61.712 s {'event': 'block_completed', 'block': 0} settle 2.352 s; overshoot 0.000 m; directed recovery 0.000 m; settled XY 0.191 m, altitude -0.378 m, XY/Z speed 0.024/0.000 m/s; settled ENU (120.07, 39.822, 45.378)
+      61.712 s {'event': 'action_completed', 'item': 'turn-stop', 'kind': 'stop'}
+      61.712 s {'event': 'action_started', 'item': 'inspect', 'kind': 'hover'}
+      62.720 s {'event': 'hover_started', 'item': 'inspect'}
+      65.440 s {'event': 'hover_interrupted', 'item': 'inspect'}
+      68.552 s {'event': 'hover_started', 'item': 'inspect'}
+      73.552 s {'event': 'action_completed', 'item': 'inspect', 'kind': 'hover', 'valid_seconds': 5.0} peak XY/altitude error 0.105/0.220 m
+      73.552 s {'event': 'heading_prepare_started', 'heading_rad': 0.0}
+      74.560 s {'event': 'heading_prepared', 'residual_rad': -5.760342280284582e-05}
+      74.560 s {'event': 'block_started', 'block': 1}
+      92.168 s {'event': 'block_completed', 'block': 1}
+  mixed acceptance True
+C0 mixed-control {'record': 'terminal', 'time': 104.232, 'status': 'complete', 'cause': 'directed final gate'}
+  native events: {'altitude_acquired': 1, 'entry_acquired': 2, 'tracking_started': 2, 'segment_entered': 1, 'mission_completed': 1, 'hold_established': 1}; mixed events: {'block_started': 2, 'approach_started': 1, 'endpoint_capture_started': 1, 'action_started': 2, 'block_completed': 2, 'action_completed': 2, 'hover_started': 1, 'heading_prepare_started': 1, 'heading_prepared': 1}
+  block 0: peak moving 5.015 m/s; max active target 5.000 m/s
+    cruise 30.160–51.320 s; XTE/speed/altitude/heading RMS,p95,max (0.02887, 0.06045, 0.07724) (0.2654, 0.82568, 1.05462) (0.14311, 0.1679, 0.16928) (1.43648, 2.89057, 3.19133)
+    tangent velocity angle/lateral RMS,p95,max (1.44216, 3.06594, 3.35874) (0.12589, 0.26783, 0.29351); positive forward 100.000%
+  block 1: peak moving 4.999 m/s; max active target 5.000 m/s
+    cruise 89.616–97.160 s; XTE/speed/altitude/heading RMS,p95,max (0.02684, 0.027, 0.027) (0.04516, 0.09965, 0.12855) (0.30276, 0.57813, 0.58127) (0.00341, 0.00375, 0.00393)
+    tangent velocity angle/lateral RMS,p95,max (0.00359, 0.00549, 0.00562) (0.00031, 0.00047, 0.00049); positive forward 100.000%
+      23.776 s {'event': 'block_started', 'block': 0}
+      51.328 s {'event': 'approach_started', 'block': 0, 'remaining_m': 22.719999207633407} measured 5.000→1.058 m/s; mean deceleration 0.504 m/s²; reference 6.305→1.050 m/s
+      59.160 s {'event': 'endpoint_capture_started', 'block': 0, 'progress_m': 141.83861229209487}
+      59.160 s {'event': 'action_started', 'item': 'turn-stop', 'kind': 'stop'}
+      61.560 s {'event': 'block_completed', 'block': 0} settle 2.400 s; overshoot 0.000 m; directed recovery 0.000 m; settled XY 0.084 m, altitude -0.330 m, XY/Z speed 0.020/0.096 m/s; settled ENU (120.014, 39.917, 45.33)
+      61.560 s {'event': 'action_completed', 'item': 'turn-stop', 'kind': 'stop'}
+      61.560 s {'event': 'action_started', 'item': 'inspect', 'kind': 'hover'}
+      65.176 s {'event': 'hover_started', 'item': 'inspect'}
+      70.176 s {'event': 'action_completed', 'item': 'inspect', 'kind': 'hover', 'valid_seconds': 5.0} peak XY/altitude error 0.103/0.217 m
+      70.176 s {'event': 'heading_prepare_started', 'heading_rad': -1.5707963267948966}
+      79.616 s {'event': 'heading_prepared', 'residual_rad': -0.003613480808472236}
+      79.616 s {'event': 'block_started', 'block': 1}
+      97.168 s {'event': 'block_completed', 'block': 1}
+  mixed acceptance True
+C1 mixed-control {'record': 'terminal', 'time': 104.256, 'status': 'complete', 'cause': 'directed final gate'}
+  native events: {'altitude_acquired': 1, 'entry_acquired': 2, 'tracking_started': 2, 'segment_entered': 1, 'mission_completed': 1, 'hold_established': 1}; mixed events: {'block_started': 2, 'approach_started': 1, 'endpoint_capture_started': 1, 'action_started': 2, 'block_completed': 2, 'action_completed': 2, 'hover_started': 1, 'heading_prepare_started': 1, 'heading_prepared': 1}
+  block 0: peak moving 5.014 m/s; max active target 5.000 m/s
+    cruise 30.160–51.320 s; XTE/speed/altitude/heading RMS,p95,max (0.02883, 0.06013, 0.07705) (0.26332, 0.80635, 1.06388) (0.38334, 0.42669, 0.4512) (1.43665, 2.89134, 3.19072)
+    tangent velocity angle/lateral RMS,p95,max (1.4424, 3.06659, 3.35743) (0.12591, 0.26778, 0.29351); positive forward 100.000%
+  block 1: peak moving 4.998 m/s; max active target 5.000 m/s
+    cruise 89.640–97.184 s; XTE/speed/altitude/heading RMS,p95,max (0.02679, 0.02681, 0.02685) (0.0527, 0.12886, 0.15162) (0.08256, 0.08268, 0.08268) (0.0034, 0.00352, 0.00371)
+    tangent velocity angle/lateral RMS,p95,max (0.00336, 0.00408, 0.00412) (0.00029, 0.00035, 0.00036); positive forward 100.000%
+      23.776 s {'event': 'block_started', 'block': 0}
+      51.328 s {'event': 'approach_started', 'block': 0, 'remaining_m': 22.70175832044734} measured 5.000→1.059 m/s; mean deceleration 0.504 m/s²; reference 6.305→1.051 m/s
+      59.160 s {'event': 'endpoint_capture_started', 'block': 0, 'progress_m': 141.8361182577867}
+      59.160 s {'event': 'action_started', 'item': 'turn-stop', 'kind': 'stop'}
+      61.560 s {'event': 'block_completed', 'block': 0} settle 2.400 s; overshoot 0.000 m; directed recovery 0.000 m; settled XY 0.085 m, altitude -0.333 m, XY/Z speed 0.020/0.095 m/s; settled ENU (120.014, 39.916, 45.333)
+      61.560 s {'event': 'action_completed', 'item': 'turn-stop', 'kind': 'stop'}
+      61.560 s {'event': 'action_started', 'item': 'inspect', 'kind': 'hover'}
+      65.200 s {'event': 'hover_started', 'item': 'inspect'}
+      70.200 s {'event': 'action_completed', 'item': 'inspect', 'kind': 'hover', 'valid_seconds': 5.0} peak XY/altitude error 0.103/0.219 m
+      70.200 s {'event': 'heading_prepare_started', 'heading_rad': -1.5707963267948966}
+      79.640 s {'event': 'heading_prepared', 'residual_rad': -0.0036142569336561348}
+      79.640 s {'event': 'block_started', 'block': 1}
+      97.192 s {'event': 'block_completed', 'block': 1}
+  mixed acceptance True
+C0 multi {'record': 'terminal', 'time': 88.536, 'status': 'complete', 'cause': 'final stationary action completed'}
+  native events: {'altitude_acquired': 1, 'entry_acquired': 2, 'tracking_started': 2, 'mission_completed': 1}; mixed events: {'block_started': 2, 'approach_started': 2, 'endpoint_capture_started': 2, 'action_started': 3, 'block_completed': 2, 'action_completed': 3, 'hover_started': 4, 'hover_interrupted': 2, 'heading_prepare_started': 1, 'heading_prepared': 1}
+  block 0: peak moving 4.953 m/s; max active target 5.000 m/s
+    cruise 33.776–35.872 s; XTE/speed/altitude/heading RMS,p95,max (0.07543, 0.07568, 0.0757) (0.09223, 0.12205, 0.12574) (0.07659, 0.08189, 0.08192) (0.01419, 0.03342, 0.03864)
+  block 1: peak moving 4.958 m/s; max active target 5.000 m/s
+    cruise 73.224–75.248 s; XTE/speed/altitude/heading RMS,p95,max (0.0268, 0.0268, 0.0268) (0.09129, 0.12827, 0.13238) (0.40226, 0.40884, 0.40885) (0.00338, 0.00373, 0.00382)
+      23.776 s {'event': 'block_started', 'block': 0}
+      35.880 s {'event': 'approach_started', 'block': 0, 'remaining_m': 22.691316597565788} measured 4.953→0.991 m/s; mean deceleration 0.498 m/s²; reference 6.222→1.051 m/s
+      43.952 s {'event': 'endpoint_capture_started', 'block': 0, 'progress_m': 64.00634099055756}
+      43.952 s {'event': 'action_started', 'item': 'stop-one', 'kind': 'stop'}
+      46.296 s {'event': 'block_completed', 'block': 0} settle 2.344 s; overshoot 0.000 m; directed recovery 0.000 m; settled XY 0.199 m, altitude -0.449 m, XY/Z speed 0.020/0.000 m/s; settled ENU (0.09, 64.822, 45.449)
+      46.296 s {'event': 'action_completed', 'item': 'stop-one', 'kind': 'stop'}
+      46.296 s {'event': 'action_started', 'item': 'inspect-one', 'kind': 'hover'}
+      47.304 s {'event': 'hover_started', 'item': 'inspect-one'}
+      49.976 s {'event': 'hover_interrupted', 'item': 'inspect-one'}
+      53.552 s {'event': 'hover_started', 'item': 'inspect-one'}
+      54.792 s {'event': 'hover_interrupted', 'item': 'inspect-one'}
+      57.216 s {'event': 'hover_started', 'item': 'inspect-one'}
+      62.216 s {'event': 'action_completed', 'item': 'inspect-one', 'kind': 'hover', 'valid_seconds': 5.0} peak XY/altitude error 0.104/0.199 m
+      62.216 s {'event': 'heading_prepare_started', 'heading_rad': 0.0}
+      63.224 s {'event': 'heading_prepared', 'residual_rad': -5.743367933334513e-05}
+      63.224 s {'event': 'block_started', 'block': 1}
+      75.256 s {'event': 'approach_started', 'block': 1, 'remaining_m': 22.69341123547735} measured 4.958→1.059 m/s; mean deceleration 0.502 m/s²; reference 6.120→1.049 m/s
+      83.144 s {'event': 'endpoint_capture_started', 'block': 1, 'progress_m': 64.00797958205159}
+      83.144 s {'event': 'action_started', 'item': 'inspect-two', 'kind': 'hover'}
+      85.536 s {'event': 'block_completed', 'block': 1} settle 2.392 s; overshoot 0.000 m; directed recovery 0.000 m; settled XY 0.089 m, altitude -0.101 m, XY/Z speed 0.016/0.029 m/s; settled ENU (64.917, 64.968, 45.101)
+      85.536 s {'event': 'hover_started', 'item': 'inspect-two'}
+      88.536 s {'event': 'action_completed', 'item': 'inspect-two', 'kind': 'hover', 'valid_seconds': 3.0} peak XY/altitude error 0.089/0.101 m
+  mixed acceptance True
+C1 multi {'record': 'terminal', 'time': 88.544, 'status': 'complete', 'cause': 'final stationary action completed'}
+  native events: {'altitude_acquired': 1, 'entry_acquired': 2, 'tracking_started': 2, 'mission_completed': 1}; mixed events: {'block_started': 2, 'approach_started': 2, 'endpoint_capture_started': 2, 'action_started': 3, 'block_completed': 2, 'action_completed': 3, 'hover_started': 4, 'hover_interrupted': 2, 'heading_prepare_started': 1, 'heading_prepared': 1}
+  block 0: peak moving 4.956 m/s; max active target 5.000 m/s
+    cruise 33.776–35.864 s; XTE/speed/altitude/heading RMS,p95,max (0.07544, 0.07564, 0.07566) (0.10103, 0.14486, 0.14969) (0.44699, 0.44788, 0.44803) (0.00757, 0.01911, 0.0242)
+  block 1: peak moving 4.958 m/s; max active target 5.000 m/s
+    cruise 73.224–75.240 s; XTE/speed/altitude/heading RMS,p95,max (0.0268, 0.02684, 0.02684) (0.09767, 0.1461, 0.1517) (0.11626, 0.11654, 0.11657) (0.00338, 0.00357, 0.00363)
+      23.776 s {'event': 'block_started', 'block': 0}
+      35.872 s {'event': 'approach_started', 'block': 0, 'remaining_m': 22.71731685960193} measured 4.956→0.990 m/s; mean deceleration 0.496 m/s²; reference 6.243→1.051 m/s
+      43.960 s {'event': 'endpoint_capture_started', 'block': 0, 'progress_m': 64.00777488038226}
+      43.960 s {'event': 'action_started', 'item': 'stop-one', 'kind': 'stop'}
+      46.304 s {'event': 'block_completed', 'block': 0} settle 2.344 s; overshoot 0.000 m; directed recovery 0.000 m; settled XY 0.199 m, altitude -0.451 m, XY/Z speed 0.020/0.000 m/s; settled ENU (0.09, 64.823, 45.451)
+      46.304 s {'event': 'action_completed', 'item': 'stop-one', 'kind': 'stop'}
+      46.304 s {'event': 'action_started', 'item': 'inspect-one', 'kind': 'hover'}
+      47.312 s {'event': 'hover_started', 'item': 'inspect-one'}
+      49.976 s {'event': 'hover_interrupted', 'item': 'inspect-one'}
+      53.560 s {'event': 'hover_started', 'item': 'inspect-one'}
+      54.800 s {'event': 'hover_interrupted', 'item': 'inspect-one'}
+      57.216 s {'event': 'hover_started', 'item': 'inspect-one'}
+      62.216 s {'event': 'action_completed', 'item': 'inspect-one', 'kind': 'hover', 'valid_seconds': 5.0} peak XY/altitude error 0.104/0.199 m
+      62.216 s {'event': 'heading_prepare_started', 'heading_rad': 0.0}
+      63.224 s {'event': 'heading_prepared', 'residual_rad': -5.743281013908433e-05}
+      63.224 s {'event': 'block_started', 'block': 1}
+      75.248 s {'event': 'approach_started', 'block': 1, 'remaining_m': 22.71581278599959} measured 4.958→1.062 m/s; mean deceleration 0.501 m/s²; reference 6.130→1.053 m/s
+      83.144 s {'event': 'endpoint_capture_started', 'block': 1, 'progress_m': 64.00151582662757}
+      83.144 s {'event': 'action_started', 'item': 'inspect-two', 'kind': 'hover'}
+      85.544 s {'event': 'block_completed', 'block': 1} settle 2.400 s; overshoot 0.000 m; directed recovery 0.000 m; settled XY 0.090 m, altitude -0.103 m, XY/Z speed 0.018/0.028 m/s; settled ENU (64.916, 64.968, 45.103)
+      85.544 s {'event': 'hover_started', 'item': 'inspect-two'}
+      88.544 s {'event': 'action_completed', 'item': 'inspect-two', 'kind': 'hover', 'valid_seconds': 3.0} peak XY/altitude error 0.090/0.103 m
+  mixed acceptance True
+C0 short {'record': 'terminal', 'time': 41.872, 'status': 'complete', 'cause': 'final stationary action completed'}
+  native events: {'altitude_acquired': 1, 'entry_acquired': 1, 'mission_completed': 1}; mixed events: {'action_started': 2, 'action_completed': 2, 'heading_prepare_started': 1, 'heading_prepared': 1, 'block_started': 1, 'approach_started': 1, 'endpoint_capture_started': 1, 'block_completed': 1}
+  block 0: peak moving 2.396 m/s; max active target 3.317 m/s
+      23.776 s {'event': 'action_started', 'item': 'start', 'kind': 'stop'}
+      29.064 s {'event': 'action_completed', 'item': 'start', 'kind': 'stop'}
+      29.064 s {'event': 'heading_prepare_started', 'heading_rad': 0.0}
+      33.048 s {'event': 'heading_prepared', 'residual_rad': -5.6762485784084084e-05}
+      33.048 s {'event': 'block_started', 'block': 0}
+      33.056 s {'event': 'approach_started', 'block': 0, 'remaining_m': 10.0} measured 2.396→0.992 m/s; mean deceleration 0.421 m/s²; reference 2.687→1.051 m/s
+      39.528 s {'event': 'endpoint_capture_started', 'block': 0, 'progress_m': 9.007418301937731}
+      39.528 s {'event': 'action_started', 'item': 'stop', 'kind': 'stop'}
+      41.872 s {'event': 'block_completed', 'block': 0} settle 2.344 s; overshoot 0.000 m; directed recovery 0.000 m; settled XY 0.197 m, altitude -0.010 m, XY/Z speed 0.024/0.001 m/s; settled ENU (0.09, 9.825, 45.01)
+      41.872 s {'event': 'action_completed', 'item': 'stop', 'kind': 'stop'}
+  mixed acceptance True
+C1 short {'record': 'terminal', 'time': 41.872, 'status': 'complete', 'cause': 'final stationary action completed'}
+  native events: {'altitude_acquired': 1, 'entry_acquired': 1, 'mission_completed': 1}; mixed events: {'action_started': 2, 'action_completed': 2, 'heading_prepare_started': 1, 'heading_prepared': 1, 'block_started': 1, 'approach_started': 1, 'endpoint_capture_started': 1, 'block_completed': 1}
+  block 0: peak moving 2.396 m/s; max active target 3.317 m/s
+      23.776 s {'event': 'action_started', 'item': 'start', 'kind': 'stop'}
+      29.064 s {'event': 'action_completed', 'item': 'start', 'kind': 'stop'}
+      29.064 s {'event': 'heading_prepare_started', 'heading_rad': 0.0}
+      33.048 s {'event': 'heading_prepared', 'residual_rad': -5.6762485784084084e-05}
+      33.048 s {'event': 'block_started', 'block': 0}
+      33.056 s {'event': 'approach_started', 'block': 0, 'remaining_m': 10.0} measured 2.396→0.992 m/s; mean deceleration 0.420 m/s²; reference 2.691→1.051 m/s
+      39.528 s {'event': 'endpoint_capture_started', 'block': 0, 'progress_m': 9.007935093366841}
+      39.528 s {'event': 'action_started', 'item': 'stop', 'kind': 'stop'}
+      41.872 s {'event': 'block_completed', 'block': 0} settle 2.344 s; overshoot 0.000 m; directed recovery 0.000 m; settled XY 0.197 m, altitude -0.008 m, XY/Z speed 0.024/0.001 m/s; settled ENU (0.09, 9.825, 45.008)
+      41.872 s {'event': 'action_completed', 'item': 'stop', 'kind': 'stop'}
+  mixed acceptance True
+  physical orbit sweep -719.406°
+orbit continuous {'record': 'terminal', 'time': 109.264, 'status': 'complete', 'cause': 'directed final gate'}; min active speed 3.9546
+  RMS/p95/max metrics {'cross': (0.04793, 0.04794, 0.04796), 'altitude': (0.41253, 0.41253, 0.41253), 'heading': (2.84382, 2.84413, 2.84414), 'speed_mean': 4.9999983941732875, 'forward_mean': 4.994011036797405, 'lateral': (0.24462, 0.24474, 0.24474), 'beta': (2.80423, 2.80565, 2.80565), 'forward_fraction': 1.0, 'roll': (5.51963, 5.52396, 5.52397), 'pitch': (19.28083, 19.28042, 19.41318), 'tilt': (20.02641, 20.02717, 20.02717)}; speed error (5e-05, 4e-05, 0.0012)
+  A4e p95 reserves (0.6968149868900424, 0.2419346271904017, 1.1616456358980731, 1.0987905467788273, 5.753779970867047); cap fractions (0.0, 0.0, 0.0, 0.0, 0.0, 0.0); acceptance {'speed': True, 'path': True, 'altitude': True, 'heading': True, 'reserve': True, 'limiters': True, 'span': True, 'lifecycle': True, 'alignment': True, 'directed_revolutions': True}
+rectangle-tangent continuous {'record': 'terminal', 'time': 398.16, 'status': 'complete', 'cause': 'directed final gate'}; min active speed 3.9399
+  RMS/p95/max metrics {'cross': (0.02305, 0.03277, 0.05745), 'altitude': (0.45341, 0.45345, 0.45554), 'heading': (1.0095, 1.53187, 1.96771), 'speed_mean': 4.9927415326662485, 'forward_mean': 4.991968905211698, 'lateral': (0.0879, 0.13908, 0.1819), 'beta': (1.00723, 1.59349, 2.08304), 'forward_fraction': 1.0, 'roll': (1.8841, 2.59526, 3.21661), 'pitch': (19.47282, 19.50768, 20.06452), 'tilt': (19.56024, 19.63627, 20.06456)}; speed error (0.06946, 0.00432, 1.06008)
+  A4e p95 reserves (0.6769924914646763, 0.8080610345847759, 1.173983969483064, 1.152813422273347, 6.12093527661737); cap fractions (0.0, 0.0, 0.0, 0.0, 0.0, 0.0); acceptance {'speed': True, 'path': True, 'altitude': True, 'heading': True, 'reserve': True, 'limiters': True, 'span': True, 'lifecycle': True, 'alignment': True}
+rectangle-fixed continuous {'record': 'terminal', 'time': 398.112, 'status': 'complete', 'cause': 'directed final gate'}; min active speed 3.9399
+  RMS/p95/max metrics {'cross': (0.05795, 0.09619, 0.11376), 'altitude': (0.4534, 0.45498, 0.45626), 'heading': (0.29602, 0.62012, 1.00492), 'speed_mean': 4.992767291064198, 'forward_mean': -0.05205024046673025, 'lateral': (3.36127, 5.00011, 5.01022), 'beta': (109.35008, 179.99661, 179.99996), 'forward_fraction': 0.49577479666208935, 'roll': (13.12502, 19.51141, 19.6527), 'pitch': (14.5392, 19.51064, 20.06452), 'tilt': (19.5606, 19.66949, 20.06456)}; speed error (0.06968, 0.01258, 1.06008)
+  A4e p95 reserves (0.5412605812184257, 0.8022678806407082, 1.1227459578380796, 0.8461407743552778, 4.48969788096619); cap fractions (0.0, 0.0, 0.0, 0.0, 0.0, 0.0); acceptance {'speed': True, 'path': True, 'altitude': True, 'heading': True, 'reserve': True, 'limiters': True, 'span': True, 'lifecycle': True}
+
+Controller and runtime checks
+  Selected tests: 204 passed (202 prior and 2 added).
+  Conservative C0/C1: all 10,423 native JSONL records byte-identical.
+  Corrected tangent mixed C1 repeat: all 26,065 JSONL records byte-identical.
+  Corrected hover cancellation: exit 130, hold at 70.856 s, zero horizontal command, no hover completion or subsequent block, no surviving staging-marker process.
+  Corrected stale tick: exit 1 at 33.168 s, 377 fault/fault-braking records with zero translation and yaw requests.

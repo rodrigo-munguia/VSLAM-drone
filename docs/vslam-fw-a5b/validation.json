@@ -1,0 +1,791 @@
+{
+  "e1": {
+    "ticks": 1751,
+    "terminal_time_s": 14.0,
+    "publication": {
+      "counts": {
+        "clock": 1751,
+        "static": 1,
+        "truth/pivot": 1751,
+        "truth/payload": 1751,
+        "truth/ahrs": 1751,
+        "truth/camera": 1751,
+        "truth/laser": 1751,
+        "truth/imu": 1751,
+        "truth/aircraft": 1751,
+        "ahrs": 1750,
+        "imu": 1749,
+        "info": 437,
+        "camera": 437,
+        "laser": 350
+      },
+      "last_tick": 1750,
+      "bridge_wall_s": 14.66681415399944
+    },
+    "acquisition": {
+      "ahrs": 1750,
+      "imu": 1749,
+      "camera": 437,
+      "laser": 350
+    },
+    "invalid": {},
+    "period_ms": {
+      "camera": 32,
+      "ahrs": 8,
+      "imu": 8,
+      "laser": 40
+    },
+    "duplicate_timestamps": 0,
+    "missing_acquisitions": 0,
+    "max_stamp_pose_residual_ns": 0,
+    "bag": {
+      "/clock": 1751,
+      "/tf_static": 1,
+      "/payload/truth/pivot/pose": 1751,
+      "/payload/truth/payload/pose": 1751,
+      "/payload/truth/ahrs/pose": 1751,
+      "/payload/truth/camera/pose": 1751,
+      "/payload/truth/laser/pose": 1751,
+      "/payload/truth/imu/pose": 1751,
+      "/payload/truth/aircraft/pose": 1751,
+      "/payload/imu": 1750,
+      "/payload/imu_raw": 1749,
+      "/payload/camera_info": 437,
+      "/payload/image": 437,
+      "/payload/laser_range": 350
+    },
+    "delay_ns": {
+      "ahrs": [
+        0
+      ],
+      "imu": [
+        8000000
+      ],
+      "camera": [
+        0
+      ],
+      "laser": [
+        0
+      ]
+    },
+    "payload_sha256_by_topic": {
+      "/clock": "00a43ca41da31ba267066e95c96cbb526b79a27bceb4f06c05aded9f22058c01",
+      "/tf_static": "a2dfc64b0fcc23efa5169a8fa86144ffd8a5670d52508b524c8a438a11c715ba",
+      "/payload/truth/pivot/pose": "9d6ef949335c5aa399aff25e18d68c6d0f6935b6cfbdc93a32e82e72e22b4ce1",
+      "/payload/truth/payload/pose": "de628f8b091d07fb8ce758b21370c41dd810c189112c0c724bff854fb32cf09d",
+      "/payload/truth/ahrs/pose": "093b82a0fa0a829b65f38ee2161622ed33621485affac0f57987a815b398e187",
+      "/payload/truth/camera/pose": "aa5760942389870cecbff9224c870194424437892f69f0560319dcdd0276af41",
+      "/payload/truth/laser/pose": "fb1a752c628c85c1307005c9b26a4dc31983bccfed168a43db2318a8e0124ecc",
+      "/payload/truth/imu/pose": "093b82a0fa0a829b65f38ee2161622ed33621485affac0f57987a815b398e187",
+      "/payload/truth/aircraft/pose": "11137330070af62b4e793369fd74305ea3ea1dc8b66507027774ed54d23c0d86",
+      "/payload/imu": "246141426e17660b7819f39261fd110a2f35fdd7d33b3f7038c0911f9089c917",
+      "/payload/imu_raw": "fb7ba21ca36b32ba558276a1e52ef335b31248a90d387a031a20cc1ca9c51209",
+      "/payload/camera_info": "8292a54ba2389de500fa5b9484461328bd5eb5a5f514644573a3e1a96268263f",
+      "/payload/image": "6290f8919930712a0ad9ad3e34b85649f9e12c13eb6e30ea4cb947db404ac260",
+      "/payload/laser_range": "ecebdf3e0cb400315316532cc490daf3defe43d26bf6b01bdb4af1f93626b6c1"
+    },
+    "replay": {
+      "/payload/truth/laser/pose": 1751,
+      "/payload/truth/payload/pose": 1751,
+      "/clock": 1751,
+      "/payload/truth/camera/pose": 1751,
+      "/payload/truth/ahrs/pose": 1751,
+      "/tf_static": 1,
+      "/payload/truth/imu/pose": 1751,
+      "/payload/truth/aircraft/pose": 1751,
+      "/payload/truth/pivot/pose": 1751,
+      "/payload/imu": 1750,
+      "/payload/imu_raw": 1749,
+      "/payload/image": 437,
+      "/payload/camera_info": 437,
+      "/payload/laser_range": 350
+    }
+  },
+  "e2": {
+    "ticks": 1751,
+    "terminal_time_s": 14.0,
+    "publication": {
+      "counts": {
+        "clock": 1751,
+        "static": 1,
+        "truth/pivot": 1751,
+        "truth/payload": 1751,
+        "truth/ahrs": 1751,
+        "truth/camera": 1751,
+        "truth/laser": 1751,
+        "truth/imu": 1751,
+        "truth/aircraft": 1751,
+        "ahrs": 1750,
+        "imu": 1749,
+        "info": 437,
+        "camera": 437,
+        "laser": 350
+      },
+      "last_tick": 1750,
+      "bridge_wall_s": 14.278131864000898
+    },
+    "acquisition": {
+      "ahrs": 1750,
+      "imu": 1749,
+      "camera": 437,
+      "laser": 350
+    },
+    "invalid": {},
+    "period_ms": {
+      "camera": 32,
+      "ahrs": 8,
+      "imu": 8,
+      "laser": 40
+    },
+    "duplicate_timestamps": 0,
+    "missing_acquisitions": 0,
+    "max_stamp_pose_residual_ns": 0,
+    "bag": {
+      "/clock": 1751,
+      "/tf_static": 1,
+      "/payload/truth/pivot/pose": 1751,
+      "/payload/truth/payload/pose": 1751,
+      "/payload/truth/ahrs/pose": 1751,
+      "/payload/truth/camera/pose": 1751,
+      "/payload/truth/laser/pose": 1751,
+      "/payload/truth/imu/pose": 1751,
+      "/payload/truth/aircraft/pose": 1751,
+      "/payload/imu": 1750,
+      "/payload/imu_raw": 1749,
+      "/payload/camera_info": 437,
+      "/payload/image": 437,
+      "/payload/laser_range": 350
+    },
+    "delay_ns": {
+      "ahrs": [
+        0
+      ],
+      "imu": [
+        8000000
+      ],
+      "camera": [
+        0
+      ],
+      "laser": [
+        0
+      ]
+    },
+    "payload_sha256_by_topic": {
+      "/clock": "00a43ca41da31ba267066e95c96cbb526b79a27bceb4f06c05aded9f22058c01",
+      "/tf_static": "a2dfc64b0fcc23efa5169a8fa86144ffd8a5670d52508b524c8a438a11c715ba",
+      "/payload/truth/pivot/pose": "9d6ef949335c5aa399aff25e18d68c6d0f6935b6cfbdc93a32e82e72e22b4ce1",
+      "/payload/truth/payload/pose": "76cc5de3e3615e738b8539077f23674c0381b8bccab65b60440aedb3391a087a",
+      "/payload/truth/ahrs/pose": "76cc5de3e3615e738b8539077f23674c0381b8bccab65b60440aedb3391a087a",
+      "/payload/truth/camera/pose": "f8cb186e68c2cdc85aee174375ef0e6901694f94641654d96f6164372b46a6bc",
+      "/payload/truth/laser/pose": "c5c639b3ff7836e1f3f25c9abcb64239d56e8b27cc65a10e76a7fa215bf32eb3",
+      "/payload/truth/imu/pose": "76cc5de3e3615e738b8539077f23674c0381b8bccab65b60440aedb3391a087a",
+      "/payload/truth/aircraft/pose": "11137330070af62b4e793369fd74305ea3ea1dc8b66507027774ed54d23c0d86",
+      "/payload/imu": "c78d37f7981be12d960b3250454c055c130ab114a93d320267cbd63496c96464",
+      "/payload/imu_raw": "de840b47a3167b4c4b32f7141491bc8c13c7e952c900aa0b6f6f1ff76ae8051c",
+      "/payload/camera_info": "8292a54ba2389de500fa5b9484461328bd5eb5a5f514644573a3e1a96268263f",
+      "/payload/image": "d88b9903d87937a6bb30e2256d2e881605a527e8d1ffef374b84013e92d0be82",
+      "/payload/laser_range": "8b8431553494ce93f68c6c2043d67a76dfa0e3743cb7f7b2e7a0b1a20125340b"
+    },
+    "replay": {
+      "/payload/truth/laser/pose": 1751,
+      "/payload/truth/payload/pose": 1751,
+      "/clock": 1751,
+      "/payload/truth/camera/pose": 1751,
+      "/payload/truth/ahrs/pose": 1751,
+      "/tf_static": 1,
+      "/payload/truth/imu/pose": 1751,
+      "/payload/truth/aircraft/pose": 1751,
+      "/payload/truth/pivot/pose": 1751,
+      "/payload/imu": 1750,
+      "/payload/imu_raw": 1749,
+      "/payload/camera_info": 437,
+      "/payload/image": 437,
+      "/payload/laser_range": 350
+    }
+  },
+  "e3": {
+    "ticks": 13033,
+    "terminal_time_s": 104.256,
+    "publication": {
+      "counts": {
+        "clock": 13033,
+        "static": 1,
+        "truth/pivot": 13033,
+        "truth/payload": 13033,
+        "truth/ahrs": 13033,
+        "truth/camera": 13033,
+        "truth/laser": 13033,
+        "truth/imu": 13033,
+        "truth/aircraft": 13033,
+        "ahrs": 13032,
+        "imu": 13031,
+        "info": 3258,
+        "camera": 3258,
+        "laser": 2606
+      },
+      "last_tick": 13032,
+      "bridge_wall_s": 91.1085949269982
+    },
+    "acquisition": {
+      "ahrs": 13032,
+      "imu": 13031,
+      "camera": 3258,
+      "laser": 2606
+    },
+    "invalid": {
+      "laser:below_minimum": 77
+    },
+    "period_ms": {
+      "camera": 32,
+      "ahrs": 8,
+      "imu": 8,
+      "laser": 40
+    },
+    "duplicate_timestamps": 0,
+    "missing_acquisitions": 0,
+    "max_stamp_pose_residual_ns": 0,
+    "bag": {
+      "/clock": 13033,
+      "/tf_static": 1,
+      "/payload/truth/pivot/pose": 13033,
+      "/payload/truth/payload/pose": 13033,
+      "/payload/truth/ahrs/pose": 13033,
+      "/payload/truth/camera/pose": 13033,
+      "/payload/truth/laser/pose": 13033,
+      "/payload/truth/imu/pose": 13033,
+      "/payload/truth/aircraft/pose": 13033,
+      "/payload/imu": 13032,
+      "/payload/imu_raw": 13031,
+      "/payload/camera_info": 3258,
+      "/payload/image": 3258,
+      "/payload/laser_range": 2606
+    },
+    "delay_ns": {
+      "ahrs": [
+        0
+      ],
+      "imu": [
+        8000000
+      ],
+      "camera": [
+        0
+      ],
+      "laser": [
+        0
+      ]
+    },
+    "payload_sha256_by_topic": {
+      "/clock": "1b7567118c486e4358a777d41438fe3df354da89df4740d55c549e0a04fb48af",
+      "/tf_static": "a2dfc64b0fcc23efa5169a8fa86144ffd8a5670d52508b524c8a438a11c715ba",
+      "/payload/truth/pivot/pose": "8c6f00a66bda1ae5d1afcd6dd28a3b44bb401ba7d31f47189b08940bcc60c7e0",
+      "/payload/truth/payload/pose": "367bd3ac5c887527625b7a4be47bf1b4fd7d17d5dae207b97614156385b6f4fe",
+      "/payload/truth/ahrs/pose": "28fe8b2deb9c205860cfa29ca96f616e06f584c3d0a9b1c6fa8838faecbc6749",
+      "/payload/truth/camera/pose": "1233e5966b4f5940d8c54340e6b4d0099fe7a94f037fc6032ca0c11c24b28479",
+      "/payload/truth/laser/pose": "c50bae67464a5e38cfa1d99ee330210a789c52cb3e2a66ca3867bc6e5c1a6bab",
+      "/payload/truth/imu/pose": "28fe8b2deb9c205860cfa29ca96f616e06f584c3d0a9b1c6fa8838faecbc6749",
+      "/payload/truth/aircraft/pose": "38fc88a02a6c353c4ac668c64e43d6ccd51e80a678390ff90b27c0a9bcb625ce",
+      "/payload/imu": "ed54764f3f1ecb01db0bf3469ca874c42eb1048ee6636a6d41473e9cd6bd2646",
+      "/payload/imu_raw": "7233f71c4b84e5ef46a11abf9405654d48ef94c260dd4f091beccb8ada0cb457",
+      "/payload/camera_info": "69003f5b90b30348196aaf132e95f630514548c31e346757bf088afc4b52ff52",
+      "/payload/image": "bb9a6866752f0890ae24f0663103f7825a0ab86cbbef10cb9b0b09311074b667",
+      "/payload/laser_range": "2c4acec68497ce95b5b85203ed72ff4fea8671688247e41b7eebffb99b4a43fc"
+    },
+    "replay": {
+      "/payload/truth/payload/pose": 13033,
+      "/clock": 13033,
+      "/payload/truth/ahrs/pose": 13033,
+      "/tf_static": 1,
+      "/payload/truth/pivot/pose": 13033,
+      "/payload/truth/laser/pose": 13033,
+      "/payload/truth/camera/pose": 13033,
+      "/payload/truth/imu/pose": 13033,
+      "/payload/truth/aircraft/pose": 13033,
+      "/payload/imu": 13032,
+      "/payload/imu_raw": 13031,
+      "/payload/image": 3258,
+      "/payload/camera_info": 3258,
+      "/payload/laser_range": 2606
+    }
+  },
+  "e4": {
+    "ticks": 13033,
+    "terminal_time_s": 104.256,
+    "publication": {
+      "counts": {
+        "clock": 13033,
+        "static": 1,
+        "truth/pivot": 13033,
+        "truth/payload": 13033,
+        "truth/ahrs": 13033,
+        "truth/camera": 13033,
+        "truth/laser": 13033,
+        "truth/imu": 13033,
+        "truth/aircraft": 13033,
+        "ahrs": 13032,
+        "imu": 13031,
+        "info": 3258,
+        "camera": 3258,
+        "laser": 2606
+      },
+      "last_tick": 13032,
+      "bridge_wall_s": 95.84172893899813
+    },
+    "acquisition": {
+      "ahrs": 13032,
+      "imu": 13031,
+      "camera": 3258,
+      "laser": 2606
+    },
+    "invalid": {
+      "laser:below_minimum": 77
+    },
+    "period_ms": {
+      "camera": 32,
+      "ahrs": 8,
+      "imu": 8,
+      "laser": 40
+    },
+    "duplicate_timestamps": 0,
+    "missing_acquisitions": 0,
+    "max_stamp_pose_residual_ns": 0,
+    "bag": {
+      "/clock": 13033,
+      "/tf_static": 1,
+      "/payload/truth/pivot/pose": 13033,
+      "/payload/truth/payload/pose": 13033,
+      "/payload/truth/ahrs/pose": 13033,
+      "/payload/truth/camera/pose": 13033,
+      "/payload/truth/laser/pose": 13033,
+      "/payload/truth/imu/pose": 13033,
+      "/payload/truth/aircraft/pose": 13033,
+      "/payload/imu": 13032,
+      "/payload/imu_raw": 13031,
+      "/payload/camera_info": 3258,
+      "/payload/image": 3258,
+      "/payload/laser_range": 2606
+    },
+    "delay_ns": {
+      "ahrs": [
+        0
+      ],
+      "imu": [
+        8000000
+      ],
+      "camera": [
+        0
+      ],
+      "laser": [
+        0
+      ]
+    },
+    "payload_sha256_by_topic": {
+      "/clock": "1b7567118c486e4358a777d41438fe3df354da89df4740d55c549e0a04fb48af",
+      "/tf_static": "a2dfc64b0fcc23efa5169a8fa86144ffd8a5670d52508b524c8a438a11c715ba",
+      "/payload/truth/pivot/pose": "deccb0b3a06baeb0f4222adf5897d8d6a0bb7e3c62259b7efefeeddac7dc58de",
+      "/payload/truth/payload/pose": "a2ab016ad1523a0d3277d2b6cdfbe96de482ef72d80d300c38c0fc77ed312d93",
+      "/payload/truth/ahrs/pose": "ad2e39c0e3c9af5c46286e0dc17bc2763f1394bf3199eb7f0eee98059b12c0be",
+      "/payload/truth/camera/pose": "63242a686582946cb9dcf3596608562bb86fe2874d26ee94f2cb8c6078f77c32",
+      "/payload/truth/laser/pose": "3a39014c7452b15d740ea210be310a4fb40f17f7ee62489636a7739a3c64b493",
+      "/payload/truth/imu/pose": "ad2e39c0e3c9af5c46286e0dc17bc2763f1394bf3199eb7f0eee98059b12c0be",
+      "/payload/truth/aircraft/pose": "2e69f800a36bcb7accbc763a9fcddc24c773041182c162ed247521fc6942b349",
+      "/payload/imu": "6927c76a513cde85b49e31d2605a5ab3fc250353aef9cf74e9fd6d25369fbf22",
+      "/payload/imu_raw": "7eeed19ee2b718646e8bfb71ebdfb2fa5f52a25f24f18738f9824b12cebedcf0",
+      "/payload/camera_info": "69003f5b90b30348196aaf132e95f630514548c31e346757bf088afc4b52ff52",
+      "/payload/image": "51c8ed5c8fc927060839628ae923900e820ccc4afa28e0e315451695a577974e",
+      "/payload/laser_range": "5f013d42dc24c4fee89733e1c26be171187214c435405be4168d20c1726e8715"
+    },
+    "replay": {
+      "/payload/truth/payload/pose": 13033,
+      "/clock": 13033,
+      "/payload/truth/camera/pose": 13033,
+      "/payload/truth/ahrs/pose": 13033,
+      "/tf_static": 1,
+      "/payload/truth/pivot/pose": 13033,
+      "/payload/truth/laser/pose": 13033,
+      "/payload/truth/imu/pose": 13033,
+      "/payload/truth/aircraft/pose": 13033,
+      "/payload/imu": 13032,
+      "/payload/imu_raw": 13031,
+      "/payload/camera_info": 3258,
+      "/payload/image": 3258,
+      "/payload/laser_range": 2606
+    }
+  },
+  "rendered_fixture": {
+    "reprojection_xy_px": [
+      [
+        0.20065681201018037,
+        -0.1643103473892893
+      ],
+      [
+        -0.20065681201023722,
+        -0.1643103473893177
+      ],
+      [
+        0.20065681201018037,
+        -0.06562397140970688
+      ],
+      [
+        -0.04749752189894707,
+        -0.14092385073573155
+      ],
+      [
+        -0.32371092666284085,
+        -0.10243375921794495
+      ],
+      [
+        0.052920888142921285,
+        -0.37229822550497715
+      ],
+      [
+        -0.05879151406594474,
+        0.4861060664075012
+      ],
+      [
+        0.05879151406591632,
+        0.4861060664074728
+      ],
+      [
+        0.3613483585335757,
+        0.2684451598883939
+      ],
+      [
+        0.11596621618534186,
+        0.12229364682633559
+      ],
+      [
+        -0.21703693510113453,
+        0.1764936950824847
+      ],
+      [
+        0.1794818944460701,
+        0.03073440496236657
+      ]
+    ],
+    "rms_px": 0.3265806661713675,
+    "maximum_px": 0.48964839418131473,
+    "max_laser_slant_error_m": 3.552713678800501e-15,
+    "max_ahrs_quaternion_error": 1.1215493724878604e-16
+  },
+  "wide_field_projection": {
+    "rmse_px": 0.17094838561519995,
+    "max_px": 0.3629100480545672,
+    "observations": [
+      {
+        "frame": "projection-0.png",
+        "target_enu_m": [
+          0.31000000000000005,
+          -0.2800000000000001,
+          2.419999999999999
+        ],
+        "optical_depth_m": 7.0,
+        "predicted_px": [
+          207.5063731522519,
+          113.49522013581105
+        ],
+        "rendered_centroid_px": [
+          207.5,
+          113.5
+        ],
+        "error_xy_px": [
+          0.0063731522519105965,
+          -0.004779864188947158
+        ]
+      },
+      {
+        "frame": "projection-0.png",
+        "target_enu_m": [
+          2.4499999999999997,
+          4.400000000000001,
+          4.419999999999999
+        ],
+        "optical_depth_m": 5.0,
+        "predicted_px": [
+          23.35979065045788,
+          25.425115461040008
+        ],
+        "rendered_centroid_px": [
+          23.333333333333332,
+          25.466666666666665
+        ],
+        "error_xy_px": [
+          0.026457317124549462,
+          -0.04155120562665715
+        ]
+      },
+      {
+        "frame": "projection-0.png",
+        "target_enu_m": [
+          2.98,
+          -5.040000000000001,
+          3.419999999999999
+        ],
+        "optical_depth_m": 6.0,
+        "predicted_px": [
+          367.6338361972902,
+          23.42352217297706
+        ],
+        "rendered_centroid_px": [
+          367.6363636363636,
+          23.363636363636363
+        ],
+        "error_xy_px": [
+          -0.002527439073446658,
+          0.05988580934069532
+        ]
+      },
+      {
+        "frame": "projection-0.png",
+        "target_enu_m": [
+          -3.58,
+          6.640000000000001,
+          1.4199999999999982
+        ],
+        "optical_depth_m": 8.0,
+        "predicted_px": [
+          33.367757090772784,
+          211.57329125089694
+        ],
+        "rendered_centroid_px": [
+          33.2,
+          211.6
+        ],
+        "error_xy_px": [
+          0.16775709077278123,
+          -0.026708749103050877
+        ]
+      },
+      {
+        "frame": "projection-0.png",
+        "target_enu_m": [
+          -3.9500000000000006,
+          -7.83,
+          0.41999999999999815
+        ],
+        "optical_depth_m": 9.000000000000002,
+        "predicted_px": [
+          373.63861606147907,
+          209.57169796283404
+        ],
+        "rendered_centroid_px": [
+          373.5,
+          209.5
+        ],
+        "error_xy_px": [
+          0.13861606147906969,
+          0.07169796283403684
+        ]
+      },
+      {
+        "frame": "projection-1.png",
+        "target_enu_m": [
+          0.31000000000000005,
+          -0.2800000000000001,
+          2.419999999999999
+        ],
+        "optical_depth_m": 7.000000000000002,
+        "predicted_px": [
+          208.0234988806053,
+          113.99126511922134
+        ],
+        "rendered_centroid_px": [
+          208.0,
+          114.0
+        ],
+        "error_xy_px": [
+          0.023498880605302475,
+          -0.008734880778661136
+        ]
+      },
+      {
+        "frame": "projection-1.png",
+        "target_enu_m": [
+          2.4499999999999997,
+          4.400000000000001,
+          4.419999999999999
+        ],
+        "optical_depth_m": 5.000000000000001,
+        "predicted_px": [
+          29.557902014823384,
+          15.039530378517497
+        ],
+        "rendered_centroid_px": [
+          29.53846153846154,
+          15.153846153846153
+        ],
+        "error_xy_px": [
+          0.01944047636184365,
+          -0.11431577532865589
+        ]
+      },
+      {
+        "frame": "projection-1.png",
+        "target_enu_m": [
+          2.98,
+          -5.040000000000001,
+          3.419999999999999
+        ],
+        "optical_depth_m": 6.000000000000002,
+        "predicted_px": [
+          373.29245586727825,
+          33.68438937978725
+        ],
+        "rendered_centroid_px": [
+          373.3636363636364,
+          33.90909090909091
+        ],
+        "error_xy_px": [
+          -0.0711804963581244,
+          -0.22470152930365828
+        ]
+      },
+      {
+        "frame": "projection-1.png",
+        "target_enu_m": [
+          -3.58,
+          6.640000000000001,
+          1.4199999999999982
+        ],
+        "optical_depth_m": 8.000000000000002,
+        "predicted_px": [
+          28.29565143532875,
+          201.45015638398826
+        ],
+        "rendered_centroid_px": [
+          28.2,
+          201.6
+        ],
+        "error_xy_px": [
+          0.09565143532875098,
+          -0.14984361601173646
+        ]
+      },
+      {
+        "frame": "projection-1.png",
+        "target_enu_m": [
+          -3.9500000000000006,
+          -7.83,
+          0.41999999999999815
+        ],
+        "optical_depth_m": 9.000000000000004,
+        "predicted_px": [
+          368.0575601990961,
+          219.8556686269775
+        ],
+        "rendered_centroid_px": [
+          367.8,
+          219.6
+        ],
+        "error_xy_px": [
+          0.2575601990960763,
+          0.2556686269774957
+        ]
+      },
+      {
+        "frame": "projection-2.png",
+        "target_enu_m": [
+          0.31000000000000005,
+          -0.2800000000000001,
+          2.419999999999999
+        ],
+        "optical_depth_m": 6.979730797096103,
+        "predicted_px": [
+          217.29999642958734,
+          113.47778219944949
+        ],
+        "rendered_centroid_px": [
+          217.5,
+          113.5
+        ],
+        "error_xy_px": [
+          -0.2000035704126617,
+          -0.02221780055050715
+        ]
+      },
+      {
+        "frame": "projection-2.png",
+        "target_enu_m": [
+          2.4499999999999997,
+          4.400000000000001,
+          4.419999999999999
+        ],
+        "optical_depth_m": 5.192284385096656,
+        "predicted_px": [
+          39.73093123390737,
+          28.908963799265393
+        ],
+        "rendered_centroid_px": [
+          39.63636363636363,
+          28.90909090909091
+        ],
+        "error_xy_px": [
+          0.09456759754373678,
+          -0.00012710982551666916
+        ]
+      },
+      {
+        "frame": "projection-2.png",
+        "target_enu_m": [
+          2.98,
+          -5.040000000000001,
+          3.419999999999999
+        ],
+        "optical_depth_m": 5.766615411429009,
+        "predicted_px": [
+          384.5355671332405,
+          19.535146124078466
+        ],
+        "rendered_centroid_px": [
+          384.53846153846155,
+          19.615384615384617
+        ],
+        "error_xy_px": [
+          -0.0028944052210704285,
+          -0.0802384913061509
+        ]
+      },
+      {
+        "frame": "projection-2.png",
+        "target_enu_m": [
+          -3.58,
+          6.640000000000001,
+          1.4199999999999982
+        ],
+        "optical_depth_m": 8.29001338108454,
+        "predicted_px": [
+          48.661032110608346,
+          208.352248620956
+        ],
+        "rendered_centroid_px": [
+          48.8,
+          208.4
+        ],
+        "error_xy_px": [
+          -0.13896788939165106,
+          -0.047751379044001396
+        ]
+      },
+      {
+        "frame": "projection-2.png",
+        "target_enu_m": [
+          -3.9500000000000006,
+          -7.83,
+          0.41999999999999815
+        ],
+        "optical_depth_m": 8.638070792807472,
+        "predicted_px": [
+          390.73720804834613,
+          213.34563997096362
+        ],
+        "rendered_centroid_px": [
+          390.8,
+          213.6
+        ],
+        "error_xy_px": [
+          -0.06279195165387819,
+          -0.254360029036377
+        ]
+      }
+    ]
+  }
+}

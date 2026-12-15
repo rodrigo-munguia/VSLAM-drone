@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "slam-sensors-custom-example",
+  "camera": {
+    "enabled": true,
+    "sampling_period_ms": 64,
+    "width": 400,
+    "height": 240,
+    "horizontal_fov_rad": 1.57,
+    "near_m": 0.2,
+    "far_m": 500.0
+  },
+  "ahrs": {
+    "enabled": true,
+    "sampling_period_ms": 16
+  },
+  "imu": {
+    "enabled": true,
+    "sampling_period_ms": 16
+  },
+  "laser": {
+    "enabled": true,
+    "sampling_period_ms": 80
+  }
+}

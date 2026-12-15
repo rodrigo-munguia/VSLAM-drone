@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "slam-default",
+  "reference": "payload_ahrs_flu",
+  "laser_axis": "+x",
+  "compatibility": "estimator_aligned",
+  "camera": {
+    "position_m": [
+      0.1,
+      0,
+      0
+    ],
+    "quaternion_xyzw": [
+      0.7071067811865476,
+      -0.7071067811865476,
+      0,
+      0
+    ]
+  },
+  "ahrs": {
+    "position_m": [
+      0,
+      0,
+      0
+    ],
+    "quaternion_xyzw": [
+      0,
+      0,
+      0,
+      1
+    ]
+  },
+  "laser": {
+    "position_m": [
+      0.1,
+      0,
+      0
+    ],
+    "quaternion_xyzw": [
+      0,
+      0.7071067811865476,
+      0,
+      0.7071067811865476
+    ]
+  }
+}

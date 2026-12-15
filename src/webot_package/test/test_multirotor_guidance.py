@@ -110,6 +110,29 @@ class NativeOwnershipTests(unittest.TestCase):
         ros.init.assert_not_called()
         ros.create_node.assert_not_called()
 
+    def test_altitude_diagnostics_are_additive_and_clear_on_stale_tick(self):
+        with TemporaryDirectory() as directory:
+            rows = []
+            for enabled in (False, True):
+                law = plan()
+                log = StringIO()
+                runner = self.adapter.TickReference(Path(directory), law, log, None,
+                                                    altitude_diagnostics=enabled)
+                x, y, z = law.entry.position
+                state = ((x, y, z - 3), (0, 0, 0), (0, 0, law.heading), 0)
+                command = runner(DT, *state)
+                runner.record_altitude(command_mps=command.linear.z)
+                runner(DT, *state)
+                runner.record_altitude(command_mps=0.0)
+                rows.append([json.loads(line) for line in log.getvalue().splitlines()])
+            diagnostic = rows[1].pop(1)
+            self.assertEqual(rows[0], rows[1])
+            self.assertEqual(diagnostic["record"], "altitude")
+            self.assertEqual(diagnostic["tick"], 1)
+            self.assertAlmostEqual(diagnostic["raw_command_mps"], 2.4)
+            self.assertEqual(diagnostic["limited_command_mps"], 1.6)
+            self.assertEqual(diagnostic["driver"]["command_mps"], 1.6)
+
     def test_native_conversion_and_fault_zeroes_previous_reference(self):
         guidance = plan()
         guidance.phase = "tracking"

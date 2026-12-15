@@ -1,0 +1,38 @@
+# Native SLAM payload sensor recording V1
+
+FW-A5a records opt-in fixed-wing measurements using the attached A4c hierarchy. No ROS or estimator execution is part of this interface. B is the aircraft body. A, P and I are coincident FLU frames of the independent payload. C is right-down-forward optical. L has +X along the laser. W is registered ENU. All poses use active XYZW quaternions.
+
+## Devices and source
+
+- **Camera at C.** Webots device axes (+X,+Y,+Z) map to (C+Z,C−X,C−Y), via active quaternion `[0.5,-0.5,0.5,0.5]`. The default perspective camera has 400×240 pixels, 1.57 rad horizontal FOV, 0.2 m near and 500 m far. Webots acquires BGRA8 and writes RGB PNG. The scene removes the A4c glyphs when acquisition is enabled. Renderer and calibration validation for CameraInfo are separate work.
+- **AHRS at A.** Native noiseless InertialUnit measures A-to-W orientation. Its quaternion is independent of raw MEMS errors. The aircraft model remains the flight attitude source.
+- **Raw IMU at I.** Both ideal sources are `kinematic_ideal`. In the native fixture the no-physics gyro returned zero during prescribed motion and the native accelerometer returned NaNs. Production does not enable those unsupported devices. See the equations below.
+- **Laser at L.** The one-ray laser DistanceSensor has a noise-free identity lookup over 0–150 m and zero rendered spot aperture. It inherits the committed L pose. `valid` means 0.1 ≤ returned distance <150 m. `below_minimum`, `invalid` and `no_hit_or_at_limit` have null range, retaining a finite native value where available. Webots uses the same 150 value at maximum and without an in-range hit. It does not permit distinguishing those cases in this model. [Webots DistanceSensor](https://github.com/cyberbotics/webots/blob/R2025a/docs/reference/distancesensor.md)
+
+## Timing and numerical measurements
+
+The single aircraft Supervisor validates and commits the aircraft and payload poses, steps once and reads device samples at due ticks. Periods are positive multiples of the 8 ms step. Webots does not expose independent timestamps for these device calls. Requested and acquisition timestamps for native channels are inferred from the enabled sampling lattice and checked against committed ticks. Camera defaults to 32 ms, AHRS to 8 ms and laser to 40 ms. Camera requires rendering; profiles without a camera permit no-rendering. The camera output directory must be new.
+
+For I at center tick k, let q₋, q₀, q₊ and p₋, p₀, p₊ be committed I poses at k−1, k, k+1. Compute the shortest rotation vector `log(q₋⁻¹q₊)/(2h)` in I₋ and rotate it to I₀. Compute `a_W = ((p₊−p₀)−(p₀−p₋))/h²` and `f_I = R_WIᵀ(a_W−g_W)` at I₀. The configured WorldInfo gravity enters as `g_W=(0,0,−g)`. Translation includes pivot and sensor lever arms. There is no filtering or fabricated tick zero or final estimate. The stencil uses the complete 8 ms pose history, with a nominal 16 ms derivative span. Output defaults to 8 ms and can be decimated at configured tick multiples. No anti-aliasing model, physical vibration or infinite-bandwidth claim is implied. Discontinuities can produce large true finite-difference values. The reference time is k and readout/availability is k+1. Device reads never relabel older samples as fresh.
+
+## MEMS profiles and acquisition configuration
+
+Use `--payload`, `--sensors`, `--imu-profile` and `--imu-seed` independently. When raw IMU is enabled, omitted `--imu-profile` resolves `imu-mems-nominal` or fails preflight. `imu-ideal` explicitly gives zero errors. The effective unsigned 64-bit IMU seed is the override or profile seed (42 in packaged resources), independent of the atmospheric seed. Disabled raw IMU rejects IMU options.
+
+Sensor JSON has integer version 1, a lower-case hyphenated id and `camera`, `ahrs`, `imu`, `laser` objects with Boolean `enabled` and integer `sampling_period_ms`. Camera also includes `width`, `height`, `horizontal_fov_rad`, `near_m` and `far_m`. The IMU profile has version, id, seed and `gyro` and `accel` objects. Each has three-axis vectors named `initial_mean_<unit>`, `initial_sigma_<unit>`, `white_density_<unit>_per_sqrt_hz` and `random_walk_<unit>_per_sqrt_s` with units `rad_s` or `mps2`. Vectors are finite; sigma, white density and random walk are nonnegative. Loaders reject unexpected, duplicate or missing fields. [Custom sensor example](../vslam-fw-a5a/custom-sensors.json) · [Custom IMU example](../vslam-fw-a5a/custom-imu.json)
+
+At epoch zero sample `b₀=μ+σ₀z` per axis. For each committed acquisition with actual elapsed measurement time Δt, add `σ_b√Δt z` to bias, draw sample white noise `σ_w/√Δt z`, and record ideal+bias+white. Initial, walk and white draws have independent streams per channel using SHA-256-derived Python Random seeds. A committed invalid scheduled source can evolve the process without yielding a valid measurement. Rejected candidates, duplicate reads and disabled acquisition do not advance it. The continuous-time Kalibr convention is used directly. Manufacturer densities inform the simulation coefficients without modeling filter bandwidth or one-sided spectral conventions exactly. Offset tolerances and bias-instability specs are distinct from assumed residual bias standard deviations and diffusion coefficients. [Kalibr model](https://github.com/ethz-asl/kalibr/wiki/IMU-Noise-Model)
+
+## Native storage
+
+Native mission metadata `sensors` and the unified manifest record resolved settings, SHA-256 input provenance, selected default or explicit profile, effective seed, ideal channel sources, step, gravity, periods and the camera output directory. Exact input bytes are staged privately and rechecked when the controller starts. Device identities are also available in current preflight. Payload-enabled pose-only runs retain their existing scene and records.
+
+Each native tick can have an optional `sensors` object keyed by modality. Its sequence starts at zero and its `pose_tick` joins actual P/A/C/L and aircraft B in the same trace. For delayed raw IMU, the pose tick precedes the enclosing availability record by one. The separate `imu_truth` object carries ideal vectors, bias and white vectors, and tick zero carries the sampled initial bias. Treat these as diagnostic truth and keep them separate from estimator inputs. Laser and AHRS validity are explicit. Camera PNGs live in `<log-name>.sensors/` and records reference the sequence filenames. The common result stays aircraft-origin. Its input verification includes sensor and IMU configuration digests.
+
+## Physical multirotor recording
+
+The physical multirotor accepts the same sensor and MEMS profiles through both native executors. It keeps the aircraft-mounted flight-control InertialUnit and attaches a separate payload InertialUnit at A. Actual B/M/P/A/C/L and all native recordings use the shared native schema in the separate `<log>.payload.jsonl` tick stream. The baseline flight-control log keeps its existing rows. The mount update is held from the previous body pose. Acquisition and centered IMU timing use actual committed poses. `native_imu_probe` records experimental native raw readings separately. These probes do not replace the established centered source or receive MEMS errors. No new ROS publishers, estimator wiring or altitude/aid reference conversion are provided.
+
+## ROS transport
+
+FW-A5b implements optional live publication and availability-ordered MCAP for both independent-payload aircraft. The [ROS contract](slam-payload-ros-v1.md) defines message fields, clocks, frames, covariance and invalid observations. Native truth remains the authoritative history for IMU bias and ideal inertial channels.

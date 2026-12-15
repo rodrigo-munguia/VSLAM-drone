@@ -32,7 +32,7 @@ The estimator core must remain independent of PX4 / UAV Accelerator / Webots-spe
 | Mode | Id (config) | Init / frame | XY aiding |
 |------|-------------|--------------|-----------|
 | **0** | `legacy_instant` | Current instant init; init-relative yaw via `yaw_at_home`; \(x(3)\approx\mathrm{Robot\_init\_yaw}\) (typically 0) | None |
-| **1** | `historical_orientation` | Historical \((\hat\phi,\hat\theta,\hat\psi)(t_0)\) written to EKF Euler states; **C1** nav frame (horizontal axes independent of body heading at \(t_0\)); \(x,y=0\) | None |
+| **1** | `historical_attitude` | Historical \((\hat\phi,\hat\theta,\hat\psi)(t_0)\) written to EKF Euler states; **C1** nav frame (horizontal axes independent of body heading at \(t_0\)); \(x,y=0\) | None |
 | **2** | `navigation_aided` | **Same** initial state and C1 convention as Mode 1 | Temporary external XY into the live EKF during preparation; permanent cutoff at handover |
 
 Mode 0 remains the **production default**. Do **not** introduce a second EKF implementation.
@@ -101,13 +101,27 @@ z_{xy}^{L}(t)=\hat p_{xy}^{L}(t_1)+C\bigl(p_{xy}^{N}(t)-p_{xy}^{N}(t_1)\bigr).
 
 Registration sample does **not** apply a zero-innovation update. Shared-origin uncertainty documented; A3 uses configured independent \(R\) only (no augmented origin state).
 
+### Shared historical velocity initialization (LS-INIT-A6)
+
+Modes 1 and 2 retain navigation history from the same external XY input. When sufficient history exists at the attitude initialization epoch, both seed the velocity mean with a uniform-weight timestamp regression over up to three seconds. The fit requires at least five distinct finite samples by default, one second of span and a newest sample no more than 0.3 s old by default. Insufficient, stale or failed fits produce a diagnostic and leave the initial velocity zero. Mode 0 keeps its instant initialization.
+
+A navigation observation describes the horizontal position of the estimator-state reference point in fixed ENU axes. For the common payload this is its dedicated AHRS origin. Observations referenced to another physical point need to be related to that origin before use. Geographic up velocity starts at zero. The estimator maps the ENU slope to its internal navigation basis with diag(1,−1,−1) and applies the initialized navigation-to-body rotation. A tilted body can therefore have nonzero internal vertical velocity. Public odometry applies its existing child-frame basis conversion. There is no additional heading registration or covariance adjustment.
+
+Mode 1 may use navigation history at startup and then operates autonomously. Mode 2 continues its existing XY origin initialization and temporary measurement fusion under the configured handover policy. The two-second Mode 2 position-origin regression and its fallback remain separate from the three-second velocity fit. Neither mode adds external velocity or Z measurements. Uniform weighting lowers variance in steady cruise and can lag during acceleration, braking or turns. Slope uncertainty is diagnostic and assumes independent residuals.
+
+### Operational preparation and production defaults (LS-INIT-A6b)
+
+Reach the intended cruise altitude before enabling SLAM. Prefer approximately straight flight at constant horizontal velocity and at least three seconds of valid navigation history. Fixed wing can initialize while flying at cruise speed. Acceleration, braking and coordinated turns can bias the historical slope toward past motion. These preparation practices define the normal operating condition and add no runtime readiness gate.
+
+Mode 1 enters autonomous estimation immediately after enable. Mode 2 defaults to three additional seconds of external XY aiding, measured from the initialization epoch. Explicit experimental durations remain configurable. The shared historical velocity fit and its zero-velocity fallback remain the normal behavior in both historical modes.
+
 ### Mode 2 lifecycle and handover (A4 — implemented)
 
 Production config accepts all three modes. Additional parameters:
 
 ```yaml
 Initialization_handover_policy: "fixed_duration"   # or "external_command"
-Initialization_aiding_duration_s: 20.0             # acquisition-time from t0
+Initialization_aiding_duration_s: 3.0              # acquisition-time from t0
 ```
 
 Lifecycle (worker-owned): not initialized → aided preparation (`external_xy_aiding_active_`) → handover completed → GPS-denied (aiding permanently off for the epoch). Estimator enable/disable remains independent.

@@ -152,7 +152,8 @@ class EKF
          * dat provides the init epoch timestamps; φ,θ,ψ override Robot_init_*.
          */
         void system_init_c1_orientation(
-          DATA & dat, double phi0, double theta0, double psi0);
+          DATA & dat, double phi0, double theta0, double psi0,
+          double east_mps = 0.0, double north_mps = 0.0);
         void ekf_step(DATA &dat);       
         bool get_ekf_initialized_state();
         void set_ekf_initialized_statet(bool state);
@@ -232,6 +233,7 @@ class EKF
         bool keyframe_pending() const { return NewKF_available; }
         bool keyframe_cl_pending() const { return New_KF_cl; }
         /** True after Visual_update_e ran; not consumed. */
+        TimestampNs visual_image_stamp() const { return visual_image_stamp_; }
         bool visual_update_executed() const { return visual_update_executed_; }
         /** True once after a visual update this cycle; then clears. */
         bool consume_visual_update_executed();
@@ -379,6 +381,7 @@ private:
         bool state_time_authoritative_{false};
         TimestampNs last_consumed_meas_time_{};
         bool visual_update_executed_{false};
+        TimestampNs visual_image_stamp_{};
 
         struct MeasStepContext
         {

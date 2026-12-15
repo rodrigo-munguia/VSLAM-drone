@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "id": "fw-default",
+  "platform": "fixed_wing",
+  "executor": "fixed-wing",
+  "settings": {}
+}

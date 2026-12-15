@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "id": "mc-continuous",
+  "platform": "multirotor",
+  "executor": "velocity",
+  "settings": {
+    "max_tilt_deg": 25,
+    "max_horizontal_accel": 4.5,
+    "max_reference_slew_mps2": 1.3,
+    "experimental_speed": true,
+    "experimental_headroom": true,
+    "tangent_yaw_feedforward": true,
+    "profile_reference_ceiling_mps": 7
+  }
+}

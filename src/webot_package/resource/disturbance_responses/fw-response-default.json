@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "id": "fw-response-default",
+  "translation_tau_s": 0.65,
+  "attitude_tau_s": 0.55,
+  "advection_limit_mps": 2.5,
+  "advection_rate_mps2": 2,
+  "bank_gain_rad_per_mps": 0.10471975511965978,
+  "flight_path_gain_rad_per_mps": 0.05235987755982989,
+  "bank_limit_rad": 0.10471975511965978,
+  "flight_path_limit_rad": 0.05235987755982989,
+  "attitude_rate_rad_s": 0.17453292519943295
+}

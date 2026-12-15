@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "id": "north-long",
+  "frame": {
+    "registration": "earth-aerial",
+    "altitude": "world_up"
+  },
+  "items": [
+    {
+      "id": "north",
+      "type": "line",
+      "from": [3, -425, 45],
+      "to": [3, 425, 45]
+    }
+  ]
+}

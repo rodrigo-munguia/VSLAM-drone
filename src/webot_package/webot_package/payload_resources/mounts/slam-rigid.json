@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "slam-rigid",
+  "sensor_assembly": "slam-default",
+  "mount": {
+    "mode": "rigid",
+    "pivot": {
+      "position_m": [
+        0,
+        0,
+        -0.5
+      ],
+      "quaternion_xyzw": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "payload_offset_m": [
+      0,
+      0,
+      -0.08
+    ]
+  }
+}

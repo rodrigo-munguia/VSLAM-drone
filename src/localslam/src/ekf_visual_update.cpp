@@ -11,6 +11,7 @@
 void EKF::Visual_update_e(FRAME *frame)
 {
    visual_update_executed_ = true;
+   visual_image_stamp_ = frame->time_ns;
    using clock = std::chrono::steady_clock;
    const bool prof = localslam::visual_profile::enabled();
    const auto t_all = clock::now();

@@ -1,10 +1,11 @@
 """Source-tree Webots launcher for fixed-wing fixtures and opt-in V1 missions."""
 
 import argparse
-from dataclasses import asdict
+from dataclasses import asdict, replace
+from hashlib import sha256
 from itertools import repeat
 import json
-from math import atan2, dist, hypot, isclose, radians, sqrt
+from math import atan2, cos, dist, hypot, isclose, radians, sin, sqrt
 import os
 from pathlib import Path
 import re
@@ -13,9 +14,17 @@ import subprocess
 from tempfile import TemporaryDirectory
 import traceback
 
-from .fixed_wing_model import Command, Config, observe, step, trim_state
-from .fixed_wing_guidance import update
+from .environmental_wind import CALM, disturbance_path
+from .environmental_disturbance import LATTICE_S, LATTICE_VERSION, parse_environment
+from .fixed_wing_disturbance import DEFAULT_RESPONSE, ResponseState, parse_response, response_path
+from .fixed_wing_model import Command, Config, observe, observe_disturbed, step, step_disturbed, trim_state
+from .fixed_wing_guidance import initialize, update
 from .fixed_wing_mission import decision_record, load_run
+from . import slam_payload
+from .slam_payload_config import parse_staged_payload, resolve_payload
+from .slam_payload_webots import WebotsPayload, aircraft_sample, axis_angle, payload_scene
+from .slam_sensor_config import parse_staged_sensors, resolve_sensors
+from .slam_sensors_webots import SensorRecorder, device_scene
 
 
 PROJECT = Path(__file__).resolve().parents[1]
@@ -127,7 +136,7 @@ def _view_position(position):
     return [coordinate + offset for coordinate, offset in zip(position, VIEW_OFFSET)]
 
 
-def _stage_world(project, environment, config, snapshot):
+def _stage_world(project, environment, config, snapshot, payload=None, sensors=None):
     text = environment.read_text()
     if not re.search(r'^\s*coordinateSystem\s+"ENU"\s*$', text, re.MULTILINE):
         raise ValueError("fixed-wing execution requires an explicitly ENU environment")
@@ -161,7 +170,22 @@ def _stage_world(project, environment, config, snapshot):
         if not asset.name.startswith(".") and asset.suffix != ".wbt":
             (worlds / asset.name).symlink_to(asset, target_is_directory=asset.is_dir())
     (project / "protos").mkdir()
-    (project / "protos" / PROTO).symlink_to(PROJECT / "protos" / PROTO)
+    proto = project / "protos" / PROTO
+    original = PROJECT / "protos" / PROTO
+    if payload is None:
+        proto.symlink_to(original)
+    else:
+        scene = original.read_text()
+        scene, interface_count = re.subn(r"(PROTO FixedWingKinematic \[)", r"\1\n  field SFRotation slamMountRotation 0 0 1 0",
+                                         scene, count=1)
+        scene, mount_count = re.subn(r"DEF PAYLOAD_MOUNT Pose \{[^{}]*\}",
+                                     lambda _: payload_scene(payload.config, device_scene(sensors) if sensors is not None else None), scene)
+        if interface_count != 1 or mount_count != 1:
+            raise ValueError("expected one aircraft PROTO interface and payload attachment marker")
+        proto.write_text(scene)
+        position = terrain.rfind("\n}")
+        terrain = (terrain[:position] + "\n  slamMountRotation "
+                   + _numbers(axis_angle(payload.snapshot.relative_quaternion_xyzw)) + terrain[position:])
     (project / "controllers").mkdir()
     (project / "controllers" / CONTROLLER).symlink_to(
         PROJECT / "controllers" / CONTROLLER, target_is_directory=True
@@ -224,23 +248,57 @@ def _terminal(status, cause, tick, state=None):
     }
 
 
-def _execute_mission(supervisor, run, log, cancel, capture, images, render):
+def _wind_telemetry(snapshot, wind):
+    if not wind.speed:
+        return {}
+    state = snapshot.state
+    horizontal = state.airspeed * cos(state.flight_path_angle)
+    return {"wind": {
+        "wind_enu_mps": wind.enu_mps,
+        "air_velocity_enu_mps": (horizontal*cos(state.air_course), horizontal*sin(state.air_course),
+                                 state.airspeed*sin(state.flight_path_angle)),
+        "ground_horizontal_speed_mps": hypot(*snapshot.ground_velocity[:2]),
+        "crab_rad": atan2(sin(state.air_course-snapshot.ground_course),
+                          cos(state.air_course-snapshot.ground_course)),
+    }}
+
+
+def _execute_mission(supervisor, run, log, cancel, capture, images, render, *,
+                     timeline=None, response_config=None, initial_diagnostic=None, payload_config=None, sensor_config=None):
     """Apply each command once and score guidance only after pose verification."""
     tick, committed = None, None
     try:
         step_ms = supervisor.getBasicTimeStep()
         aircraft = run.plan.aircraft
+        wind = run.plan.wind
+        wind_options = {"wind": wind} if wind.speed else {}
         if step_ms / 1000 != aircraft.step_s:
             raise RuntimeError(f"model step differs from Webots basicTimeStep {step_ms} ms")
         node = supervisor.getSelf()
         translation, rotation = node.getField("translation"), node.getField("rotation")
         view = supervisor.getFromDef("FW_VIEWPOINT").getField("position") if render else None
         decision = run.initial
+        response = ResponseState()
+        maximum = run.plan.profile.speed.max_mps
+        disturbed = initial_diagnostic
         snapshot = decision.tracking.snapshot
         row = _pose_row(supervisor, node, translation, rotation, snapshot, None, 0)
         _check_pose(row, aircraft.step_s)
+        attachment = WebotsPayload(node) if payload_config is not None else None
+        recorder = None
+        if sensor_config is not None:
+            settings, metadata, channels = sensor_config
+            recorder = SensorRecorder(supervisor, settings, metadata, channels, step_ms, metadata["gravity_mps2"])
+        if attachment is not None:
+            payload = slam_payload.initialize(payload_config, aircraft_sample(snapshot))
+            row["payload"] = attachment.read(payload, row)
+        if recorder:
+            recorder.read(row)
+            if recorder.errors:
+                row["imu_initial_bias"] = recorder.errors.initial_bias
         tick, committed = 0, snapshot.state
-        _write_record(log, dict(row, record="mission_tick", guidance=decision_record(decision)))
+        _write_record(log, dict(row, record="mission_tick", guidance=decision_record(decision),
+                                **({"wind": disturbed} if timeline else _wind_telemetry(snapshot, wind))))
         log.flush()
         while decision.command is not None:
             if cancel.exists():
@@ -248,20 +306,36 @@ def _execute_mission(supervisor, run, log, cancel, capture, images, render):
             if tick >= run.max_ticks:
                 return _terminal("failed", "mission progress watchdog elapsed", tick, committed)
             command = decision.command
-            candidate = step(aircraft, committed, command)
+            if timeline:
+                candidate, next_response, next_diagnostic = step_disturbed(
+                    aircraft, committed, command, timeline, response_config, response, maximum)
+            else:
+                candidate = step(aircraft, committed, command, **wind_options)
+            if attachment is not None:
+                next_payload = slam_payload.step(payload, aircraft_sample(candidate))
+                attachment.queue(next_payload)
             if not _apply_step(supervisor, translation, rotation, view, candidate, step_ms):
                 if cancel.exists():
                     return _terminal("cancelled", "operator cancellation", tick, committed)
                 raise RuntimeError("Webots stopped before the requested boundary")
             row = _pose_row(supervisor, node, translation, rotation, candidate, command, tick + 1)
             _check_pose(row, aircraft.step_s)
+            if attachment is not None:
+                row["payload"] = attachment.read(next_payload, row)
+                payload = next_payload
             tick, committed = tick + 1, candidate.state
+            if timeline:
+                response, disturbed = next_response, next_diagnostic
+            atmosphere = {"wind": disturbed} if timeline else _wind_telemetry(candidate, wind)
             try:
+                if recorder:
+                    recorder.read(row)
                 decision = update(run.plan, candidate, decision.progress)
             except Exception:
-                _write_record(log, dict(row, record="mission_tick", guidance=None))
+                _write_record(log, dict(row, record="mission_tick", guidance=None, **atmosphere))
                 raise
-            _write_record(log, dict(row, record="mission_tick", guidance=decision_record(decision)))
+            _write_record(log, dict(row, record="mission_tick", guidance=decision_record(decision),
+                                    **atmosphere))
             if images and tick in capture:
                 supervisor.exportImage(str(images / f"mission-{tick:06d}.jpg"), 92)
         status = decision.progress.status
@@ -272,15 +346,45 @@ def _execute_mission(supervisor, run, log, cancel, capture, images, render):
         return _terminal("failed", f"{type(error).__name__}: {error}", tick, committed)
 
 
+def _initialize_fluctuations(run, environment, response):
+    if environment is None or not environment.fluctuates:
+        return run, None, None
+    timeline = environment.timeline(run.max_ticks * run.plan.aircraft.step_s)
+    state = run.initial.tracking.snapshot.state
+    snapshot, diagnostics = observe_disturbed(
+        run.plan.aircraft,state,run.initial.progress.command,timeline,response,ResponseState(),
+        run.plan.profile.speed.max_mps)
+    initial = initialize(run.plan,state,snapshot=snapshot)
+    if initial.command is None:
+        raise ValueError(f"initial disturbance rejected: {initial.diagnostic}")
+    return replace(run,initial=initial),timeline,diagnostics
+
+
 def _mission_controller(supervisor, directory):
     spec = json.loads((directory / "spec.json").read_text())
     with Path(spec["log"]).open("a", encoding="utf-8") as log:
         try:
+            atmosphere = (parse_environment((directory / "disturbance.json").read_bytes(),
+                                            spec.get("seed_override")) if spec.get("disturbance") else None)
+            response = (parse_response((directory / "response.json").read_bytes())
+                        if spec.get("response") else None)
             run = load_run(directory / "mission.json", directory / "profile.json",
-                           Path(spec["environment"]), Config(**spec["aircraft"]))
+                           Path(spec["environment"]), Config(**spec["aircraft"]),
+                           wind=atmosphere.mean if atmosphere else CALM)
+            run, timeline, diagnostics = _initialize_fluctuations(run, atmosphere, response)
             images = Path(spec["images"]) if spec["images"] else None
+            payload_config = (parse_staged_payload((directory / "payload.json").read_bytes(),
+                                                   (directory / "payload_assembly.json").read_bytes())
+                              if spec.get("payload") else None)
+            sensor_config = None
+            if spec.get("sensors"):
+                metadata = spec["sensors"]
+                settings, channels = parse_staged_sensors(directory, metadata, supervisor.getBasicTimeStep())
+                sensor_config = (settings, metadata, channels)
             final = _execute_mission(supervisor, run, log, directory / "cancel",
-                                     set(spec["capture"]), images, spec["render"])
+                                     set(spec["capture"]), images, spec["render"], timeline=timeline,
+                                     response_config=response, initial_diagnostic=diagnostics,
+                                     payload_config=payload_config, sensor_config=sensor_config)
         except (OSError, ValueError) as error:
             final = _terminal("failed", f"controller preflight: {error}", None)
         _write_record(log, final)
@@ -385,7 +489,7 @@ def _run_mission_process(command, env, directory, log_path):
     return MISSION_EXIT[status]
 
 
-def _launch_mission(args, environment, env, directory, command):
+def _launch_mission(args, environment, env, directory, command, *, on_preflight=None, dry_run=False):
     """Snapshot supplied files and preflight before starting the simulator."""
     for name in ("mission", "profile"):
         (directory / f"{name}.json").write_bytes(getattr(args, name).read_bytes())
@@ -393,24 +497,135 @@ def _launch_mission(args, environment, env, directory, command):
     if not isinstance(overrides, dict) or any(type(value) not in (int, float) for value in overrides.values()):
         raise ValueError("--aircraft-config requires an object of numeric FW-A1 Config fields")
     aircraft = Config(**overrides)
-    run = load_run(directory / "mission.json", directory / "profile.json", environment, aircraft)
+    disturbance = response_record = atmosphere = response = None
+    wind = CALM
+    if args.disturbance:
+        path = disturbance_path(args.disturbance)
+        if path == args.log.resolve():
+            raise ValueError("--log cannot replace the disturbance input")
+        data = path.read_bytes()
+        atmosphere = parse_environment(data,args.disturbance_seed)
+        wind = atmosphere.mean
+        (directory / "disturbance.json").write_bytes(data)
+        disturbance = {"version": atmosphere.version, "id": atmosphere.id, "path": str(path),
+                       "sha256": sha256(data).hexdigest(), "mean_wind_enu_mps": wind.enu_mps}
+        if atmosphere.version == 2:
+            disturbance.update(effective_seed=atmosphere.seed, gusts=[asdict(g) for g in atmosphere.gusts],
+                               turbulence={"model": "gauss_markov", "enabled": any(atmosphere.sigma),
+                                           "sigma_enu_mps": atmosphere.sigma,
+                                           "correlation_time_enu_s": atmosphere.correlation_s},
+                               lattice_version=LATTICE_VERSION,lattice_step_s=LATTICE_S)
+    if args.disturbance_response and args.disturbance_response != "disabled" and (
+            atmosphere is None or atmosphere.version != 2):
+        raise ValueError("an aircraft disturbance response requires a V2 disturbance")
+    if atmosphere and atmosphere.version == 2:
+        selection = args.disturbance_response or (DEFAULT_RESPONSE if atmosphere.fluctuates else "disabled")
+        if selection != "disabled":
+            path = response_path(selection)
+            if path == args.log.resolve():
+                raise ValueError("--log cannot replace the response input")
+            data = path.read_bytes()
+            response = parse_response(data)
+            (directory / "response.json").write_bytes(data)
+            response_record = {"version": 1, "path": str(path), "sha256": sha256(data).hexdigest(),
+                               "enabled": True, **asdict(response)}
+        else:
+            response_record = {"enabled": False}
+    run = load_run(directory / "mission.json", directory / "profile.json", environment, aircraft, wind=wind)
+    run, timeline, _ = _initialize_fluctuations(run, atmosphere, response)
     capture = sorted({_ticks(seconds, aircraft.step_s, "--capture-at times")
                       for seconds in args.capture_at})
-    world = _stage_world(directory, run.environment, aircraft, run.initial.tracking.snapshot)
+    metadata = run.metadata()
+    payload = None
+    if args.payload is not None:
+        configuration, mount, assembly = resolve_payload(args.payload)
+        protected = {Path(source.path).resolve() for source in (mount, assembly)}
+        names = [args.log]
+        if args.images:
+            names.extend(args.images / f"mission-{tick:06d}.jpg" for tick in capture)
+        if any(path.resolve() in protected for path in names):
+            raise ValueError("output cannot replace a payload configuration input")
+        (directory / "payload.json").write_bytes(mount.data)
+        (directory / "payload_assembly.json").write_bytes(assembly.data)
+        payload = slam_payload.initialize(configuration, aircraft_sample(run.initial.tracking.snapshot))
+        metadata["payload"] = {"version": 1, "mount_source": mount.metadata(),
+                               "assembly_source": assembly.metadata(), "configuration": asdict(configuration),
+                               "range_initializer_geometry_compatible": configuration.assembly.range_initializer_compatible}
+    sensor_settings = None
+    if args.sensors is not None:
+        sensor_metadata, sensor_sources = resolve_sensors(args.sensors, args.imu_profile, args.imu_seed,
+                                                          step_ms=round(aircraft.step_s*1000),
+                                                          render=not args.no_rendering)
+        image_directory = args.log.resolve().with_name(args.log.name + ".sensors")
+        protected = {Path(source.path).resolve() for source in sensor_sources.values()}
+        if payload is not None:
+            protected.update(Path(source.path).resolve() for source in (mount, assembly))
+        outputs = [args.log]
+        if args.images:
+            outputs.extend(args.images / f"mission-{tick:06d}.jpg" for tick in capture)
+        if any(path.resolve() in protected for path in outputs):
+            raise ValueError("output cannot replace a sensor configuration input")
+        sensor_settings = sensor_metadata["configuration"]
+        if sensor_settings["camera"]["enabled"]:
+            if image_directory.exists() or image_directory.is_symlink():
+                raise ValueError("camera recording directory already exists")
+            sensor_metadata["image_directory"] = str(image_directory)
+        match = re.search(r"^\s*gravity\s+([0-9.]+)\s*$", run.environment.read_text(), re.MULTILINE)
+        if match is None:
+            raise ValueError("sensor acquisition requires explicit WorldInfo gravity")
+        sensor_metadata.update(gravity_mps2=float(match[1]), simulation_step_ms=round(aircraft.step_s*1000),
+                               effective_sampling_period_ms={name: settings["sampling_period_ms"]
+                                   for name, settings in sensor_settings.items()
+                                   if isinstance(settings, dict) and settings["enabled"]})
+        for name, source in sensor_sources.items():
+            (directory / f"{name}.json").write_bytes(source.data)
+        metadata["sensors"] = sensor_metadata
+    world = _stage_world(directory, run.environment, aircraft, run.initial.tracking.snapshot, payload,
+                         sensor_settings)
+    if wind.speed:
+        metadata.update(disturbance=disturbance, wind_information="perfect_constant",
+                        minimum_nominal_ground_speed_mps=run.plan.minimum_ground_speed_mps)
+    if timeline:
+        metadata.update(disturbance=disturbance, disturbance_response=response_record,
+                        wind_information="mean_only")
+    if on_preflight is not None:
+        resolved = dict(metadata, disturbance=disturbance) if disturbance else metadata
+        if response_record is not None:
+            resolved = dict(resolved, disturbance_response=response_record)
+        on_preflight(resolved, run.plan.path)
+    if dry_run:
+        if on_preflight is None:
+            print(json.dumps(metadata, indent=2, allow_nan=False))
+        return 0
     log_path = args.log.resolve()
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    if args.images:
+        args.images.mkdir(parents=True, exist_ok=True)
+    if sensor_settings is not None and sensor_settings["camera"]["enabled"]:
+        image_directory.mkdir()
     spec = {
         "log": str(log_path), "environment": str(run.environment), "aircraft": asdict(aircraft),
         "capture": capture, "images": str(args.images.resolve()) if args.images else None,
         "render": not args.no_rendering,
     }
+    if disturbance:
+        spec["disturbance"] = True
+        if args.disturbance_seed is not None:
+            spec["seed_override"] = args.disturbance_seed
+    if response is not None:
+        spec["response"] = True
+    if payload is not None:
+        spec["payload"] = True
+    if sensor_settings is not None:
+        spec["sensors"] = sensor_metadata
     (directory / "spec.json").write_text(json.dumps(spec))
     with log_path.open("w", encoding="utf-8") as log:
-        _write_record(log, run.metadata())
+        _write_record(log, metadata)
     env["FW_A3B_MISSION_DIR"] = str(directory)
     return _run_mission_process([*command, str(world)], env, directory, log_path)
 
 
-def main():
+def main(argv=None, *, on_preflight=None, dry_run=False):
     """Stage a fixed-wing project without touching the multirotor world."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--environment", default="earth_aerial.wbt",
@@ -420,6 +635,14 @@ def main():
     selection.add_argument("--mission", type=Path, help="V1 geographical mission JSON")
     parser.add_argument("--profile", type=Path, help="V1 execution profile JSON for --mission")
     parser.add_argument("--config", type=Path, help="fixture configuration JSON")
+    parser.add_argument("--disturbance", help="named ENU disturbance or V1/V2 JSON path (mission only)")
+    parser.add_argument("--disturbance-seed", type=int, help="override the V2 stochastic seed")
+    parser.add_argument("--disturbance-response", help="fixed-wing response name, JSON path, or disabled")
+    parser.add_argument("--sensors", help="native payload sensor acquisition name or JSON")
+    parser.add_argument("--imu-profile", help="raw IMU error profile name or JSON")
+    parser.add_argument("--imu-seed", type=int, help="override the independent raw IMU seed")
+    parser.add_argument("--payload", help="named SLAM mount or custom JSON path (mission only)")
+    parser.add_argument("--dry-run", action="store_true", help="validate mission inputs without starting Webots")
     parser.add_argument("--aircraft-config", type=Path, help="FW-A1 Config field overrides (mission only)")
     parser.add_argument("--log", type=Path, required=True, help="output JSON Lines file")
     parser.add_argument("--images", type=Path, help="output directory for viewport screenshots")
@@ -428,15 +651,22 @@ def main():
     parser.add_argument("--mode", choices=("fast", "realtime"), default="realtime")
     parser.add_argument("--no-rendering", action="store_true")
     parser.add_argument("--webots", default="webots")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+    dry_run = dry_run or args.dry_run
+    if args.sensors is not None and (not args.mission or args.payload is None):
+        parser.error("--sensors requires a mission and --payload")
+    if args.sensors is None and (args.imu_profile is not None or args.imu_seed is not None):
+        parser.error("IMU options require --sensors")
+    if (args.disturbance_seed is not None or args.disturbance_response) and not args.disturbance:
+        parser.error("seed and response options require --disturbance")
     if args.images and args.no_rendering:
         parser.error("--images requires rendering")
     if bool(args.mission) != bool(args.profile):
         parser.error("--mission and --profile must be supplied together")
     if args.mission and args.config:
         parser.error("--config is fixture-only; use --aircraft-config in mission mode")
-    if not args.mission and (args.aircraft_config or args.capture_at):
-        parser.error("--aircraft-config and --capture-at require mission mode")
+    if not args.mission and (args.aircraft_config or args.capture_at or args.disturbance or args.payload is not None):
+        parser.error("--aircraft-config, --disturbance, --payload and --capture-at require mission mode")
     if args.capture_at and not args.images:
         parser.error("--capture-at requires --images")
 
@@ -445,7 +675,8 @@ def main():
         if environment.name != args.environment:
             parser.error("use a world basename or an absolute path")
         environment = PROJECT / "worlds" / environment
-    args.log.parent.mkdir(parents=True, exist_ok=True)
+    if dry_run and not args.mission:
+        parser.error("preflight requires --mission and --profile")
     fixture, config_path = args.fixture or "east", args.config or FIXTURES
     env = dict(os.environ, FW_A2A_FIXTURE=fixture, FW_A2A_CONFIG=str(config_path.resolve()),
                FW_A2A_LOG=str(args.log.resolve()), PYTHONDONTWRITEBYTECODE="1",
@@ -454,7 +685,6 @@ def main():
     env.pop("FW_A3B_MISSION_DIR", None)
     env["PYTHONPATH"] = os.pathsep.join(filter(None, (str(PROJECT), env.get("PYTHONPATH"))))
     if args.images:
-        args.images.mkdir(parents=True, exist_ok=True)
         env["FW_A2A_IMAGES"] = str(args.images.resolve())
     try:
         command = [args.webots, "--batch", "--stdout", "--stderr", f"--mode={args.mode}"]
@@ -462,7 +692,11 @@ def main():
             command.append("--no-rendering")
         with TemporaryDirectory(prefix="webots-fixed-wing-") as temporary:
             if args.mission:
-                return _launch_mission(args, environment, env, Path(temporary), command)
+                return _launch_mission(args, environment, env, Path(temporary), command,
+                                       on_preflight=on_preflight, dry_run=dry_run)
+            args.log.parent.mkdir(parents=True, exist_ok=True)
+            if args.images:
+                args.images.mkdir(parents=True, exist_ok=True)
             config, state, segments, _ = _load_fixture(config_path, fixture)
             world = _stage_world(Path(temporary), environment, config,
                                  observe(config, state, segments[0][1]))

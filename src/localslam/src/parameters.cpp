@@ -62,7 +62,7 @@ void EKFslam::setParameters()
    this->declare_parameter<double>("Initialization_xy_max_age_s", 0.3);
    this->declare_parameter<std::string>(
      "Initialization_handover_policy", "fixed_duration");
-   this->declare_parameter<double>("Initialization_aiding_duration_s", 20.0);
+   this->declare_parameter<double>("Initialization_aiding_duration_s", 3.0);
    this->declare_parameter("Rot_spd_2_r", std::vector<double>{1.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,1.0});
    this->declare_parameter<double>("Range_sensor_offset",0.0);
    this->declare_parameter<double>("Range_sensor_max_range_pattern",6.0);
@@ -256,8 +256,8 @@ void EKFslam::setParameters()
    {
      RCLCPP_WARN(
        this->get_logger(),
-       "Initialization_aiding_duration_s invalid; using 20.0 s");
-     PAR.Initialization_aiding_duration_s = 20.0;
+       "Initialization_aiding_duration_s invalid; using 3.0 s");
+     PAR.Initialization_aiding_duration_s = 3.0;
    }
    if (!std::isfinite(PAR.Initialization_xy_history_s) ||
        PAR.Initialization_xy_history_s <= 0.0)

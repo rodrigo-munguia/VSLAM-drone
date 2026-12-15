@@ -25,3 +25,12 @@ logfile_*.csv
 
 # Generated experimental evidence and recordings
 /docs/evidence/
+
+# Local FW-A6a flight captures and ROS bags
+/.fw-a6a-data/
+/.fw-a6b0-data/
+/.fw-a6b1a-data/
+/.ls-init-a6-data/
+/.ls-init-a6b-data/
+/.fw-a6-final-data/
+/.ls-jump-a1-data/

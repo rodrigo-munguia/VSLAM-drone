@@ -7,6 +7,9 @@
 #include "interfaces/msg/frame.hpp"
 #include "interfaces/msg/lslam.hpp"
 #include "geometry_msgs/msg/point_stamped.hpp"
+#include "geometry_msgs/msg/polygon_stamped.hpp"
+#include "sensor_msgs/msg/image.hpp"
+#include <map>
 #include "nav_msgs/msg/odometry.hpp"
 #include "nav_msgs/msg/path.hpp"
 #include "sensor_msgs/msg/point_cloud2.hpp"
@@ -84,6 +87,15 @@ private:
   rclcpp::Subscription<sensor_msgs::msg::PointCloud2>::SharedPtr sub_GlobalLandmarks_;
   // Custom (narrow): image + feature overlays + radius; GT
   rclcpp::Subscription<interfaces::msg::Frame>::SharedPtr sub_Frame_;
+  rclcpp::Subscription<sensor_msgs::msg::Image>::SharedPtr sub_image_;
+  rclcpp::Subscription<geometry_msgs::msg::PolygonStamped>::SharedPtr sub_image_tracks_;
+  struct StandardImage {
+    cv::Mat bgr;
+    std::string frame_id;
+  };
+  std::map<int64_t, StandardImage> standard_images_;
+  std::map<int64_t, geometry_msgs::msg::PolygonStamped> standard_tracks_;
+  int64_t displayed_stamp_{-1};
   rclcpp::Subscription<interfaces::msg::Lslam>::SharedPtr sub_lslam_data_;
   rclcpp::Subscription<geometry_msgs::msg::PointStamped>::SharedPtr sub_Gps_;
 
@@ -106,7 +118,6 @@ private:
   std::vector<arma::vec2> img_unmatched_anchors_;
 
   std::mutex data_mutex_;
-  std::thread ui_thread_;
   std::atomic<bool> running_;
   std::atomic<bool> lslamstarted_;
 

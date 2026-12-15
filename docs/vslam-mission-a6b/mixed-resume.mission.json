@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "id": "mixed-resume",
+  "frame": {
+    "registration": "earth-aerial",
+    "altitude": "world_up"
+  },
+  "items": [
+    {
+      "id": "outbound",
+      "type": "line",
+      "from": [
+        0,
+        0,
+        45
+      ],
+      "to": [
+        80,
+        0,
+        45
+      ]
+    },
+    {
+      "id": "turn",
+      "type": "arc",
+      "center_xy": [
+        80,
+        40
+      ],
+      "radius_m": 40,
+      "start_deg": -90,
+      "sweep_deg": 90,
+      "z_m": [
+        45,
+        45
+      ]
+    },
+    {
+      "id": "turn-stop",
+      "type": "waypoint",
+      "enu": [
+        120,
+        40,
+        45
+      ],
+      "arrival": "stop"
+    },
+    {
+      "id": "inspect",
+      "type": "hover",
+      "at": [
+        120,
+        40,
+        45
+      ],
+      "seconds": 5
+    },
+    {
+      "id": "return-leg",
+      "type": "line",
+      "from": [
+        120,
+        40,
+        45
+      ],
+      "to": [
+        120,
+        -30,
+        45
+      ]
+    }
+  ]
+}

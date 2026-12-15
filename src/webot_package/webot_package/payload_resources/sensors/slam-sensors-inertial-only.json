@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "slam-sensors-inertial-only",
+  "camera": {
+    "enabled": false,
+    "sampling_period_ms": 32,
+    "width": 400,
+    "height": 240,
+    "horizontal_fov_rad": 1.57,
+    "near_m": 0.2,
+    "far_m": 500.0
+  },
+  "ahrs": {
+    "enabled": true,
+    "sampling_period_ms": 8
+  },
+  "imu": {
+    "enabled": true,
+    "sampling_period_ms": 8
+  },
+  "laser": {
+    "enabled": false,
+    "sampling_period_ms": 40
+  }
+}

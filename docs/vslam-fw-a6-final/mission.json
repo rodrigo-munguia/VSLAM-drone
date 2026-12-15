@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "id": "fw-a6-final",
+  "frame": {
+    "registration": "earth-aerial",
+    "altitude": "world_up"
+  },
+  "items": [
+    {
+      "id": "loop",
+      "type": "rounded_waypoints",
+      "closed": true,
+      "laps": 2,
+      "radius_m": 65,
+      "vertices": [
+        [
+          -170,
+          -130,
+          80
+        ],
+        [
+          170,
+          -130,
+          80
+        ],
+        [
+          170,
+          130,
+          80
+        ],
+        [
+          -170,
+          130,
+          80
+        ]
+      ]
+    }
+  ]
+}

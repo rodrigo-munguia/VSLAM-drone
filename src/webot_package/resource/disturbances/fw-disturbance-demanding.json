@@ -1,0 +1,38 @@
+{
+  "version": 2,
+  "id": "fw-disturbance-demanding",
+  "seed": 42,
+  "mean_wind_enu_mps": [
+    6,
+    0,
+    0
+  ],
+  "gusts": [
+    {
+      "id": "side-up",
+      "start_time_s": 7.0,
+      "peak_enu_mps": [
+        1.2000000000000002,
+        0,
+        0.8999999999999999
+      ],
+      "rise_time_s": 4,
+      "hold_time_s": 1,
+      "decay_time_s": 4
+    }
+  ],
+  "turbulence": {
+    "enabled": true,
+    "model": "gauss_markov",
+    "sigma_enu_mps": [
+      0.65,
+      0.65,
+      0.32
+    ],
+    "correlation_time_enu_s": [
+      4,
+      4,
+      2
+    ]
+  }
+}

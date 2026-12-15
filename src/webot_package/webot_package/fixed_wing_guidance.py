@@ -1,4 +1,4 @@
-"""Calm-air lookahead guidance for one finite, continuous fixed-wing path."""
+"""Geographical lookahead guidance for one finite, continuous fixed-wing path."""
 
 from __future__ import annotations
 
@@ -6,11 +6,12 @@ from dataclasses import dataclass, replace
 from math import acos, atan, atan2, cos, dist, hypot, isclose, isfinite, pi, radians, sin, tan, tau
 from typing import Literal
 
+from .environmental_wind import CALM, PROGRESS_FLOOR_MPS, ConstantWind, wind_triangle
 from .fixed_wing_model import (
     GRAVITY, MAX_CRUISE, MIN_CRUISE, Command, Config, Snapshot, State, observe,
 )
 from .mission_contract import Diagnostic, ExecutionProfile
-from .mission_geometry import CompiledMission, Path, Projection, Segment
+from .mission_geometry import Arc, CompiledMission, Path, Projection, Segment
 
 
 Status = Literal["active", "complete", "failed"]
@@ -59,6 +60,8 @@ class GuidancePlan:
     profile: ExecutionProfile
     aircraft: Config
     settings: GuidanceConfig
+    wind: ConstantWind = CALM
+    minimum_ground_speed_mps: float | None = None
 
 
 @dataclass(frozen=True)
@@ -88,6 +91,7 @@ class Tracking:
     bank_feedforward: float
     snapshot: Snapshot
     command_limits: tuple[str, ...]
+    wind_reference: dict | None = None
 
 
 @dataclass(frozen=True)
@@ -122,9 +126,45 @@ def _steady_bank(speed, curvature, gamma=0.0):
     return -atan(speed ** 2 * cos(gamma) * curvature / GRAVITY)
 
 
+def wind_bank(curvature, triangle, *, flight_path=0.0):
+    """Convert signed geographical curvature to FW-A1 bank at steady gamma."""
+    normal = GRAVITY * cos(flight_path)
+    return -atan(curvature * triangle.ground_speed_mps**2 / (normal * cos(triangle.crab_rad)))
+
+
+def _wind_screen(segment, wind, speed, available_bank, reserve):
+    geometry = segment.geometry
+    east, north = geometry.evaluate(0).tangent
+    head = atan2(north, east)
+    headings = [head]
+    if isinstance(geometry, Arc):
+        sweep = geometry.sweep
+        headings.append(head + sweep)
+        direction = 1 if sweep > 0 else -1
+        along_wind = atan2(wind.enu_mps[1], wind.enu_mps[0])
+        for offset in (0, pi/2, pi, 3*pi/2):
+            candidate = along_wind + offset
+            if ((candidate - head) * direction) % tau <= abs(sweep) + 1e-12:
+                headings.append(candidate)
+    try:
+        triangles = [wind_triangle(wind, speed, (cos(angle), sin(angle))) for angle in headings]
+    except ValueError as error:
+        code, explanation = str(error).split(": ", 1)
+        _error(code, segment.source_path, explanation, segment.source_item_id)
+    if wind.speed >= speed:
+        _error("wind_outside_supported_envelope", segment.source_path,
+               "FW-A3b requires wind magnitude below the requested airspeed.", segment.source_item_id)
+    demand = max(abs(wind_bank(geometry.evaluate(0).curvature, value)) for value in triangles)
+    if demand + reserve > available_bank:
+        _error("wind_turn_infeasible", segment.source_path,
+               f"Wind-aware bank {demand:.6f} rad plus reserve exceeds {available_bank:.6f} rad "
+               "of bank/stall authority at the requested airspeed.", segment.source_item_id)
+    return min(value.ground_speed_mps for value in triangles)
+
+
 def prepare(
     mission: CompiledMission, profile: ExecutionProfile, aircraft: Config,
-    settings: GuidanceConfig = GuidanceConfig(),
+    settings: GuidanceConfig = GuidanceConfig(), *, wind: ConstantWind = CALM,
 ) -> GuidancePlan:
     """Check the supported subset and steady calm-air envelope before flight."""
     for field, value, expected in (
@@ -158,14 +198,21 @@ def prepare(
 
     path = mission.paths[0]
     available_bank = _stall_bank(aircraft, speed)
+    minimum_ground = None
     for segment in path.segments:
         ref = segment.geometry.evaluate(0.0)
         gamma = atan(ref.dz_ds)
         if abs(gamma) > aircraft.max_flight_path - settings.climb_reserve:
             _error("grade_infeasible", segment.source_path,
                    "Reference grade exceeds available climb/descent authority.", segment.source_item_id)
+        if wind.speed:
+            if ref.dz_ds != 0:
+                _error("wind_requires_level_path", segment.source_path,
+                       "Nonzero wind currently requires a level geographical path.", segment.source_item_id)
+            segment_min = _wind_screen(segment, wind, speed, available_bank, settings.bank_reserve)
+            minimum_ground = segment_min if minimum_ground is None else min(minimum_ground, segment_min)
         required = abs(_steady_bank(speed, ref.curvature, gamma))
-        if required + settings.bank_reserve > available_bank:
+        if not wind.speed and required + settings.bank_reserve > available_bank:
             _error("turn_infeasible", segment.source_path,
                    f"Steady bank {required:.6f} rad plus reserve exceeds {available_bank:.6f} rad "
                    "of bank/stall authority at the requested airspeed.", segment.source_item_id)
@@ -173,7 +220,7 @@ def prepare(
             _error("segment_too_short", segment.source_path,
                    "Segment is too short to resolve a directed crossing at the model tick.",
                    segment.source_item_id)
-    return GuidancePlan(path, profile, aircraft, settings)
+    return GuidancePlan(path, profile, aircraft, settings, wind, minimum_ground)
 
 
 def _occurrence(path, progress):
@@ -249,6 +296,32 @@ def _decide(plan, snapshot, cursor, projection, events):
     eta = _angle(atan2(north, east) - snapshot.ground_course)
     pursuit = 2 * sin(_clip(eta, pi / 2)) / max(hypot(east, north), preview / 2)
     raw_bank = _steady_bank(state.airspeed, pursuit, state.flight_path_angle)
+    if plan.wind.speed:
+        projected_along = sum(v*t for v, t in zip(snapshot.ground_velocity, sample.tangent))
+        if projected_along <= PROGRESS_FLOOR_MPS:
+            return _failed(cursor, "wind_ground_progress", "Aircraft lost forward ground-track progress.",
+                           sample.source_item_id, tracking)
+        ground_course = snapshot.ground_course
+        desired_course = atan2(north, east)
+        horizontal_airspeed = state.airspeed * cos(state.flight_path_angle)
+        try:
+            actual, desired, nominal = (
+                wind_triangle(plan.wind, horizontal_airspeed, tangent) for tangent in
+                ((cos(ground_course), sin(ground_course)),
+                 (cos(desired_course), sin(desired_course)), sample.tangent))
+        except ValueError as error:
+            code, explanation = str(error).split(": ", 1)
+            return _failed(cursor, code, explanation, sample.source_item_id, tracking)
+        # Pursuit already includes the path curvature at the lookahead aim.
+        # Map it once using the local ground-to-air course Jacobian.
+        raw_bank = wind_bank(pursuit, actual, flight_path=state.flight_path_angle)
+        tracking = replace(tracking, bank_feedforward=wind_bank(
+            sample.curvature, nominal, flight_path=state.flight_path_angle),
+            wind_reference={"desired_ground_course_rad": desired_course,
+                            "desired_air_course_rad": _angle(desired.air_course_rad),
+                            "desired_crab_rad": desired.crab_rad,
+                            "forward_ground_speed_mps": desired.ground_speed_mps,
+                            "unclamped_bank_rad": raw_bank})
     bank = _clip(raw_bank, _stall_bank(aircraft, state.airspeed))
     preview_grade = (target.altitude - sample.altitude + missing * target.dz_ds) / preview
     raw_climb = atan(preview_grade + altitude_error / (horizontal_speed * settings.altitude_response_s))
@@ -276,13 +349,14 @@ def _failed(cursor, code, message, item_id=None, tracking=None):
                           Diagnostic(code, "$.progress", message, item_id))
 
 
-def initialize(plan: GuidancePlan, initial: State) -> GuidanceUpdate:
+def initialize(plan: GuidancePlan, initial: State, *, snapshot: Snapshot | None = None) -> GuidanceUpdate:
     """Validate an airborne entry and produce the first command without moving it."""
     path, limits = plan.path, plan.settings
     entry = path.evaluate(0.0)
     try:
         command = Command(initial.airspeed, initial.bank, initial.flight_path_angle)
-        snapshot = observe(plan.aircraft, initial, command)
+        if snapshot is None:
+            snapshot = observe(plan.aircraft, initial, command, wind=plan.wind)
     except ValueError as error:
         _error("invalid_initial_state", "$.initial", str(error), entry.source_item_id)
     maximum = plan.profile.speed.max_mps
@@ -320,7 +394,7 @@ def update(plan: GuidancePlan, snapshot: Snapshot, previous: Progress) -> Guidan
                previous.projected_s, previous.committed_s, dt)
     if (not all(isfinite(value) for value in numeric)
             or not isclose(dt, aircraft.step_s, rel_tol=0.0, abs_tol=1e-9)
-            or dist(position, previous.position) > MAX_CRUISE * aircraft.step_s + 1e-7
+            or dist(position, previous.position) > (MAX_CRUISE + plan.wind.speed) * aircraft.step_s + 1e-7
             or not MIN_CRUISE - 1e-9 <= state.airspeed <= MAX_CRUISE + 1e-9
             or len(snapshot.ground_velocity) != 3
             or hypot(*snapshot.ground_velocity[:2]) <= 0.0):
@@ -335,7 +409,8 @@ def update(plan: GuidancePlan, snapshot: Snapshot, previous: Progress) -> Guidan
             raise ValueError("Completed laps disagree with the active occurrence.")
         if not start <= previous.committed_s <= end or not start <= previous.projected_s <= previous.committed_s:
             raise ValueError("Progress is outside the active segment occurrence.")
-        reach = 2.0 * state.airspeed * dt
+        reach_speed = hypot(*snapshot.ground_velocity[:2]) if plan.wind.speed else state.airspeed
+        reach = 2.0 * reach_speed * dt
         lo = max(start, previous.committed_s - 2.0)
         hi = min(end, previous.committed_s + reach)
         projection = _project(path, position, segment, lo, hi)

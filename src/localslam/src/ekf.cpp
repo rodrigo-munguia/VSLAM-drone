@@ -1,3 +1,4 @@
+#include "external_xy_frame.hpp"
 #include "ekf.hpp"
 #include "ls_pos_apply_policy.hpp"
 #include "dynamic_diag.hpp"
@@ -43,7 +44,7 @@ void EKF::system_init(DATA &dat)
 }
 
 void EKF::system_init_c1_orientation(
-  DATA & dat, double phi0, double theta0, double psi0)
+  DATA & dat, double phi0, double theta0, double psi0, double east_mps, double north_mps)
 {
   if (dat.data_type != "attitude" && PAR.Attitude_update) {
     return;
@@ -53,6 +54,16 @@ void EKF::system_init_c1_orientation(
   x(1) = phi0;
   x(2) = theta0;
   x(3) = psi0;
+  // The historical observations describe the horizontal navigation velocity.
+  // The Euler prediction propagates position using R_body_to_nav times velocity.
+  double rotation[9];
+  Euler_to_Ra2b_colum_major(phi0, theta0, psi0, rotation);
+  arma::vec::fixed<3> navigation_velocity;
+  localslam::external_n_to_internal_l(
+    east_mps, north_mps, navigation_velocity(0), navigation_velocity(1));
+  navigation_velocity(2) = 0.0;
+  const arma::mat::fixed<3, 3> nav_to_body(rotation);
+  x.subvec(10, 12) = nav_to_body * navigation_velocity;
   yaw_at_home = 0.0;
   use_c1_attitude_measurements_ = true;
   initialized = true;

@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "id": "mc-conservative",
+  "platform": "multirotor",
+  "executor": "velocity",
+  "settings": {}
+}

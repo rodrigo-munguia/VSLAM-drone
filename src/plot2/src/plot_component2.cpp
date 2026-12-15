@@ -53,8 +53,37 @@ PLOTscene2::PLOTscene2(const rclcpp::NodeOptions & options)
   }
 
   // Custom: camera frame + image-feature overlays / radius; GT.
-  sub_Frame_ = this->create_subscription<interfaces::msg::Frame>(
-    "Frame_topic", 10, std::bind(&PLOTscene2::Frame_callback, this, _1));
+  const auto image_input = declare_parameter<std::string>("Image_input", "legacy");
+  if (image_input == "legacy") {
+    sub_Frame_ = this->create_subscription<interfaces::msg::Frame>(
+      "Frame_topic", 10, std::bind(&PLOTscene2::Frame_callback, this, _1));
+  } else if (image_input == "standard") {
+    sub_image_ = create_subscription<sensor_msgs::msg::Image>(
+      "~/image", rclcpp::SensorDataQoS(), [this](const sensor_msgs::msg::Image & msg) {
+        try {
+          auto pixels = cv_bridge::toCvCopy(msg, sensor_msgs::image_encodings::BGR8);
+          const auto stamp = rclcpp::Time(msg.header.stamp).nanoseconds();
+          std::lock_guard<std::mutex> lock(frame_mutex_);
+          standard_images_[stamp] = {pixels->image, msg.header.frame_id};
+          if (standard_images_.size() > 64) {
+            standard_images_.erase(standard_images_.begin());
+          }
+        } catch (const cv_bridge::Exception & error) {
+          RCLCPP_WARN(get_logger(), "Standard image conversion: %s", error.what());
+        }
+      });
+    sub_image_tracks_ = create_subscription<geometry_msgs::msg::PolygonStamped>(
+      "~/image_tracks", 10, [this](const geometry_msgs::msg::PolygonStamped & msg) {
+        const auto stamp = rclcpp::Time(msg.header.stamp).nanoseconds();
+        std::lock_guard<std::mutex> lock(frame_mutex_);
+        standard_tracks_[stamp] = msg;
+        if (standard_tracks_.size() > 64) {
+          standard_tracks_.erase(standard_tracks_.begin());
+        }
+      });
+  } else {
+    throw std::invalid_argument("Image_input must be legacy or standard");
+  }
   sub_lslam_data_ = this->create_subscription<interfaces::msg::Lslam>(
     "lslam_data_topic", 10, std::bind(&PLOTscene2::lslam_data_callback, this, _1));
   sub_Gps_ = this->create_subscription<geometry_msgs::msg::PointStamped>(
@@ -82,9 +111,9 @@ PLOTscene2::PLOTscene2(const rclcpp::NodeOptions & options)
 PLOTscene2::~PLOTscene2()
 {  
   running_ = false;
-        if (ui_thread_.joinable()) {
-            ui_thread_.join();
-        }
+    if (plot_loop_.joinable()) {
+        plot_loop_.join();
+    }
 }
 //------------------------------------------------------------------------
 double computeXYDistance(const arma::vec3& a, const arma::vec3& b) {
@@ -501,6 +530,31 @@ void PLOTscene2::draw_frame_window(const std::vector<arma::vec2>& matchedFeats_,
     
     std::lock_guard<std::mutex> lock(frame_mutex_);
 
+    const geometry_msgs::msg::PolygonStamped * paired_tracks = nullptr;
+    if (sub_image_ && !standard_images_.empty()) {
+        const auto newest = standard_images_.rbegin()->first;
+        auto selected = standard_images_.find(newest);
+        for (auto tracks = standard_tracks_.rbegin(); tracks != standard_tracks_.rend(); ++tracks) {
+            // An older exact pair is preferable only while it remains current.
+            if (newest - tracks->first > 500000000) {
+                break;
+            }
+            const auto image = standard_images_.find(tracks->first);
+            if (image != standard_images_.end() &&
+                (tracks->second.header.frame_id.empty() ||
+                 tracks->second.header.frame_id == image->second.frame_id)) {
+                selected = image;
+                paired_tracks = &tracks->second;
+                break;
+            }
+        }
+        if (displayed_stamp_ != selected->first) {
+            displayed_stamp_ = selected->first;
+            latest_frame_ = selected->second.bgr;
+            new_frame_available_ = true;
+        }
+    }
+
     if (new_frame_available_ && !latest_frame_.empty()) {
         if (latest_texture_id_ != 0) {
             glDeleteTextures(1, &latest_texture_id_);
@@ -508,8 +562,10 @@ void PLOTscene2::draw_frame_window(const std::vector<arma::vec2>& matchedFeats_,
 
         glGenTextures(1, &latest_texture_id_);
         glBindTexture(GL_TEXTURE_2D, latest_texture_id_);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, latest_frame_.cols, latest_frame_.rows,
                      0, GL_BGR, GL_UNSIGNED_BYTE, latest_frame_.data);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 
@@ -538,7 +594,7 @@ void PLOTscene2::draw_frame_window(const std::vector<arma::vec2>& matchedFeats_,
         float img_width = std::min(max_width, ImGui::GetContentRegionAvail().x);
         float img_height = img_width / aspect_ratio;
 
-        ImGui::Image(reinterpret_cast<void*>(static_cast<intptr_t>(latest_texture_id_)),
+        ImGui::Image(static_cast<ImTextureID>(latest_texture_id_),
                      ImVec2(img_width, img_height));
 
         auto draw_circle = [&](const arma::vec2& pt, ImU32 color, bool filled) {
@@ -552,15 +608,29 @@ void PLOTscene2::draw_frame_window(const std::vector<arma::vec2>& matchedFeats_,
             }
         };
 
-        // Matched features: solid blue
-        for (const auto& pt : matchedFeats_)     draw_circle(pt, IM_COL32(0, 0, 255, 255), true);
-        // Unmatched features: hollow blue
-        for (const auto& pt : unmatchedFeats_)   draw_circle(pt, IM_COL32(0, 0, 255, 255), false);
+        if (sub_image_) {
+            if (paired_tracks) {
+                for (const auto & pixel : paired_tracks->polygon.points) {
+                    if (pixel.x >= 0 && pixel.y >= 0 &&
+                        pixel.x < latest_img_width_ && pixel.y < latest_img_height_) {
+                        draw_circle({pixel.x, pixel.y},
+                                    pixel.z == 0 ? IM_COL32(0, 160, 255, 255) :
+                                                   IM_COL32(200, 60, 255, 255), true);
+                    }
+                }
+            }
+        } else {
+            // Matched features: solid blue
+            for (const auto& pt : matchedFeats_)     draw_circle(pt, IM_COL32(0, 0, 255, 255), true);
+            // Unmatched features: hollow blue
+            for (const auto& pt : unmatchedFeats_)   draw_circle(pt, IM_COL32(0, 0, 255, 255), false);
 
-        // Matched anchors: solid purple
-        for (const auto& pt : matchedAnchors_)   draw_circle(pt, IM_COL32(150, 0, 255, 255), true);
-        // Unmatched anchors: hollow purple
-        for (const auto& pt : unmatchedAnchors_) draw_circle(pt, IM_COL32(150, 0, 255, 255), false);
+            // Matched anchors: solid purple
+            for (const auto& pt : matchedAnchors_)   draw_circle(pt, IM_COL32(150, 0, 255, 255), true);
+            // Unmatched anchors: hollow purple
+            for (const auto& pt : unmatchedAnchors_) draw_circle(pt, IM_COL32(150, 0, 255, 255), false);
+
+        }
 
         ImGui::End();
         ImGui::PopStyleVar();

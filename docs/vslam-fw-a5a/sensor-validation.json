@@ -1,0 +1,816 @@
+{
+  "fixture": {
+    "ticks": 450,
+    "ahrs_max_rad": 1.006746959838169e-16,
+    "laser_max_slant_error_m": 3.552713678800501e-15,
+    "laser_level_m": 9.42,
+    "laser_oblique_m": 9.480376610927534,
+    "laser_far_native_m": 150.0,
+    "laser_near_native_m": 0.029999999999999985,
+    "native_gyro_at_roll_rad_s": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "native_accel_finite": false,
+    "ideal_gyro_analytic_max_rad_s": 1.2112533198660458e-13,
+    "ideal_accel_analytic_max_mps2": 4.0087066112274347e-07,
+    "nested_gyro_rad_s": [
+      0.16871979208245194,
+      0.8000008533351223,
+      0.4141637161229925
+    ],
+    "camera_max_centroid_error_px": 0.48964839418131473,
+    "camera_checked_targets": 12
+  },
+  "flights": {
+    "e1": {
+      "samples": {
+        "ahrs": 1750,
+        "imu": 1749,
+        "camera": 437,
+        "laser": 350
+      },
+      "sensor_configuration": {
+        "configuration": {
+          "version": 1,
+          "id": "slam-sensors-default",
+          "camera": {
+            "enabled": true,
+            "sampling_period_ms": 32,
+            "width": 400,
+            "height": 240,
+            "horizontal_fov_rad": 1.57,
+            "near_m": 0.2,
+            "far_m": 500.0
+          },
+          "ahrs": {
+            "enabled": true,
+            "sampling_period_ms": 8
+          },
+          "imu": {
+            "enabled": true,
+            "sampling_period_ms": 8
+          },
+          "laser": {
+            "enabled": true,
+            "sampling_period_ms": 40
+          }
+        },
+        "sensor_source": {
+          "path": "/home/rmung/DEV/projects/EKF-MonoSLAM-Range-To-Base/src/webot_package/webot_package/payload_resources/sensors/slam-sensors-default.json",
+          "sha256": "0aea9358277ccc1c32feb15f98764cd0768a54c72519b6c2d880c8186a3d8c81"
+        },
+        "imu": {
+          "id": "imu-ideal",
+          "profile": {
+            "version": 1,
+            "id": "imu-ideal",
+            "seed": 42,
+            "gyro": {
+              "initial_mean_rad_s": [
+                0,
+                0,
+                0
+              ],
+              "initial_sigma_rad_s": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "white_density_rad_s_per_sqrt_hz": [
+                0,
+                0,
+                0
+              ],
+              "random_walk_rad_s_per_sqrt_s": [
+                0,
+                0,
+                0
+              ]
+            },
+            "accel": {
+              "initial_mean_mps2": [
+                0,
+                0,
+                0
+              ],
+              "initial_sigma_mps2": [
+                0,
+                0,
+                0
+              ],
+              "white_density_mps2_per_sqrt_hz": [
+                0,
+                0,
+                0
+              ],
+              "random_walk_mps2_per_sqrt_s": [
+                0,
+                0,
+                0
+              ]
+            }
+          },
+          "source": {
+            "path": "/home/rmung/DEV/projects/EKF-MonoSLAM-Range-To-Base/src/webot_package/webot_package/payload_resources/imu/imu-ideal.json",
+            "sha256": "5f458412d7adeda6e7e075041ade25d37002be08345401165abf9b7f802b93ba"
+          },
+          "selection": "explicit",
+          "seed": 42,
+          "ideal_sources": {
+            "gyro": "kinematic_ideal",
+            "accel": "kinematic_ideal"
+          }
+        },
+        "image_directory": "/tmp/fw-a5a-final/e1.jsonl.sensors",
+        "gravity_mps2": 9.81,
+        "simulation_step_ms": 8,
+        "effective_sampling_period_ms": {
+          "camera": 32,
+          "ahrs": 8,
+          "imu": 8,
+          "laser": 40
+        }
+      },
+      "last_tick": 1750,
+      "ranges": {
+        "n": 350,
+        "mean": 28.926455824861396,
+        "rms": 28.92656929278085,
+        "std": 0.08102136998540035,
+        "median": 28.96572498486698,
+        "p95_abs": 29.041008628249436,
+        "p99_abs": 29.073910198001787,
+        "max_abs": 29.081091909474733
+      },
+      "laser_status": {
+        "valid": 350
+      },
+      "ahrs_max_rad": 0.0,
+      "max_measurement_decomposition_error": 0.0,
+      "motion": {
+        "ahrs": {
+          "p95_pose_30hz": {
+            "translation_m": 0.5000000000000284,
+            "rotation_deg": 0.0
+          },
+          "rpy_spread_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "camera": {
+          "p95_pose_30hz": {
+            "translation_m": 0.5000000000000284,
+            "rotation_deg": 7.945031336490286e-31
+          },
+          "rpy_spread_deg": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "imu_initial_bias": {
+        "gyro": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "accel": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "inertial": {
+        "gyro": {
+          "ideal_magnitude": {
+            "n": 1749,
+            "mean": 0.0,
+            "rms": 0.0,
+            "std": 0.0,
+            "median": 0.0,
+            "p95_abs": 0.0,
+            "p99_abs": 0.0,
+            "max_abs": 0.0
+          },
+          "measured_magnitude": {
+            "n": 1749,
+            "mean": 0.0,
+            "rms": 0.0,
+            "std": 0.0,
+            "median": 0.0,
+            "p95_abs": 0.0,
+            "p99_abs": 0.0,
+            "max_abs": 0.0
+          },
+          "reference_rms_axes": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "reference_max": 0.0,
+          "white_rms_axes": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "total_error_rms_axes": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "walk_increment_rms_axes": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "last_bias": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "accel": {
+          "ideal_magnitude": {
+            "n": 1749,
+            "mean": 9.810000000000004,
+            "rms": 9.810000000000004,
+            "std": 2.707860780022193e-16,
+            "median": 9.810000000000004,
+            "p95_abs": 9.810000000000004,
+            "p99_abs": 9.810000000000004,
+            "max_abs": 9.810000000000004
+          },
+          "measured_magnitude": {
+            "n": 1749,
+            "mean": 9.810000000000004,
+            "rms": 9.810000000000004,
+            "std": 2.707860780022193e-16,
+            "median": 9.810000000000004,
+            "p95_abs": 9.810000000000004,
+            "p99_abs": 9.810000000000004,
+            "max_abs": 9.810000000000004
+          },
+          "reference_rms_axes": [
+            6.342260382093669e-15,
+            9.38577916398737e-19,
+            3.60413919897115e-16
+          ],
+          "reference_max": 2.1695939601304284e-13,
+          "white_rms_axes": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "total_error_rms_axes": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "walk_increment_rms_axes": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "last_bias": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "imu_errors_sha256": "e6ecba485d034ab0ad9f7fa9a2c450f02042d3c3cece6fc20e66175071efe1bd"
+    },
+    "e2": {
+      "samples": {
+        "ahrs": 7483,
+        "imu": 7482,
+        "camera": 1870,
+        "laser": 1496
+      },
+      "sensor_configuration": {
+        "configuration": {
+          "version": 1,
+          "id": "slam-sensors-default",
+          "camera": {
+            "enabled": true,
+            "sampling_period_ms": 32,
+            "width": 400,
+            "height": 240,
+            "horizontal_fov_rad": 1.57,
+            "near_m": 0.2,
+            "far_m": 500.0
+          },
+          "ahrs": {
+            "enabled": true,
+            "sampling_period_ms": 8
+          },
+          "imu": {
+            "enabled": true,
+            "sampling_period_ms": 8
+          },
+          "laser": {
+            "enabled": true,
+            "sampling_period_ms": 40
+          }
+        },
+        "sensor_source": {
+          "path": "/home/rmung/DEV/projects/EKF-MonoSLAM-Range-To-Base/src/webot_package/webot_package/payload_resources/sensors/slam-sensors-default.json",
+          "sha256": "0aea9358277ccc1c32feb15f98764cd0768a54c72519b6c2d880c8186a3d8c81"
+        },
+        "imu": {
+          "id": "imu-mems-nominal",
+          "profile": {
+            "version": 1,
+            "id": "imu-mems-nominal",
+            "seed": 42,
+            "gyro": {
+              "initial_mean_rad_s": [
+                0,
+                0,
+                0
+              ],
+              "initial_sigma_rad_s": [
+                0.003490658503988659,
+                0.003490658503988659,
+                0.003490658503988659
+              ],
+              "white_density_rad_s_per_sqrt_hz": [
+                0.00025,
+                0.00025,
+                0.00025
+              ],
+              "random_walk_rad_s_per_sqrt_s": [
+                2e-05,
+                2e-05,
+                2e-05
+              ]
+            },
+            "accel": {
+              "initial_mean_mps2": [
+                0,
+                0,
+                0
+              ],
+              "initial_sigma_mps2": [
+                0.08,
+                0.08,
+                0.08
+              ],
+              "white_density_mps2_per_sqrt_hz": [
+                0.002,
+                0.002,
+                0.002
+              ],
+              "random_walk_mps2_per_sqrt_s": [
+                0.0003,
+                0.0003,
+                0.0003
+              ]
+            }
+          },
+          "source": {
+            "path": "/home/rmung/DEV/projects/EKF-MonoSLAM-Range-To-Base/src/webot_package/webot_package/payload_resources/imu/imu-mems-nominal.json",
+            "sha256": "0ffad3e3d149d2316279a6cecb2c9e163a4ece5dffea2cfb9ac586660f4e40fc"
+          },
+          "selection": "default",
+          "seed": 42,
+          "ideal_sources": {
+            "gyro": "kinematic_ideal",
+            "accel": "kinematic_ideal"
+          }
+        },
+        "image_directory": "/tmp/fw-a5a-final/e2.jsonl.sensors",
+        "gravity_mps2": 9.81,
+        "simulation_step_ms": 8,
+        "effective_sampling_period_ms": {
+          "camera": 32,
+          "ahrs": 8,
+          "imu": 8,
+          "laser": 40
+        }
+      },
+      "last_tick": 7483,
+      "ranges": {
+        "n": 1496,
+        "mean": 29.341035215523345,
+        "rms": 29.359687184044613,
+        "std": 1.046367061012834,
+        "median": 29.388990861034756,
+        "p95_abs": 31.96755707783095,
+        "p99_abs": 32.42356287011028,
+        "max_abs": 32.45070276209834
+      },
+      "laser_status": {
+        "valid": 1496
+      },
+      "ahrs_max_rad": 1.1114884483146037e-15,
+      "max_measurement_decomposition_error": 1.793620188084545e-15,
+      "motion": {
+        "ahrs": {
+          "p95_pose_30hz": {
+            "translation_m": 0.5029020105908023,
+            "rotation_deg": 0.24098139606669203
+          },
+          "rpy_spread_deg": [
+            3.7303811011840526,
+            0.9674867616634738,
+            3.915943398693761
+          ]
+        },
+        "camera": {
+          "p95_pose_30hz": {
+            "translation_m": 0.5028975513569858,
+            "rotation_deg": 0.24098139606668986
+          },
+          "rpy_spread_deg": [
+            55.86030451945643,
+            3.7254929358967734,
+            3.9186411598747877
+          ]
+        }
+      },
+      "imu_initial_bias": {
+        "gyro": [
+          -0.003237448058816448,
+          0.0015603856276317698,
+          0.005675128684544766
+        ],
+        "accel": [
+          -0.05042875872368843,
+          0.19387353155968673,
+          -0.07198374063172971
+        ]
+      },
+      "inertial": {
+        "gyro": {
+          "ideal_magnitude": {
+            "n": 7482,
+            "mean": 0.06543787996973113,
+            "rms": 0.07263588858653015,
+            "std": 0.03152548454539411,
+            "median": 0.06391247860168821,
+            "p95_abs": 0.1259006344226051,
+            "p99_abs": 0.14135058364826705,
+            "max_abs": 0.14678193653761287
+          },
+          "measured_magnitude": {
+            "n": 7482,
+            "mean": 0.06601596030692287,
+            "rms": 0.07300869915443174,
+            "std": 0.031179530736961145,
+            "median": 0.06609106700507966,
+            "p95_abs": 0.1227492558862672,
+            "p99_abs": 0.14230999955664445,
+            "max_abs": 0.15246847509521017
+          },
+          "reference_rms_axes": [
+            1.896343629759083e-16,
+            2.2882475408385177e-16,
+            2.872987535231037e-15
+          ],
+          "reference_max": 2.0842233148213978e-14,
+          "white_rms_axes": [
+            0.002792582100644631,
+            0.002797366749247445,
+            0.00277835745343454
+          ],
+          "total_error_rms_axes": [
+            0.004158949702826345,
+            0.0032480141246765473,
+            0.006290908770798497
+          ],
+          "walk_increment_rms_axes": [
+            1.7829290314685643e-06,
+            1.7720975836548017e-06,
+            1.7987399553957472e-06
+          ],
+          "last_bias": [
+            -0.0028604766588144915,
+            0.0015965123783307875,
+            0.005414019546925525
+          ]
+        },
+        "accel": {
+          "ideal_magnitude": {
+            "n": 7482,
+            "mean": 9.843304011908273,
+            "rms": 9.847472638204291,
+            "std": 0.28650216287607144,
+            "median": 9.828975185634896,
+            "p95_abs": 10.359447968011734,
+            "p99_abs": 10.543415743603054,
+            "max_abs": 10.711564936051417
+          },
+          "measured_magnitude": {
+            "n": 7482,
+            "mean": 9.771965729022623,
+            "rms": 9.776171673922242,
+            "std": 0.2867374911080918,
+            "median": 9.758094104491128,
+            "p95_abs": 10.291254869233242,
+            "p99_abs": 10.473850855319741,
+            "max_abs": 10.679829732195634
+          },
+          "reference_rms_axes": [
+            1.4922334922352922e-15,
+            3.7250096768032025e-16,
+            1.4483524256089544e-15
+          ],
+          "reference_max": 1.0850507946107896e-13,
+          "white_rms_axes": [
+            0.02222508963890251,
+            0.022709022176681776,
+            0.022420593813201505
+          ],
+          "total_error_rms_axes": [
+            0.05485312470901676,
+            0.19460351461094,
+            0.07460509019081007
+          ],
+          "walk_increment_rms_axes": [
+            2.7113064036881164e-05,
+            2.6853566405087307e-05,
+            2.6894278704471865e-05
+          ],
+          "last_bias": [
+            -0.05069640880289894,
+            0.19256640859252697,
+            -0.07134278908944099
+          ]
+        }
+      },
+      "imu_errors_sha256": "76d43c8a6bf01d4e6aa592179e86ae4592b8856bf7026e7804ed9696402c57fc"
+    },
+    "e3": {
+      "samples": {
+        "ahrs": 7483,
+        "imu": 7482,
+        "camera": 1870,
+        "laser": 1496
+      },
+      "sensor_configuration": {
+        "configuration": {
+          "version": 1,
+          "id": "slam-sensors-default",
+          "camera": {
+            "enabled": true,
+            "sampling_period_ms": 32,
+            "width": 400,
+            "height": 240,
+            "horizontal_fov_rad": 1.57,
+            "near_m": 0.2,
+            "far_m": 500.0
+          },
+          "ahrs": {
+            "enabled": true,
+            "sampling_period_ms": 8
+          },
+          "imu": {
+            "enabled": true,
+            "sampling_period_ms": 8
+          },
+          "laser": {
+            "enabled": true,
+            "sampling_period_ms": 40
+          }
+        },
+        "sensor_source": {
+          "path": "/home/rmung/DEV/projects/EKF-MonoSLAM-Range-To-Base/src/webot_package/webot_package/payload_resources/sensors/slam-sensors-default.json",
+          "sha256": "0aea9358277ccc1c32feb15f98764cd0768a54c72519b6c2d880c8186a3d8c81"
+        },
+        "imu": {
+          "id": "imu-mems-nominal",
+          "profile": {
+            "version": 1,
+            "id": "imu-mems-nominal",
+            "seed": 42,
+            "gyro": {
+              "initial_mean_rad_s": [
+                0,
+                0,
+                0
+              ],
+              "initial_sigma_rad_s": [
+                0.003490658503988659,
+                0.003490658503988659,
+                0.003490658503988659
+              ],
+              "white_density_rad_s_per_sqrt_hz": [
+                0.00025,
+                0.00025,
+                0.00025
+              ],
+              "random_walk_rad_s_per_sqrt_s": [
+                2e-05,
+                2e-05,
+                2e-05
+              ]
+            },
+            "accel": {
+              "initial_mean_mps2": [
+                0,
+                0,
+                0
+              ],
+              "initial_sigma_mps2": [
+                0.08,
+                0.08,
+                0.08
+              ],
+              "white_density_mps2_per_sqrt_hz": [
+                0.002,
+                0.002,
+                0.002
+              ],
+              "random_walk_mps2_per_sqrt_s": [
+                0.0003,
+                0.0003,
+                0.0003
+              ]
+            }
+          },
+          "source": {
+            "path": "/home/rmung/DEV/projects/EKF-MonoSLAM-Range-To-Base/src/webot_package/webot_package/payload_resources/imu/imu-mems-nominal.json",
+            "sha256": "0ffad3e3d149d2316279a6cecb2c9e163a4ece5dffea2cfb9ac586660f4e40fc"
+          },
+          "selection": "default",
+          "seed": 42,
+          "ideal_sources": {
+            "gyro": "kinematic_ideal",
+            "accel": "kinematic_ideal"
+          }
+        },
+        "image_directory": "/tmp/fw-a5a-final/e3.jsonl.sensors",
+        "gravity_mps2": 9.81,
+        "simulation_step_ms": 8,
+        "effective_sampling_period_ms": {
+          "camera": 32,
+          "ahrs": 8,
+          "imu": 8,
+          "laser": 40
+        }
+      },
+      "last_tick": 7483,
+      "ranges": {
+        "n": 1496,
+        "mean": 29.23618357164272,
+        "rms": 29.254332841100823,
+        "std": 1.0303204079890045,
+        "median": 29.248212580678725,
+        "p95_abs": 31.67487402688391,
+        "p99_abs": 32.38849137695501,
+        "max_abs": 32.42209254005401
+      },
+      "laser_status": {
+        "valid": 1496
+      },
+      "ahrs_max_rad": 1.1102518233718492e-15,
+      "max_measurement_decomposition_error": 1.831026719408895e-15,
+      "motion": {
+        "ahrs": {
+          "p95_pose_30hz": {
+            "translation_m": 0.502879585895567,
+            "rotation_deg": 0.1660687382154321
+          },
+          "rpy_spread_deg": [
+            0.6351618875508953,
+            0.09696186184720902,
+            3.936532890772516
+          ]
+        },
+        "camera": {
+          "p95_pose_30hz": {
+            "translation_m": 0.5028707828416783,
+            "rotation_deg": 0.16606873821543078
+          },
+          "rpy_spread_deg": [
+            179.83867993651901,
+            0.6351604452625289,
+            3.9364736528719275
+          ]
+        }
+      },
+      "imu_initial_bias": {
+        "gyro": [
+          -0.003237448058816448,
+          0.0015603856276317698,
+          0.005675128684544766
+        ],
+        "accel": [
+          -0.05042875872368843,
+          0.19387353155968673,
+          -0.07198374063172971
+        ]
+      },
+      "inertial": {
+        "gyro": {
+          "ideal_magnitude": {
+            "n": 7482,
+            "mean": 0.03754871677977778,
+            "rms": 0.04497275896769417,
+            "std": 0.024751624539782243,
+            "median": 0.030942577058631945,
+            "p95_abs": 0.08695948041068653,
+            "p99_abs": 0.11045982303676767,
+            "max_abs": 0.11291471565177948
+          },
+          "measured_magnitude": {
+            "n": 7482,
+            "mean": 0.03872199577753134,
+            "rms": 0.04573665312473597,
+            "std": 0.02434026462586767,
+            "median": 0.03171026045408698,
+            "p95_abs": 0.08806119562240906,
+            "p99_abs": 0.1052641235374392,
+            "max_abs": 0.11437504045140019
+          },
+          "reference_rms_axes": [
+            2.7157247311906215e-17,
+            3.495447636232329e-17,
+            3.097484925948446e-15
+          ],
+          "reference_max": 1.3919991392609974e-14,
+          "white_rms_axes": [
+            0.002792582100644631,
+            0.002797366749247445,
+            0.00277835745343454
+          ],
+          "total_error_rms_axes": [
+            0.004158949702826345,
+            0.0032480141246765473,
+            0.006290908770798497
+          ],
+          "walk_increment_rms_axes": [
+            1.7829290314685643e-06,
+            1.7720975836548017e-06,
+            1.7987399553957472e-06
+          ],
+          "last_bias": [
+            -0.0028604766588144915,
+            0.0015965123783307875,
+            0.005414019546925525
+          ]
+        },
+        "accel": {
+          "ideal_magnitude": {
+            "n": 7482,
+            "mean": 9.842952851824474,
+            "rms": 9.847123959446462,
+            "std": 0.2865823258070879,
+            "median": 9.828914776376045,
+            "p95_abs": 10.35897572725542,
+            "p99_abs": 10.543064274279262,
+            "max_abs": 10.711437752185402
+          },
+          "measured_magnitude": {
+            "n": 7482,
+            "mean": 9.77434674064677,
+            "rms": 9.778565692356068,
+            "std": 0.28721558685241944,
+            "median": 9.759106917843003,
+            "p95_abs": 10.294580377249597,
+            "p99_abs": 10.475247067373939,
+            "max_abs": 10.67469687522084
+          },
+          "reference_rms_axes": [
+            1.499114449740349e-15,
+            5.315451185546224e-16,
+            1.472322401737148e-15
+          ],
+          "reference_max": 1.084717670814566e-13,
+          "white_rms_axes": [
+            0.02222508963890251,
+            0.022709022176681776,
+            0.022420593813201505
+          ],
+          "total_error_rms_axes": [
+            0.05485312470901676,
+            0.19460351461094,
+            0.07460509019081007
+          ],
+          "walk_increment_rms_axes": [
+            2.7113064036881164e-05,
+            2.6853566405087307e-05,
+            2.6894278704471865e-05
+          ],
+          "last_bias": [
+            -0.05069640880289894,
+            0.19256640859252697,
+            -0.07134278908944099
+          ]
+        }
+      },
+      "imu_errors_sha256": "76d43c8a6bf01d4e6aa592179e86ae4592b8856bf7026e7804ed9696402c57fc"
+    }
+  },
+  "short_replay": {
+    "equal_nominal_pairs": 1749,
+    "identical_ideal_and_ahrs_with_camera_off": true
+  },
+  "exact_aircraft_payload_parity": true
+}

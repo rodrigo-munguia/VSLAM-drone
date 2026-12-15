@@ -57,6 +57,7 @@ setup(
     name=package_name,
     version='2023.0.3',
     packages=[package_name],
+    package_data={package_name: ["payload_resources/assemblies/*.json", "payload_resources/mounts/*.json", "payload_resources/sensors/*.json", "payload_resources/imu/*.json", "payload_resources/attachments/*.json", "payload_resources/calibration/*.json"]},
     data_files=data_files,
     install_requires=['setuptools', 'launch'],
     zip_safe=True,

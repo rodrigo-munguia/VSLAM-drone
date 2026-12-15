@@ -9,6 +9,7 @@
 
 #include "external_xy_history_buffer.hpp"
 #include "historical_external_xy.hpp"
+#include "historical_external_velocity.hpp"
 #include "external_xy_frame.hpp"
 
 using localslam::ExternalXyHistoryBuffer;
@@ -161,4 +162,41 @@ TEST(ExternalXyFrameA3, FixedCIndependentOfYaw)
   external_xy_measurement_internal(5.0, 1.0, 1.0, 1.0, 0.0, 0.0, z_x, z_y);
   EXPECT_NEAR(z_x, 4.0, 1e-12);
   EXPECT_NEAR(z_y, -0.0, 1e-12);
+}
+
+TEST(HistoricalExternalVelocity, CausalDistinctSamplesAtIrregularTimes)
+{
+  using localslam::ExternalXyHistorySample;
+  constexpr int64_t epoch = 5000000000;
+  std::vector<ExternalXyHistorySample> samples;
+  for (const int64_t offset : {0LL, -800000000LL, -2100000000LL, -2400000000LL, -1300000000LL}) {
+    const double t = offset * 1e-9;
+    samples.push_back({epoch + offset, 420000.0 - 15.0*t, 1800000.0 + 20.0*t});
+  }
+  samples.push_back(samples.front());
+  samples.push_back({epoch + 1, 1e9, -1e9});
+  samples.push_back({epoch - 3000000001, 1e9, -1e9});
+  samples.push_back({epoch - 200000000, std::nan(""), 0.0});
+  const auto velocity = localslam::estimate_external_velocity(samples, epoch, 5, 0.3);
+  EXPECT_EQ(velocity.fallback, nullptr);
+  EXPECT_EQ(velocity.count, 5u);
+  EXPECT_NEAR(velocity.enu[0], -15.0, 1e-8);
+  EXPECT_NEAR(velocity.enu[1], 20.0, 1e-8);
+}
+
+TEST(HistoricalExternalVelocity, MissingShortAndStaleHistoriesFallBackToZero)
+{
+  constexpr int64_t epoch = 5000000000;
+  std::vector<localslam::ExternalXyHistorySample> samples;
+  EXPECT_STREQ(localslam::estimate_external_velocity(samples, epoch, 5, 0.3).fallback,
+               "no_causal_samples");
+  for (int i = 0; i < 5; ++i) {
+    samples.push_back({epoch - i*100000000, double(i), double(i)});
+  }
+  EXPECT_STREQ(localslam::estimate_external_velocity(samples, epoch, 5, 0.3).fallback,
+               "insufficient_history");
+  const auto stale = localslam::estimate_external_velocity(samples, epoch+400000000, 5, 0.3);
+  EXPECT_STREQ(stale.fallback, "stale_history");
+  EXPECT_DOUBLE_EQ(stale.enu[0], 0.0);
+  EXPECT_DOUBLE_EQ(stale.enu[1], 0.0);
 }

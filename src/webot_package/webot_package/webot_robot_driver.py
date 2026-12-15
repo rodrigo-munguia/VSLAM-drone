@@ -317,12 +317,13 @@ def saturate_attitude_setpoint(angle_rad, limit_rad=None):
 
 class MavicDriver:
     def init(self, webots_node, properties, *, tick_reference=None, native_unified=False,
-             authority_sink=None, horizontal_authority=None):
+             authority_sink=None, horizontal_authority=None, altitude_sink=None):
         self.__robot = webots_node.robot
         self.__timestep = int(self.__robot.getBasicTimeStep())
         self._tick_reference = tick_reference
         self._native_unified = native_unified
         self._authority_sink = authority_sink
+        self._altitude_sink = altitude_sink
         if horizontal_authority is not None and tick_reference is None:
             raise ValueError("experimental authority requires a native tick reference")
         self._horizontal_authority = horizontal_authority
@@ -1050,6 +1051,11 @@ class MavicDriver:
         # Allow high level altitude control once the drone is lifted.
         # CTRL-S1: A2 velocity→tilt (mixer disturbance units) is NOT connected
         # to attitude setpoints. Hold level unless attitude_setpoint is set.
+        altitude_sink = self._altitude_sink
+        if altitude_sink is not None:
+            before = after_latch = after_integration = self.__vertical_ref
+            prior_hold = self._alt_hold_mode
+            reason = "below_activation"
         if vertical > 0.2:
             # Dual-mode altitude (CTRL-A1):
             #   climb  — preserve fast rate (large lead + ref×1.35 + high P)
@@ -1070,6 +1076,10 @@ class MavicDriver:
                         self.__vertical_ref = clamp(
                             self.__vertical_ref, vertical - 0.05, vertical + 0.20
                         )
+                    if altitude_sink is not None:
+                        after_latch = self.__vertical_ref
+                        reason = ("translating_threshold" if xy_cmd > 0.10 and abs(climb_cmd) < 0.45
+                                  else "hold_integrate")
                     # CTRL-S4: during XY motion, ignore small climb chatter so
                     # z_ref does not walk down with tilt-induced sink (S4 logs:
                     # cruise segments lost 1–2.7 m while z_d followed z).
@@ -1082,6 +1092,10 @@ class MavicDriver:
                 else:
                     lead = clamp(0.6 + 0.9 * abs(climb_cmd), 0.6, 2.2)
                     self.__vertical_ref = self.__vertical_ref + climb_cmd * dt * 1.35
+                    if altitude_sink is not None:
+                        reason = "climb_integrate"
+                if altitude_sink is not None:
+                    after_integration = self.__vertical_ref
                 # Asymmetric band during XY hold: never drag z_ref down just
                 # because measured altitude dipped (upper clamp tracks z).
                 if hold_mode and xy_cmd > 0.10:
@@ -1096,6 +1110,9 @@ class MavicDriver:
                         vertical + lead,
                     )
             else:
+                if altitude_sink is not None:
+                    reason = "landing_integrate_and_clamp"
+                    after_integration = self.__vertical_ref + climb_cmd * dt
                 self.__vertical_ref = clamp(
                     self.__vertical_ref + climb_cmd * dt,
                     max(vertical - 0.5, 0.15),
@@ -1171,9 +1188,10 @@ class MavicDriver:
         # compensation on ω (T∝ω² ⇒ factor 1/sqrt(cosα)). Differentials unscaled.
         # CTRL-S4: use *measured* tilt for T_z = T cosα (desired leads during
         # accel/brake and under-compensates the actual cosine loss).
-        collective = (K_VERTICAL_THRUST + vertical_input) * collective_tilt_compensation(
-            roll, pitch
-        )
+        compensation_limit = tilt_limit if not self._native_unified else K_TILT_MAX
+        compensation = collective_tilt_compensation(roll, pitch, tilt_max=compensation_limit)
+        uncompensated_collective = K_VERTICAL_THRUST + vertical_input
+        collective = uncompensated_collective * compensation
         m1 = collective + yaw_input + pitch_input + roll_input
         m2 = collective - yaw_input + pitch_input - roll_input
         m3 = collective - yaw_input - pitch_input + roll_input
@@ -1190,6 +1208,23 @@ class MavicDriver:
         self.__propellers[1].setVelocity(m2)
         self.__propellers[2].setVelocity(m3)
         self.__propellers[3].setVelocity(-m4)
+
+        if altitude_sink is not None:
+            altitude_sink(
+                origin_world_m=self.__gps_z0, altitude_relative_m=vertical,
+                previous_hold=prior_hold, hold=self._alt_hold_mode, update_reason=reason,
+                command_mps=self.__target_twist.linear.z,
+                horizontal_command_l1_mps=abs(self.__target_twist.linear.x) + abs(self.__target_twist.linear.y),
+                reference_before_m=before, reference_after_latch_m=after_latch,
+                reference_after_integration_m=after_integration, reference_after_m=self.__vertical_ref,
+                vertical_speed_mps=vz, feedback_p=k_vert * (self.__vertical_ref - vertical),
+                feedback_d=-k_d * vz, collective_target=collective,
+                measured_roll_rad=roll, measured_pitch_rad=pitch,
+                horizontal_tilt_limit_rad=tilt_limit, compensation_limit_rad=compensation_limit,
+                tilt_compensation=compensation, uncompensated_collective=uncompensated_collective,
+                motor_targets=(-m1, m2, m3, -m4),
+                motor_max=[motor.getMaxVelocity() for motor in self.__propellers],
+            )
 
         if self._authority_sink is not None:
             self._authority_sink(

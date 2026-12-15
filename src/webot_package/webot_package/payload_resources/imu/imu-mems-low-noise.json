@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "imu-mems-low-noise",
+  "seed": 42,
+  "gyro": {
+    "initial_mean_rad_s": [
+      0,
+      0,
+      0
+    ],
+    "initial_sigma_rad_s": [
+      0.0008726646259971648,
+      0.0008726646259971648,
+      0.0008726646259971648
+    ],
+    "white_density_rad_s_per_sqrt_hz": [
+      5e-05,
+      5e-05,
+      5e-05
+    ],
+    "random_walk_rad_s_per_sqrt_s": [
+      5e-06,
+      5e-06,
+      5e-06
+    ]
+  },
+  "accel": {
+    "initial_mean_mps2": [
+      0,
+      0,
+      0
+    ],
+    "initial_sigma_mps2": [
+      0.02,
+      0.02,
+      0.02
+    ],
+    "white_density_mps2_per_sqrt_hz": [
+      0.0007,
+      0.0007,
+      0.0007
+    ],
+    "random_walk_mps2_per_sqrt_s": [
+      5e-05,
+      5e-05,
+      5e-05
+    ]
+  }
+}

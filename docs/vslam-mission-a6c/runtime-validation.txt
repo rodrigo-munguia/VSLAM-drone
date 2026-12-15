@@ -1,0 +1,16 @@
+cancelled: velocity; cancelled; valid_unsuccessful; states 8857; duration 70.848 s; XTE RMS 0.02883386 m; altitude RMS 0.38333813 m; QoD {}; native sha256 9b8c9cfa25c8cfe18b7f6509531c3d06969319ac463738d5e0436231a58e5cc2
+fixed-mc: velocity; complete; valid_complete; states 49764; duration 398.104 s; XTE RMS 0.05794661 m; altitude RMS 0.45340133 m; QoD {'manifest_unavailable': 1}; native sha256 dd7087244caf002613ecabc0710d45a4159a10a9b007f0dacf5c4e90a61ee6a7
+fresh-mixed: velocity; complete; valid_complete; states 13032; duration 104.248 s; XTE RMS 0.02812433 m; altitude RMS 0.31395866 m; QoD {}; native sha256 bf3b5d131ac06b72069cd9fcd1a7836caf1d58f7175ec858d1bc136a6c0d5321
+fw-cancel: fixed-wing; cancelled; valid_unsuccessful; states 68; duration 0.536 s; XTE RMS 0.00000000 m; altitude RMS 0.00000000 m; QoD {}; native sha256 1abf2c3c458cab75ab89586cf6da64e798f7a7aadc8496e95f9e38459281ab0f
+fw: fixed-wing; complete; valid_complete; states 12824; duration 102.584 s; XTE RMS 0.63402265 m; altitude RMS 0.00000000 m; QoD {}; native sha256 bd56c5cde304054a6c966140eca34a9d88ebad3ed41889334002d55422572ccf
+inclined: fixed-wing; complete; valid_complete; states 4340; duration 34.712 s; XTE RMS 0.00000000 m; altitude RMS 0.33189929 m; QoD {}; native sha256 f4dcec6fb6a0ee1608f08d2e1a964e79f2152981b3e47e25a36c5b31ef09c6c5
+mixed: velocity; complete; valid_complete; states 13032; duration 104.248 s; XTE RMS 0.02812433 m; altitude RMS 0.31395866 m; QoD {}; native sha256 bf3b5d131ac06b72069cd9fcd1a7836caf1d58f7175ec858d1bc136a6c0d5321
+multiple: velocity; complete; valid_complete; states 11068; duration 88.536 s; XTE RMS 0.05569811 m; altitude RMS 0.34048150 m; QoD {}; native sha256 59b63b7427ececa3348a968ab55088be990876e4f4d4a856debf778b275fa210
+r30: velocity; complete; valid_complete; states 13658; duration 109.256 s; XTE RMS 0.04792826 m; altitude RMS 0.41253294 m; QoD {'manifest_unavailable': 1}; native sha256 24d4fd10f3220cb943e511fa03ab43977a711870f23fd06536f8c0dfcf21035a
+return-fixed: velocity; complete; valid_complete; states 10163; duration 81.296 s; XTE RMS 0.06225914 m; altitude RMS 0.01105724 m; QoD {}; native sha256 2e9554910f6a890a62dd5adee0fd45fac23988ea4fd390464cd769a2691a99d1
+return-tangent: velocity; complete; valid_complete; states 11192; duration 89.528 s; XTE RMS 0.02678032 m; altitude RMS 0.00963844 m; QoD {}; native sha256 e047a3ce9deb478d7fa9d76d2d2c694f8d03535e1eedf647fdfe2bf1c76206ec
+stale: velocity; runtime_failure; valid_unsuccessful; states 4146; duration 33.160 s; XTE RMS 0.02590088 m; altitude RMS 0.45119646 m; QoD {'manifest_unavailable': 1}; native sha256 e6040002f2c9a3008a41142c56b5c0fcaefe7282435fb710b6462951fec9c1fc
+tangent-mc: velocity; complete; valid_complete; states 49770; duration 398.152 s; XTE RMS 0.02305080 m; altitude RMS 0.45340762 m; QoD {'manifest_unavailable': 1}; native sha256 489bcd5ad4de650ec0d2df9f51e88f89e0c95ba34356854464d5b5f13564c85f
+unified: unified; complete; valid_complete; states 12236; duration 97.880 s; XTE RMS 0.00407689 m; altitude RMS 0.08796900 m; QoD {}; native sha256 8a6a66bad5532bf3ebedbd939030a2d65f451894bf14b630b21195a6a871bc57
+R30 wrapped heading error 2.843820 deg; velocity alignment 2.804230 deg.
+Native hashes matched the post-normalization file reads. All four repeated mixed exports matched byte-for-byte.

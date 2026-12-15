@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "fw-wind-tail-north",
+  "mean_wind_enu_mps": [
+    0,
+    4,
+    0
+  ]
+}

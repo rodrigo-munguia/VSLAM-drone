@@ -5,7 +5,8 @@ from hashlib import sha256
 from math import atan, atan2, ceil, cos
 from pathlib import Path
 
-from .fixed_wing_guidance import GuidancePlan, GuidanceUpdate, initialize, prepare
+from .environmental_wind import CALM, ConstantWind, wind_triangle
+from .fixed_wing_guidance import GuidancePlan, GuidanceUpdate, initialize, prepare, wind_bank
 from .fixed_wing_model import GRAVITY, Config, trim_state
 from .mission_contract import Capabilities, ContractError, load_mission, load_profile, validate_semantics
 from .mission_geometry import compile_mission
@@ -49,7 +50,8 @@ class MissionRun:
     @property
     def max_ticks(self) -> int:
         """Bound runs that fail to make sufficient progress."""
-        return ceil((2 * self.plan.path.length / self.plan.profile.speed.target_mps + 30)
+        ground_floor = self.plan.minimum_ground_speed_mps or self.plan.profile.speed.target_mps
+        return ceil((2 * self.plan.path.length / ground_floor + 30)
                     / self.plan.aircraft.step_s)
 
     def metadata(self) -> dict:
@@ -96,14 +98,15 @@ def _footprint(plan, half_width):
     return tuple(zip(lower, upper))
 
 
-def load_run(mission_path: Path, profile_path: Path, environment: Path, aircraft: Config) -> MissionRun:
+def load_run(mission_path: Path, profile_path: Path, environment: Path, aircraft: Config,
+             *, wind: ConstantWind = CALM) -> MissionRun:
     """Resolve the A3b capability, geometry, envelope and registered site gates."""
     mission, profile = load_mission(mission_path), load_profile(profile_path)
     diagnostics = validate_semantics(mission, profile, EXECUTOR)
     if diagnostics:
         raise ContractError(diagnostics[0])
     compiled = compile_mission(mission)
-    plan = prepare(compiled, profile, aircraft)
+    plan = prepare(compiled, profile, aircraft, wind=wind)
     environment = environment.resolve()
     if environment.parent != WORLD_ROOT.resolve() or environment.name not in WORLD_HALF_WIDTHS:
         raise ValueError("environment has no audited A3b Earth registration")
@@ -121,8 +124,12 @@ def load_run(mission_path: Path, profile_path: Path, environment: Path, aircraft
     speed = profile.speed.target_mps
     gamma = atan(entry.dz_ds)
     bank = -atan(speed ** 2 * cos(gamma) * entry.curvature / GRAVITY)
+    course = atan2(entry.tangent[1], entry.tangent[0])
+    if wind.speed:
+        triangle = wind_triangle(wind, speed, entry.tangent)
+        bank, course = wind_bank(entry.curvature, triangle), triangle.air_course_rad
     state = trim_state(aircraft, position=entry.position, airspeed=speed,
-                       air_course=atan2(entry.tangent[1], entry.tangent[0]),
+                       air_course=course,
                        flight_path_angle=gamma, bank=bank)
     initial = initialize(plan, state)
     if initial.command is None:
@@ -145,5 +152,6 @@ def decision_record(decision: GuidanceUpdate) -> dict:
             "altitude_error": tracking.altitude_error,
             "bank_feedforward": tracking.bank_feedforward,
             "command_limits": tracking.command_limits,
+            **({"wind_reference": tracking.wind_reference} if tracking.wind_reference else {}),
         } if tracking else None,
     }

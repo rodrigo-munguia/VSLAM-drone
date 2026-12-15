@@ -1,5 +1,7 @@
 #include "ekf.hpp"
 #include "attitude_measurement_noise.hpp"
+#include "dynamic_diag.hpp"
+#include <iomanip>
 #include "../../common/Transforms/Ra2b_TO_Quat_a2b.hpp"
 #include "../../common/Transforms/Euler_to_Ra2b.hpp"
 #include "../../common/Transforms/AngleWrap.hpp"
@@ -24,8 +26,7 @@ void EKF::Attitude_euler_Update(ATT &att)
     double phi = att.roll; 
     double theta = att.pitch;
     // Mode 0: init-relative yaw. Modes 1/2 (C1): absolute internal AHRS yaw.
-    double psi = use_c1_attitude_measurements_ ? att.yaw : (att.yaw - yaw_at_home);
-    AngleWrap(psi);
+    const double psi = use_c1_attitude_measurements_ ? att.yaw : (att.yaw - yaw_at_home);
 
     arma::vec::fixed<3> z;  //  measurement vector    
       z[0] = phi;
@@ -65,9 +66,45 @@ void EKF::Attitude_euler_Update(ATT &att)
                       
               arma::mat K = P*H.t()*arma::inv(S); // Kalman gain
               
-              arma::vec::fixed<3> inov = z - h;
-             
+              const arma::vec::fixed<3> raw_innovation = z - h;
+              arma::vec::fixed<3> inov = raw_innovation;
+              // Roll and yaw are periodic. Keep the predicted Euler state continuous
+              // and take the shortest residual across a branch cut.
+              inov(0) = std::remainder(inov(0), 2.0 * M_PI);
+              inov(2) = std::remainder(inov(2), 2.0 * M_PI);
+
               arma::vec K_inov = K*inov;
+              if (localslam::dynamic_diag::enabled()) {
+                std::lock_guard<std::mutex> lock(localslam::dynamic_diag::mu());
+                static std::ofstream trace(
+                  std::string(localslam::dynamic_diag::path()) + ".attitude.csv");
+                if (trace) {
+                  static bool header = false;
+                  if (!header) {
+                    trace << "measurement_ns,state_ns,z_roll,z_pitch,z_yaw,h_roll,h_pitch,h_yaw,"
+                          << "raw_roll,raw_pitch,raw_yaw,used_roll,used_pitch,used_yaw,"
+                          << "dx,dy,dz,dvx,dvy,dvz,position_gain_row_major,velocity_gain_row_major\n";
+                    header = true;
+                  }
+                  trace << std::setprecision(17)
+                        << (att.time_ns.valid ? att.time_ns.ns : att.time * 1000000LL)
+                        << ',' << state_time().ns;
+                  for (const auto & values : {z, h, raw_innovation, inov}) {
+                    for (double value : values) {
+                      trace << ',' << value;
+                    }
+                  }
+                  for (arma::uword row = 7; row < 13; ++row) {
+                    trace << ',' << K_inov(row);
+                  }
+                  for (arma::uword row = 7; row < 13; ++row) {
+                    trace << (row == 7 || row == 10 ? ',' : ' ')
+                          << K(row,0) << ' ' << K(row,1) << ' ' << K(row,2);
+                  }
+                  trace << '\n';
+                  trace.flush();
+                }
+              }
               
               /*
               // for debug              

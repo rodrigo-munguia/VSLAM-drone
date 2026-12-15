@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "id": "multiple-actions",
+  "frame": {
+    "registration": "earth-aerial",
+    "altitude": "world_up"
+  },
+  "items": [
+    {
+      "id": "leg-one",
+      "type": "line",
+      "from": [
+        0,
+        0,
+        45
+      ],
+      "to": [
+        0,
+        65,
+        45
+      ]
+    },
+    {
+      "id": "stop-one",
+      "type": "waypoint",
+      "enu": [
+        0,
+        65,
+        45
+      ],
+      "arrival": "stop"
+    },
+    {
+      "id": "inspect-one",
+      "type": "hover",
+      "at": [
+        0,
+        65,
+        45
+      ],
+      "seconds": 5
+    },
+    {
+      "id": "leg-two",
+      "type": "line",
+      "from": [
+        0,
+        65,
+        45
+      ],
+      "to": [
+        65,
+        65,
+        45
+      ]
+    },
+    {
+      "id": "inspect-two",
+      "type": "hover",
+      "at": [
+        65,
+        65,
+        45
+      ],
+      "seconds": 3
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "imu-custom-example",
+  "seed": 42,
+  "gyro": {
+    "initial_mean_rad_s": [
+      0.001,
+      0,
+      -0.001
+    ],
+    "initial_sigma_rad_s": [
+      0.003490658503988659,
+      0.003490658503988659,
+      0.003490658503988659
+    ],
+    "white_density_rad_s_per_sqrt_hz": [
+      0.00025,
+      0.00025,
+      0.00025
+    ],
+    "random_walk_rad_s_per_sqrt_s": [
+      2e-05,
+      2e-05,
+      2e-05
+    ]
+  },
+  "accel": {
+    "initial_mean_mps2": [
+      0,
+      0,
+      0
+    ],
+    "initial_sigma_mps2": [
+      0.08,
+      0.08,
+      0.08
+    ],
+    "white_density_mps2_per_sqrt_hz": [
+      0.002,
+      0.002,
+      0.002
+    ],
+    "random_walk_mps2_per_sqrt_s": [
+      0.0003,
+      0.0003,
+      0.0003
+    ]
+  }
+}

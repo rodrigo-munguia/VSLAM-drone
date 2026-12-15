@@ -1,0 +1,38 @@
+{
+  "version": 2,
+  "id": "fw-disturbance-light",
+  "seed": 42,
+  "mean_wind_enu_mps": [
+    2,
+    0,
+    0
+  ],
+  "gusts": [
+    {
+      "id": "side-up",
+      "start_time_s": 7.0,
+      "peak_enu_mps": [
+        0.4,
+        0,
+        0.3
+      ],
+      "rise_time_s": 2,
+      "hold_time_s": 0,
+      "decay_time_s": 2
+    }
+  ],
+  "turbulence": {
+    "enabled": true,
+    "model": "gauss_markov",
+    "sigma_enu_mps": [
+      0.2,
+      0.2,
+      0.1
+    ],
+    "correlation_time_enu_s": [
+      2,
+      2,
+      1
+    ]
+  }
+}

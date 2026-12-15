@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "imu-ideal",
+  "seed": 42,
+  "gyro": {
+    "initial_mean_rad_s": [
+      0,
+      0,
+      0
+    ],
+    "initial_sigma_rad_s": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "white_density_rad_s_per_sqrt_hz": [
+      0,
+      0,
+      0
+    ],
+    "random_walk_rad_s_per_sqrt_s": [
+      0,
+      0,
+      0
+    ]
+  },
+  "accel": {
+    "initial_mean_mps2": [
+      0,
+      0,
+      0
+    ],
+    "initial_sigma_mps2": [
+      0,
+      0,
+      0
+    ],
+    "white_density_mps2_per_sqrt_hz": [
+      0,
+      0,
+      0
+    ],
+    "random_walk_mps2_per_sqrt_s": [
+      0,
+      0,
+      0
+    ]
+  }
+}

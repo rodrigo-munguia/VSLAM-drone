@@ -515,3 +515,26 @@ int main(int argc, char ** argv)
   ::testing::InitGoogleTest(&argc, argv);
   return RUN_ALL_TESTS();
 }
+
+TEST(FrameContract, OppositeQuaternionSignsProduceIdenticalAttitudeAtYawBoundary)
+{
+  for (double heading : {M_PI-0.001, -M_PI+0.001, 0.001, -0.001}) {
+    tf2::Quaternion q;
+    q.setRPY(0.12,-0.25,heading);
+    sensor_msgs::msg::Imu msg;
+    msg.orientation.x = q.x();
+    msg.orientation.y = q.y();
+    msg.orientation.z = q.z();
+    msg.orientation.w = q.w();
+    localslam::conversions::AttObs positive, negative;
+    ASSERT_TRUE(imu_to_internal_att(msg,positive));
+    msg.orientation.x *= -1.0;
+    msg.orientation.y *= -1.0;
+    msg.orientation.z *= -1.0;
+    msg.orientation.w *= -1.0;
+    ASSERT_TRUE(imu_to_internal_att(msg,negative));
+    EXPECT_FLOAT_EQ(positive.roll,negative.roll);
+    EXPECT_FLOAT_EQ(positive.pitch,negative.pitch);
+    EXPECT_FLOAT_EQ(positive.yaw,negative.yaw);
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "version": 2,
+  "id": "fw-turbulence-only",
+  "seed": 42,
+  "mean_wind_enu_mps": [
+    0,
+    0,
+    0
+  ],
+  "gusts": [],
+  "turbulence": {
+    "enabled": true,
+    "model": "gauss_markov",
+    "sigma_enu_mps": [
+      0.45,
+      0.45,
+      0.22
+    ],
+    "correlation_time_enu_s": [
+      3,
+      3,
+      1.5
+    ]
+  }
+}

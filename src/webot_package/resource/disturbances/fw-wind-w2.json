@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "fw-wind-w2",
+  "mean_wind_enu_mps": [
+    4,
+    0,
+    0
+  ]
+}

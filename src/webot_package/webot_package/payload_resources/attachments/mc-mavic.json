@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "mc-mavic",
+  "pivot": {
+    "position_m": [0.16, 0, -0.09],
+    "quaternion_xyzw": [0, 0, 0, 1]
+  },
+  "payload_offset_m": [0, 0, -0.04]
+}

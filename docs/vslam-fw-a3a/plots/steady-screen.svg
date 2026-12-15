@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 650">
+<rect width="800" height="650" fill="white"/>
+<g font-family="sans-serif" fill="#203142"><text x="22" y="29" font-size="20">FW-A3a · analytical screen · horizontal wind (m/s)</text>
+<text x="65" y="65" font-size="14">R65 · bank remaining after 2° reserve (degrees)</text>
+<rect x="65" y="76" width="705" height="132" fill="#f5f8fa"/>
+<text x="65" y="223" font-size="11">0 → 6</text>
+<text x="3" y="88" font-size="11">13.6</text>
+<text x="3" y="208" font-size="11">-13.7</text>
+<polyline points="65.00,83.92 300.00,102.40 535.00,123.54 770.00,146.75" stroke="#087e8b" fill="none" stroke-width="1.7"/>
+<text x="250" y="223" font-size="11" fill="#087e8b">10 m/s</text>
+<polyline points="65.00,76.00 300.00,99.97 535.00,124.86 770.00,149.83" stroke="#c64c22" fill="none" stroke-width="1.7" stroke-dasharray="5 3"/>
+<text x="400" y="223" font-size="11" fill="#c64c22">15 m/s</text>
+<polyline points="65.00,137.38 300.00,162.10 535.00,185.81 770.00,208.00" stroke="#6246a8" fill="none" stroke-width="1.7" stroke-dasharray="5 3"/>
+<text x="550" y="223" font-size="11" fill="#6246a8">20 m/s</text>
+<text x="65" y="265" font-size="14">R160 · bank remaining after 2° reserve (degrees)</text>
+<rect x="65" y="276" width="705" height="132" fill="#f5f8fa"/>
+<text x="65" y="423" font-size="11">0 → 6</text>
+<text x="3" y="288" font-size="11">24.8</text>
+<text x="3" y="408" font-size="11">1.51</text>
+<polyline points="65.00,276.00 300.00,288.88 535.00,303.14 770.00,318.66" stroke="#087e8b" fill="none" stroke-width="1.7"/>
+<text x="250" y="423" font-size="11" fill="#087e8b">15 m/s</text>
+<polyline points="65.00,310.75 300.00,326.83 535.00,343.89 770.00,361.72" stroke="#c64c22" fill="none" stroke-width="1.7" stroke-dasharray="5 3"/>
+<text x="400" y="423" font-size="11" fill="#c64c22">20 m/s</text>
+<polyline points="65.00,352.73 300.00,370.84 535.00,389.35 770.00,408.00" stroke="#6246a8" fill="none" stroke-width="1.7" stroke-dasharray="5 3"/>
+<text x="550" y="423" font-size="11" fill="#6246a8">25 m/s</text>
+<text x="65" y="465" font-size="14">Pure crosswind · absolute crab angle (degrees)</text>
+<rect x="65" y="476" width="705" height="132" fill="#f5f8fa"/>
+<text x="65" y="623" font-size="11">0 → 6</text>
+<text x="3" y="488" font-size="11">36.9</text>
+<text x="3" y="608" font-size="11">0</text>
+<polyline points="65.00,608.00 300.00,566.70 535.00,523.59 770.00,476.00" stroke="#087e8b" fill="none" stroke-width="1.7"/>
+<text x="250" y="623" font-size="11" fill="#087e8b">10 m/s</text>
+<polyline points="65.00,608.00 300.00,580.57 535.00,552.63 770.00,523.59" stroke="#c64c22" fill="none" stroke-width="1.7" stroke-dasharray="5 3"/>
+<text x="400" y="623" font-size="11" fill="#c64c22">15 m/s</text>
+<polyline points="65.00,608.00 300.00,591.57 535.00,575.04 770.00,558.28" stroke="#6246a8" fill="none" stroke-width="1.7" stroke-dasharray="5 3"/>
+<text x="550" y="623" font-size="11" fill="#6246a8">25 m/s</text>
+</g></svg>

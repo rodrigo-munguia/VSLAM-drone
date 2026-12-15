@@ -15,6 +15,7 @@
 #ifndef COMPOSITION__LOCALSLAM_COMPONENT_HPP_
 #define COMPOSITION__LOCALSLAM_COMPONENT_HPP_
 
+#include "geometry_msgs/msg/polygon_stamped.hpp"
 #include "visibility_control.h"
 #include "rclcpp/rclcpp.hpp"
 #include "std_msgs/msg/string.hpp"
@@ -189,6 +190,7 @@ private:
 
   // declare publishers
   rclcpp::Publisher<interfaces::msg::Lslam>::SharedPtr pub_lslam_data_;
+  rclcpp::Publisher<geometry_msgs::msg::PolygonStamped>::SharedPtr pub_image_tracks_;
   rclcpp::Publisher<interfaces::msg::Kf>::SharedPtr pub_kf_;
   rclcpp::Publisher<interfaces::msg::Kf>::SharedPtr pub_kf_cl_;
   rclcpp::Publisher<interfaces::msg::Robotstate>::SharedPtr pub_robot_state_;

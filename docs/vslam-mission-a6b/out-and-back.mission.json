@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "id": "out-and-back",
+  "frame": {
+    "registration": "earth-aerial",
+    "altitude": "world_up"
+  },
+  "items": [
+    {
+      "id": "start",
+      "type": "waypoint",
+      "enu": [
+        0,
+        0,
+        45
+      ],
+      "arrival": "stop"
+    },
+    {
+      "id": "out",
+      "type": "waypoint",
+      "enu": [
+        50,
+        -50,
+        45
+      ],
+      "arrival": "stop"
+    },
+    {
+      "id": "return",
+      "type": "waypoint",
+      "enu": [
+        0,
+        0,
+        45
+      ],
+      "arrival": "stop"
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "outcome": "complete",
+  "duration_s": 156.13600000000696,
+  "min_stall_ratio": 1.6789359809741147,
+  "max_abs_bank_deg": 34.73719298898592,
+  "airspeed_mps": [
+    15.0,
+    15.0
+  ],
+  "ground_speed_mps": [
+    10.545304832122223,
+    19.230625980493276
+  ]
+}

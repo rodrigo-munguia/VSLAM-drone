@@ -5,13 +5,17 @@ lowers the right wing. Body pitch is positive nose-up. Rotation matrices are
 row-major and map a body vector into world coordinates.
 """
 
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 from math import acos, asin, atan2, cos, hypot, isfinite, radians, sin, sqrt, tan
 from typing import NamedTuple, Optional, Tuple
 
 
 Vector3 = Tuple[float, float, float]
 Rotation = Tuple[Vector3, Vector3, Vector3]
+from .environmental_wind import CALM
+from .fixed_wing_disturbance import advance_response, effective_flow
+
+
 GRAVITY = 9.80665
 MIN_CRUISE = 10.0
 MAX_CRUISE = 25.0
@@ -326,7 +330,7 @@ def _body_pitch(path, bank, alpha):
     return asin(sin(path) * cos(alpha) + cos(path) * cos(bank) * sin(alpha))
 
 
-def _advance(config, state, rates, interval):
+def _advance(config, state, rates, interval, wind=CALM):
     path = state.flight_path_angle + interval * rates.flight_path
     bank = state.bank + interval * rates.bank
     # Use composed pitch as the integration coordinate for alpha. Integrating
@@ -343,7 +347,7 @@ def _advance(config, state, rates, interval):
     # Invert sin(pitch) = a*cos(alpha) + b*sin(alpha) on the shallow-flight branch.
     alpha = asin(sin(bounded_pitch) / hypot(a, b)) - atan2(a, b)
     result = State(
-        tuple(p + interval * v for p, v in zip(state.position, rates.position)),
+        tuple(p + interval * v for p, v in zip(state.position, wind.ground_velocity(rates.position))),
         state.airspeed + interval * rates.speed,
         state.air_course + interval * rates.course,
         path,
@@ -368,10 +372,10 @@ def _orientation(state):
     return tuple((a * x + b * z, y, -b * x + a * z) for x, y, z in zip(forward, left, up))
 
 
-def _snapshot(config, state, rates, limitations):
+def _snapshot(config, state, rates, limitations, wind=CALM):
     rotation = _orientation(state)
     east, north, up = rotation
-    velocity = rates.position
+    velocity = wind.ground_velocity(rates.position)
     stall_ratio = state.airspeed / (config.stall_speed * sqrt(rates.load))
     return Snapshot(
         state, velocity, atan2(velocity[1], velocity[0]), rotation,
@@ -381,15 +385,15 @@ def _snapshot(config, state, rates, limitations):
     )
 
 
-def observe(config: Config, state: State, command: Command) -> Snapshot:
+def observe(config: Config, state: State, command: Command, *, wind=CALM) -> Snapshot:
     """Evaluate instantaneous pose and command-dependent diagnostics without advancing."""
     _validate_state(config, state, "observation")
     rates = _response(config, state, command)
-    return _snapshot(config, state, rates, rates.limitations)
+    return _snapshot(config, state, rates, rates.limitations, wind)
 
 
 def step(
-    config: Config, state: State, command: Command, *, interval_s: Optional[float] = None,
+    config: Config, state: State, command: Command, *, interval_s: Optional[float] = None, wind=CALM,
 ) -> Snapshot:
     """Advance one midpoint step. A shorter interval can end an exact-time test.
 
@@ -404,11 +408,11 @@ def step(
         _validate_state(config, state, stage)
         start = _response(config, state, command)
         stage = "midpoint"
-        midpoint, midpoint_limited = _advance(config, state, start, interval / 2.0)
+        midpoint, midpoint_limited = _advance(config, state, start, interval / 2.0, wind)
         _validate_state(config, midpoint, stage)
         middle = _response(config, midpoint, command)
         stage = "step end"
-        result, end_limited = _advance(config, state, middle, interval)
+        result, end_limited = _advance(config, state, middle, interval, wind)
         _validate_state(config, result, stage)
         end = _response(config, result, command)
     except EnvelopeError as error:
@@ -417,4 +421,89 @@ def step(
     limitations = tuple(dict.fromkeys(
         (*start.limitations, *middle.limitations, *end.limitations, *travel)
     ))
-    return _snapshot(config, result, end, limitations)
+    return _snapshot(config, result, end, limitations, wind)
+
+
+def _biased_command(config, state, command):
+    return Command(command.airspeed, command.bank + state.bank_bias,
+                   command.flight_path_angle + state.path_bias) if config else command
+
+
+def _realized_flow(config, state, rates, flow, forcing, profile_max):
+    ground = flow.ground_velocity(rates.position)
+    actual = tuple(v-w for v,w in zip(ground,forcing.total))
+    speed = hypot(*actual)
+    gamma = atan2(actual[2], hypot(*actual[:2]))
+    body_forward, body_left, body_up = (
+        sum(x * y for x, y in zip(actual, axis)) for axis in zip(*_orientation(state)))
+    alpha = atan2(-body_up, body_forward)
+    sideslip = atan2(body_left, hypot(body_forward, body_up))
+    maximum = MAX_CRUISE if profile_max is None else min(MAX_CRUISE, profile_max)
+    if (not all(map(isfinite, (*actual, *ground))) or not MIN_CRUISE <= speed <= maximum + TOLERANCE
+            or abs(gamma) > config.max_flight_path + TOLERANCE
+            or abs(alpha) > config.max_alpha + TOLERANCE
+            or speed + TOLERANCE < config.protected_speed*sqrt(rates.load)):
+        raise EnvelopeError("disturbance_air_envelope: realized airspeed, flight path, apparent alpha or stall margin invalid")
+    return actual, speed, gamma, alpha, sideslip
+
+
+def _disturbed_observation(config, state, rates, flow, forcing, response, saturation, maximum, limits):
+    actual, speed, gamma, alpha, sideslip = _realized_flow(config, state, rates, flow, forcing, maximum)
+    snap = _snapshot(config,state,rates,limits,flow)
+    ratio = speed/(config.stall_speed*sqrt(rates.load))
+    # The snapshot's pose state remains the bounded response/trim state.
+    # Its realized stall diagnostic uses the ambient-relative velocity.
+    snap = replace(snap, stall_ratio=ratio, stall_margin_ok=ratio >= config.stall_margin - TOLERANCE)
+    return snap, {
+        "mean_wind_enu_mps": forcing.mean, "gust_enu_mps": forcing.gust,
+        "turbulence_enu_mps": forcing.turbulence, "wind_enu_mps": forcing.total,
+        "effective_advection_enu_mps": flow.enu, "nominal_air_velocity_enu_mps": rates.position,
+        "air_velocity_enu_mps": actual, "ground_velocity_enu_mps": snap.ground_velocity,
+        "actual_airspeed_mps": speed, "actual_air_course_rad": atan2(actual[1],actual[0]),
+        "actual_flight_path_rad": gamma, "apparent_alpha_rad": alpha, "apparent_sideslip_rad": sideslip,
+        "filtered_advection_enu_mps": response.advection,
+        "bank_bias_rad": response.bank_bias, "flight_path_bias_rad": response.path_bias,
+        "response_saturation": saturation,
+    }
+
+
+def observe_disturbed(config, state, command, timeline, response_config, response, maximum=None):
+    _validate_state(config,state,"disturbed observation")
+    forcing = timeline.at(state.time_s)
+    rates = _response(config,state,_biased_command(response_config,response,command))
+    return _disturbed_observation(config,state,rates,effective_flow(response_config,response,forcing),
+                                  forcing,response,(),maximum,rates.limitations)
+
+
+def step_disturbed(config, state, command, timeline, response_config, response, maximum=None):
+    """Midpoint propagation with separate immutable forcing and response state."""
+    dt = config.step_s
+    _validate_state(config,state,"disturbed step start")
+    start_forcing = timeline.at(state.time_s)
+    start_flow = effective_flow(response_config,response,start_forcing)
+    start = _response(config,state,_biased_command(response_config,response,command))
+    _realized_flow(config,state,start,start_flow,start_forcing,maximum)
+
+    midpoint_response, mid_saturation = advance_response(
+        response_config,response,start_forcing,state.air_course,dt/2)
+    midpoint, mid_limited = _advance(config,state,start,dt/2,start_flow)
+    _validate_state(config,midpoint,"disturbed midpoint")
+    mid_forcing = timeline.at(midpoint.time_s)
+    mid_flow = effective_flow(response_config,midpoint_response,mid_forcing)
+    middle = _response(config,midpoint,_biased_command(response_config,midpoint_response,command))
+    _realized_flow(config,midpoint,middle,mid_flow,mid_forcing,maximum)
+
+    final_response, end_saturation = advance_response(
+        response_config,response,mid_forcing,midpoint.air_course,dt)
+    final, final_limited = _advance(config,state,middle,dt,mid_flow)
+    _validate_state(config,final,"disturbed step end")
+    final_forcing = timeline.at(final.time_s)
+    final_rates = _response(config,final,_biased_command(response_config,final_response,command))
+    limits = tuple(dict.fromkeys((*start.limitations,*middle.limitations,*final_rates.limitations,
+                                  *(("pitch_or_alpha_travel",) if mid_limited or final_limited else ()))))
+    saturation = tuple(dict.fromkeys((*mid_saturation,*end_saturation)))
+    snapshot, diagnostic = _disturbed_observation(
+        config,final,final_rates,effective_flow(response_config,final_response,final_forcing),
+        final_forcing,final_response,saturation,maximum,limits)
+    diagnostic["integrated_midpoint_ground_velocity_enu_mps"] = mid_flow.ground_velocity(middle.position)
+    return snapshot, final_response, diagnostic
