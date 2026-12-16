@@ -1,0 +1,7 @@
+# Common SLAM payload ROS interface
+/payload/image
+/payload/camera_info
+/payload/imu
+/payload/imu_raw
+/payload/laser_range
+/tf_static
