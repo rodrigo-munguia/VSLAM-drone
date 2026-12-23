@@ -1,6 +1,6 @@
 # SLAM payload V1 contract
 
-The standalone kinematics and configuration are implemented in FW-A4b. Fixed-wing Webots attachment and reference-pose verification are implemented in FW-A4c. Sensor measurement generation and ROS binding are proposed. The existing sensor and estimator boundaries are recorded in the [FW-A4a audit](../vslam-fw-a4a/REPORT.md).
+The standalone kinematics and configuration are implemented in FW-A4b. Fixed-wing Webots attachment and reference-pose verification are implemented in FW-A4c. Sensor measurement generation and ROS binding are proposed. The existing sensor and estimator boundaries are recorded in the [FW-A4a audit](../evidence/vslam-fw-a4a/REPORT.md).
 
 ## Frames and input
 
@@ -84,7 +84,7 @@ Payload-enabled execution stages a private copy of the existing fixed-wing PROTO
 
 The native controller uses the existing aircraft model and A4b calculation. The stage initializes the mount field before tick zero. Later steps evaluate the validated aircraft and payload candidates at one simulation time, queue Q and the aircraft pose, step once, and read the actual global transforms through the Supervisor. Post-step validation failure retains the last verified records and terminates at that boundary. Webots may already have advanced. The logged `aircraft_tick` resolves B in the enclosing aircraft row. Per-sample `actual` contains global M/P/A/C/L poses as translation and active XYZW. `expected_payload` comes from A4b, `commanded_mount_axis_angle` is the queued local Webots rotation, and residuals cover pose, attachments, internal transforms, beam and time. Actual relative rotation and actual laser direction are obtained from read-back. The associated limit activity and target come from the standalone response. The controller uses the staged exact byte pair and does not reopen custom source paths.
 
-The default marker geometry and axis clear the aircraft visual envelope at the tested orientations, including an analytical screen across the 35° approximate travel cone. The marker rod is an inspection glyph along the optical axis. Remove it for sensor use and validate the full rendered camera footprint, emitter no-hit behavior and device-specific axis conversion in FW-A5. [FW-A4c evidence](../vslam-fw-a4c/REPORT.md)
+The default marker geometry and axis clear the aircraft visual envelope at the tested orientations, including an analytical screen across the 35° approximate travel cone. The marker rod is an inspection glyph along the optical axis. Remove it for sensor use and validate the full rendered camera footprint, emitter no-hit behavior and device-specific axis conversion in FW-A5. [FW-A4c evidence](../evidence/vslam-fw-a4c/REPORT.md)
 
 FW-A5a adds an opt-in native recording mode on the same hierarchy. The dedicated InertialUnit lives at A. The raw IMU uses that co-located I reference, independently of the aircraft attitude source and AHRS channel. See the [native sensor contract](slam-payload-sensors-v1.md) for actual camera, range, inertial sources and timing.
 

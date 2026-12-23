@@ -49,8 +49,9 @@ def wait_for_clock(
     """Wait until /clock exists (player may publish while paused at bag start)."""
     deadline = time.monotonic() + timeout_sec
     while time.monotonic() < deadline:
+        # Use the replay process's DDS environment, as in wait_for_node.
         rc, out = run_ros_cli(
-            ["ros2", "topic", "list"],
+            ["ros2", "topic", "list", "--no-daemon", "--spin-time", "1.5"],
             repo_root=repo_root,
             env=env,
             timeout_sec=10.0,

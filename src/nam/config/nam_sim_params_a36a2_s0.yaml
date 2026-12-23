@@ -1,0 +1,12 @@
+# NAM-A3.6a.2 matched overlay — S0 legacy chronological scheduling.
+# Load after nam_sim_params.yaml.
+
+/**:
+  ros__parameters:
+    Estimator_cycle_enable: false
+    Camera_prior_enable: false
+    Feature_frontend_enable: false
+    Visual_frontend_enable: false
+    OF_navigation_assist_enable: false
+    Recovery_enable: false
+    Visual_update_mode: 0

@@ -47,6 +47,10 @@ def main(argv: list[str] | None = None) -> int:
     _restore_interrupt_signals()
     parser = argparse.ArgumentParser(
         description="VSLAM standalone rosbag replay (inspect / validate / play)",
+        epilog=(
+            "Prefer --output-dir under artifacts/experiments/<run> "
+            "(see artifacts/README.md). Explicit paths outside the repo remain supported."
+        ),
     )
     parser.add_argument("--bag", help="Path to bag directory or .mcap (legacy)")
     parser.add_argument(
@@ -62,7 +66,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--output-dir",
-        help="Directory for validation artifacts and replay outputs",
+        help=(
+            "Directory for validation artifacts and replay outputs "
+            "(recommended: artifacts/experiments/<run>)"
+        ),
     )
     parser.add_argument(
         "--rate",

@@ -11,7 +11,7 @@ mkdir -p "$OUT"
 rm -f /tmp/a3c_recorder_stop
 
 PARAMS="$ROOT/config/quad_params_a3c_tfa300l.yaml"
-PLAN="$ROOT/control_plan_a3c_extended.txt"
+PLAN="$ROOT/config/missions/legacy/control_plan_a3c_extended.txt"
 
 echo "A3c ${RUN_ID} visual=${VIS} out=${OUT}" | tee "$OUT/run_meta.txt"
 {
@@ -25,7 +25,7 @@ echo "A3c ${RUN_ID} visual=${VIS} out=${OUT}" | tee "$OUT/run_meta.txt"
 # Launch mission
 (
   cd "$ROOT"
-  ./launch4.sh --globalslam true \
+  ./launch/stacks/webots_quad_laser.sh --globalslam true \
     --params-file "$PARAMS" \
     --enable-tag-loop-closure false \
     --enable-visual-loop-closure "$VIS" \

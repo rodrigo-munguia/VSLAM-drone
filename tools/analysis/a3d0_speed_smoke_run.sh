@@ -10,13 +10,13 @@ rm -f /tmp/a3d0_speed_stop
 {
   echo "started_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   echo "world=earth_aerial_a3d0_300.wbt"
-  echo "plan=control_plan_a3d0_speed_smoke.txt"
+  echo "plan=config/missions/legacy/control_plan_a3d0_speed_smoke.txt"
   echo "traj_v_max_xy=5.0 tracker_v_max_xy=5.5"
 } > "$OUT/run_meta.txt"
 
 (
   cd "$ROOT"
-  ./launch4.sh --world earth_aerial_a3d0_300.wbt \
+  ./launch/stacks/webots_quad_laser.sh --world earth_aerial_a3d0_300.wbt \
     --params-file "$ROOT/config/quad_params_a3d0_tfa300l.yaml" \
     --traj-v-max-xy 5.0 \
     --tracker-v-max-xy 5.5 \
@@ -27,7 +27,7 @@ rm -f /tmp/a3d0_speed_stop
     --apply-tag-loop-corrections false \
     --apply-visual-loop-corrections false \
     --auto-start-plan true \
-    --control-plan "$ROOT/control_plan_a3d0_speed_smoke.txt" \
+    --control-plan "$ROOT/config/missions/legacy/control_plan_a3d0_speed_smoke.txt" \
     > "$OUT/launch_mission.log" 2>&1
 ) &
 LAUNCH_PID=$!

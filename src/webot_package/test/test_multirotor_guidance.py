@@ -14,7 +14,7 @@ from webot_package.multirotor_guidance import Guidance, Observation, prepare
 
 
 ROOT = Path(__file__).resolve().parents[3]
-FIXTURES = ROOT / "docs/vslam-mission-a4a"
+FIXTURES = ROOT / "docs/fixtures/vslam-mission-a4a"
 EXAMPLES = ROOT / "docs/contracts/examples"
 DT = 0.008
 

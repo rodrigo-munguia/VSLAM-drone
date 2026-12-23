@@ -13,8 +13,8 @@ from webot_package.mission_contract import load_mission, load_profile
 from webot_package.multirotor_guidance import Guidance, Observation, prepare
 
 ROOT = Path(__file__).resolve().parents[3]
-PROFILES = ROOT / "docs/vslam-mission-a4d"
-NORTH = ROOT / "docs/vslam-mission-a4c/north-authority.mission.json"
+PROFILES = ROOT / "docs/fixtures/vslam-mission-a4d"
+NORTH = ROOT / "docs/fixtures/vslam-mission-a4c/north-authority.mission.json"
 DT = 0.008
 
 

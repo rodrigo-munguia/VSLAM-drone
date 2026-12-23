@@ -1,5 +1,5 @@
 # Optimized velocity-free LocalSLAM (LSLAM-NOV-VEL-T2).
-# Default for ./launch3.sh. Velocity-aided baseline remains config/quad_params.yaml (./launch2.sh).
+# Default for ./launch/stacks/webots_quad_novelocity.sh. Velocity-aided baseline remains config/quad_params.yaml (./launch/stacks/webots_quad_integrated.sh).
 # Diff vs velocity-aided /lslam:
 #   Speed_update: false
 #   Visual_update_min_vel_for_update_feats: -1.0
@@ -243,7 +243,7 @@
     # Activate/Deactivate statistics 
     Stats: true
 #--------------------------------------------------------------------------
-# Plot2 component parameters (ImGui viewer; default for ./launch2.sh)
+# Plot2 component parameters (ImGui viewer; default for ./launch/stacks/webots_quad_integrated.sh)
 /plot2:
   ros__parameters:
     label_logs: CONFB
@@ -261,7 +261,7 @@
     # Compatibility master: launch --global-corrections true forces Apply_* for
     # enabled sources only (never enables visual processing by itself).
     Apply_global_corrections: false
-    # Standalone defaults disabled; integrated ./launch2.sh --globalslam true
+    # Standalone defaults disabled; integrated ./launch/stacks/webots_quad_integrated.sh --globalslam true
     # forces Processing_start_enabled=true at launch.
     Processing_start_enabled: false
     # G6a/G6b coordination (dormant while no Apply_* feedback is enabled).

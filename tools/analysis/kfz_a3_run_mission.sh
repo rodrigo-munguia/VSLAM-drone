@@ -11,7 +11,7 @@ mkdir -p "$OUT" "$OUT/ba_d5"
 rm -f /tmp/a3c_recorder_stop
 
 PARAMS="$ROOT/config/quad_params_a3d0_tfa300l.yaml"
-PLAN="$ROOT/control_plan_a3d0_rect380.txt"
+PLAN="$ROOT/config/missions/legacy/control_plan_a3d0_rect380.txt"
 WORLD="earth_aerial_a3d0_380.wbt"
 
 # Hybrid OFF by default in YAML; force via env for both clarity and H enable.
@@ -39,7 +39,7 @@ echo "KF-Z-A3 ${RUN_ID} hybrid=${HYBRID} out=${OUT}" | tee "$OUT/run_meta.txt"
 (
   cd "$ROOT"
   # Env must reach component_container — launch inherits this shell's env.
-  ./launch4.sh --world "$WORLD" \
+  ./launch/stacks/webots_quad_laser.sh --world "$WORLD" \
     --params-file "$PARAMS" \
     --traj-v-max-xy 5.0 \
     --tracker-v-max-xy 5.5 \

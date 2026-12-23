@@ -12,8 +12,8 @@ from webot_package.mission_contract import load_mission, load_profile
 from webot_package.multirotor_guidance import Guidance, Observation, prepare, validate_reference_slew
 
 ROOT = Path(__file__).resolve().parents[3]
-ROUTE = ROOT / "docs/vslam-mission-a4a/right30.mission.json"
-PROFILE = ROOT / "docs/vslam-mission-a4d/h3.profile.json"
+ROUTE = ROOT / "docs/fixtures/vslam-mission-a4a/right30.mission.json"
+PROFILE = ROOT / "docs/fixtures/vslam-mission-a4d/h3.profile.json"
 DT = 0.008
 
 

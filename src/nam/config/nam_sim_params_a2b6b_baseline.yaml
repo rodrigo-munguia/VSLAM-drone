@@ -1,0 +1,50 @@
+# Pre-A2b.6b simulation overlay retained for matched baseline-versus-tuned Webots
+# comparisons. Not the operational default.
+# Previous nam_sim_params process noise: Sigma_accel=1.5, Sigma_alpha=0.2.
+
+/**:
+  ros__parameters:
+    use_sim_time: true
+
+    Initialization_mode: 1
+    Position_initialization_mode: 1
+    Velocity_aiding_enable: false
+    Attitude_update_frequency_Hz: 50.0
+    Lambda_omega: 0.0
+    Lambda_v: 0.0
+
+    Sigma_alpha: 0.2
+    Sigma_accel: 1.5
+
+    Sigma_att_x: 0.05
+    Sigma_att_y: 0.05
+    Sigma_att_z: 0.05
+    Covariance_policy: configured
+
+    Sigma_pos_x: 0.5
+    Sigma_pos_y: 0.5
+    Sigma_pos_z: 0.05
+    Sigma_alt: 0.05
+
+    Initialization_attitude_history_s: 1.0
+    Initialization_attitude_history_min_samples: 10
+    Initialization_attitude_history_min_span_s: 0.5
+    Initialization_attitude_max_age_s: 0.15
+    Initialization_position_history_s: 3.0
+    Initialization_position_history_min_samples: 5
+    Initialization_position_history_min_span_s: 1.0
+    Initialization_position_max_age_s: 0.35
+
+    Measurement_reorder_window_ms: 40.0
+
+    World_frame_id: "odom"
+    Body_frame_id: "payload_ahrs"
+    Empty_frame_policy: "allow"
+
+    Attitude_topic: "/payload/imu"
+    Position_xy_topic: "/payload/external_position_xy"
+    Altitude_source: "point_stamped"
+    Altitude_point_topic: "/payload/navigation_altitude"
+    Odometry_topic: "/nam/odometry"
+    Lifecycle_state_topic: "/nam/lifecycle_state"
+    Enable_service: "/nam/enable"

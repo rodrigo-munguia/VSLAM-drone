@@ -3,6 +3,8 @@
 from math import atan2, cos, hypot, isfinite, sin, sqrt
 
 PHASES = {
+    "grounded_preparation": "grounded_preparation", "vertical_takeoff": "vertical_ascent",
+    "vertical_land": "landing_descent", "touchdown_settling": "grounded_settling", "landed": "terminal",
     "initial_hold": "initialization", "takeoff": "initialization",
     "acquire": "entry_acquisition", "accelerate": "acceleration",
     "tracking": "moving_tracking", "approach": "stop_approach",
@@ -13,6 +15,10 @@ PHASES = {
     "fault_braking": "braking",
 }
 EVENTS = {
+    "grounded_ready": "grounded_ready", "takeoff_started": "takeoff_started",
+    "takeoff_completed": "takeoff_completed", "landing_started": "landing_started",
+    "landing_motor_cutoff": "landing_motor_cutoff", "grounded_confirmed": "grounded_confirmed",
+    "landing_completed": "landing_completed",
     "mission_started": "experiment_started", "path_acquired": "entry_acquired",
     "altitude_acquired": "altitude_acquired", "entry_acquired": "entry_acquired",
     "segment_entered": "segment_transition", "lap_completed": "lap_completed",
@@ -213,6 +219,9 @@ def sample(row, adapter, speed, line):
               "vertical_mps": velocity[2], "airspeed_mps": airspeed, "state_provenance": provenance,
               "native_phase": native_phase, "phase": phase, "reference": reference,
               "progression": progression, "stationary": stationary, **extra}
+    if "ground_contact" in (row.get("mixed") or {}):
+        result["ground_contact"] = row["mixed"]["ground_contact"]
+        result["motors_armed"] = row["mixed"]["motors_armed"]
     reference["requested_speed_mps"], reference["speed_kind"] = speed.get("target_mps"), speed.get("kind")
     measured_speed = {"air_total": airspeed, "ground_horizontal": ground}.get(reference["speed_kind"])
     target = reference["requested_speed_mps"]

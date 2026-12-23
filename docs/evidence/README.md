@@ -34,3 +34,22 @@ accuracy or paper-parity claims. Regenerating them requires a live Webots
 session and is outside the conventional CI path.
 
 Do not commit large new recordings by default (see root `.gitignore`).
+
+## NAM / VSLAM experimental slice trees (relocated)
+
+Entire experimental slice directories live under this ignored tree (not versioned):
+
+- `docs/evidence/nam-*` — NAM slice reports, scripts, and run artifacts
+- `docs/evidence/vslam-*` — FW / mission / LS-init / replay slice reports and artifacts
+  (formerly under `docs/vslam-*`)
+
+Tracked living design remains under `docs/design/` and `docs/adr/`. Mission JSON
+needed by tests and guides is mirrored under tracked `docs/fixtures/`.
+
+Do not recreate `docs/nam-*` or `docs/vslam-*` at the docs root; write new
+experimental slices under `docs/evidence/`.
+
+Large flight bags and run workspaces that formerly lived at the repository root
+(`.fw-*-data`, `exp_mission_*`, `exp_replay_*`, …) now live under ignored
+`artifacts/experiments/`. Historical scripts inside this evidence tree may still
+mention the old root paths.

@@ -1,0 +1,345 @@
+# NAM (Navigation-Aided Mapper) operational parameters.
+# Format: ROS 2 parameter YAML (repository convention with LocalSLAM/GlobalSLAM).
+# Consumed by the ROS adapter (NAM-A2a.6c nam_node) via declare_parameter/get_parameter.
+# All keys are read once at startup and are IMMUTABLE at runtime (set requests rejected).
+# Mathematical nam_core uses typed NamConfig::ShippedDefaults() matching these values.
+#
+# Units and semantics are authoritative. Measurement/init σ remain provisional.
+# Process-noise Sigma_accel / Sigma_alpha are provisional simulation-validated
+# operational defaults from NAM-A2b.6b (not real-flight calibrated).
+#
+# Frames: world ENU; body FLU; attitude q_WB body→world (scalar-first Hamilton).
+# Measurement stddevs are squared exactly once when building diagonal R / variance.
+# Attitude Sigma_att_* are LOCAL right-composed angular stddevs [rad], not Euler.
+
+/**:
+  ros__parameters:
+
+    # --- Motion model (MotionModelConfig) [1/s], nonnegative ---
+    Lambda_omega: 0.0
+    Lambda_v: 0.0
+
+    # --- Process noise: acceleration stddevs → Q_n (AccelerationNoiseConfig) ---
+    # Constant over each prediction interval; independent between intervals.
+    # Not continuous-time spectral densities.
+    # Provisional operational (NAM-A2b.6b synthetic + Webots validation).
+    Sigma_alpha: 0.25         # rad/s²
+    Sigma_accel: 4.0          # m/s²
+
+    # --- Attitude measurement defaults: local angular stddevs [rad] → R_theta [rad²] ---
+    # Right-composed: q_noisy = q_meas ⊗ Exp(δθ). Axis-independent allowed.
+    # PROVISIONAL — uncalibrated.
+    Sigma_att_x: 0.05
+    Sigma_att_y: 0.05
+    Sigma_att_z: 0.05
+
+    # --- Position measurement defaults: ENU stddevs [m] → R [m²] ---
+    # XY uses x,y; XYZ uses x,y,z. Same physical source → do not fuse XY and XYZ twice.
+    # PROVISIONAL — uncalibrated.
+    Sigma_pos_x: 1.0
+    Sigma_pos_y: 1.0
+    Sigma_pos_z: 1.5
+
+    # --- Altitude (navigation-frame Z) stddev [m] → variance [m²] ---
+    # Same Z as Sigma_pos_z when one source; separate key for altitude-only paths.
+    # No altitude-home latch. PROVISIONAL — uncalibrated.
+    Sigma_alt: 1.5
+
+    # --- World-frame velocity defaults: ENU stddevs [m/s] → R_v [m²/s²] ---
+    # Optional aiding. Not body-frame. PROVISIONAL — uncalibrated.
+    Sigma_vel_x: 0.5
+    Sigma_vel_y: 0.5
+    Sigma_vel_z: 0.5
+    Velocity_aiding_enable: false
+
+    # --- Initialization: unobserved-rate stddevs (squared → NavigationInitializationConfig) ---
+    # omega_init = 0, v_init = 0 when unobserved; uncertainty must be strictly positive.
+    # PROVISIONAL — uncalibrated. No stationary / yaw-home / alt-home requirements.
+    Sigma_init_omega: 0.5     # rad/s
+    Sigma_init_v_unobserved: 2.0   # m/s
+
+    # --- Innovation gating (disabled by default). NIS thresholds dimensionless. ---
+    Gate_att_enable: false
+    Gate_att_nis_threshold: 7.815
+    Gate_pos_xy_enable: false
+    Gate_pos_xy_nis_threshold: 5.991
+    Gate_pos_xyz_enable: false
+    Gate_pos_xyz_nis_threshold: 7.815
+    Gate_alt_enable: false
+    Gate_alt_nis_threshold: 3.841
+    Gate_vel_enable: false
+    Gate_vel_nis_threshold: 7.815
+
+    # --- Per-modality measurement frequency selection (NAM-A2a.6b1b) ---
+    # Nominal maximum average correction frequency [Hz] on acquisition time.
+    # Not native sensor rate; not total prediction rate; not enable/disable.
+    # 0.0 = unlimited (all otherwise eligible observations pass frequency
+    # selection). Positive finite values use phase-preserving scheduling.
+    # Attitude default 50 Hz; other modalities unlimited by default.
+    Attitude_update_frequency_Hz: 50.0
+    Position_xy_update_frequency_Hz: 0.0
+    Position_xyz_update_frequency_Hz: 0.0
+    Altitude_update_frequency_Hz: 0.0
+    Velocity_update_frequency_Hz: 0.0
+
+    # --- Regular estimator cycle (NAM-A3.6a.1) ---
+    # Nominal cycle frequency is governed by the fastest configured active
+    # correction frequency (not raw AHRS acquisition). Distinct from the
+    # numerical prediction count inside a cycle. Unlimited (0 Hz) correction
+    # frequencies are not interpreted as infinite cycle rate.
+    Estimator_cycle_enable: true
+    Estimator_cycle_frequency_Hz: 50.0
+    Estimator_cycle_max_catch_up: 50
+
+    # --- Asynchronous measurement buffering (NAM-A2a.6b2a) ---
+    # Acquisition-time reordering tolerance [ms], not wall-clock delay.
+    # 0 = zero-window (equal-timestamp late arrivals after first finalize rejected).
+    # PROVISIONAL — not experimentally validated latency tuning.
+    Measurement_reorder_window_ms: 40.0
+    # Maximum pending observations (count). Overflow rejects new admissions.
+    # PROVISIONAL — sized for ~200 Hz bursts × ~50 ms window with margin.
+    Measurement_buffer_max_size: 256
+
+    # --- Historical attitude regression (NAM-A2a.6b2b.1a) ---
+    # Causal window / readiness for quaternion local-angle WLS at t0.
+    # PROVISIONAL — LocalSLAM Mode 1 reference values; not NAM flight-tuned.
+    # Does not select lifecycle mode or enable instantaneous fallback.
+    Initialization_attitude_history_s: 1.0
+    Initialization_attitude_history_min_samples: 10
+    Initialization_attitude_history_min_span_s: 0.5
+    Initialization_attitude_max_age_s: 0.1
+    # Operational local-chart limit [rad] (~160°). Distinct from Log_q π cut.
+    Initialization_attitude_max_relative_rotation_rad: 2.8
+    # Max retained attitude samples (native rate). ~125 Hz × 1 s with margin.
+    Initialization_attitude_history_max_samples: 512
+
+    # --- Historical position / velocity regression (NAM-A2a.6b2b.1b) ---
+    # Shared readiness for XYZ, XY, and altitude histories. Uniform WLS.
+    # PROVISIONAL — LocalSLAM Mode 1 references; not NAM flight-tuned.
+    # Independent of Velocity_aiding_enable. No covariance calibration.
+    Initialization_position_history_s: 3.0
+    Initialization_position_history_min_samples: 5
+    Initialization_position_history_min_span_s: 1.0
+    Initialization_position_max_age_s: 0.3
+    # Max retained samples per XYZ / XY / altitude stream (~25 Hz × 3 s margin).
+    Initialization_position_history_max_samples: 256
+
+    # --- Historical initial uncertainty (NAM-A2a.6b2b.3) ---
+    # Configured stddevs for fitted historical state at t0 (squared once → P).
+    # PROVISIONAL — not calibrated regression covariance; no sample-count reduction.
+    Sigma_init_att_historical_x: 0.05
+    Sigma_init_att_historical_y: 0.05
+    Sigma_init_att_historical_z: 0.05
+    Sigma_init_pos_historical_x: 1.0
+    Sigma_init_pos_historical_y: 1.0
+    Sigma_init_pos_historical_z: 1.5
+    Sigma_init_v_historical: 2.0
+
+    # --- Initialization lifecycle (NAM-A2a.6b2b.3) ---
+    # 0 = instantaneous external measurements; 1 = historical (shipped default).
+    Initialization_mode: 1
+    # 0 = complete XYZ; 1 = XY + altitude (shipped default).
+    Position_initialization_mode: 1
+    # Instantaneous Mode 0 mutual/causal sync tolerance [ms]. PROVISIONAL.
+    Initialization_sync_tolerance_ms: 40.0
+
+    # --- Augmented landmark capacity (NAM-A2b.3) ---
+    # Maximum simultaneously maintained Cartesian landmarks in the EKF state.
+    # Zero = navigation-only (augmentation rejected). Not a hard mathematical limit.
+    Max_landmarks: 100
+
+    # --- Autonomous landmark initialization (NAM-A4 + NAM-QA baseline) ---
+    # Delayed triangulation from candidate OF history + camera pose buffer.
+    # Thresholds = accepted NAM-QA-A2a R1 effective configuration (Mavic /
+    # rigid payload / short L-turn @ ~44.5 m AGL). Landmark_init_enable remains
+    # opt-in; progressive + correspondence gates apply when init is enabled.
+    Landmark_init_enable: false
+    Landmark_init_min_observations: 2
+    Landmark_init_min_baseline_m: 0.12
+    Landmark_init_min_parallax_rad: 0.035
+    Landmark_init_max_reproj_px: 5.0
+    Landmark_init_min_depth_m: 0.5
+    Landmark_init_max_depth_m: 500.0
+    Landmark_init_sigma_uv: 2.0
+    Landmark_init_sigma_depth: 1.0
+    Landmark_init_max_attempts_per_frame: 8
+    Landmark_init_max_births_per_frame: 4
+    Camera_pose_history_max: 64
+
+    # --- Progressive filtered initialization (NAM-QA-A1, production baseline) ---
+    # Repeated triangulations filtered (parallax + range along fixed anchor
+    # bearing); only a stable estimate is promoted.
+    Landmark_init_progressive_enable: true
+    Landmark_init_min_valid_estimates: 3        # >= 2
+    Landmark_init_min_filter_span_s: 0.25
+    Landmark_init_parallax_tau_s: 0.35
+    Landmark_init_depth_tau_s: 0.35
+    Landmark_init_min_filtered_parallax_rad: 0.045
+    # Filtered |rho_raw - rho_f| / rho_f.
+    Landmark_init_max_rel_depth_deviation: 0.25
+    # A sample counts only if baseline OR parallax grew by this much.
+    Landmark_init_min_new_baseline_m: 0.05
+    Landmark_init_min_new_parallax_rad: 0.01
+    # Birth depth stddev / range: (sigma_depth / sin(parallax)) / rho_f.
+    # KNOWN LIMITATION: 5.0 is intentionally permissive so filtered parallax
+    # remains the primary gate (validated R1 value; not a tight depth gate).
+    Landmark_init_max_rel_depth_uncertainty: 5.0
+    # NAM-QA-A1b: available; zero = disabled (experimentally not beneficial).
+    Landmark_init_min_velocity_mps: 0.0
+    # NAM-QA-A1c C2: defer promotion when √(ωx²+ωy²) exceeds this [rad/s].
+    Landmark_init_max_tilt_rate_radps: 0.03
+    # NAM-QA-A2a R1: correspondence validation before progressive filtering.
+    # max_epipolar_sin: sin(∠(bearing, epipolar plane)); ≈ rad for small angles.
+    # Zero disables. Pair-depth left off (R2 not accepted).
+    Landmark_init_max_epipolar_sin: 0.035
+    Landmark_init_min_epipolar_baseline_m: 0.05
+    Landmark_init_max_pair_depth_rel: 0.0
+
+    # --- Bounded map management (NAM-A5) ---
+    # When enabled, a full map (Max_landmarks) no longer blocks initialization:
+    # validated births replace expendable landmarks (grouped remove + augment).
+    # Off = A4 behavior: initialization stops at capacity.
+    Map_management_enable: false
+    # Soft detection bias toward newly exposed image cells. Never overrides masks.
+    Motion_priority_enable: false
+    # A tracked landmark predicted to exit within this time is near-boundary [s].
+    Map_visibility_horizon_s: 0.4
+    # Consecutive expected-visible track failures (or correction rejects).
+    Map_track_fail_tolerance: 8
+    # Out-of-view landmarks observed within this window are replaced later [s].
+    Map_recent_observe_retain_s: 3.0
+    Map_max_replacements_per_frame: 4
+    # Landmarks younger than this are never replaced [s].
+    Map_min_replacement_lifetime_s: 1.0
+
+    # --- Visual measurement correction (NAM-A2b.5 / A3.6b) ---
+    # Authoritative VisualFrame EKF corrections. Opt-in until integrated validation.
+    # Distinct from Visual_update_mode (0 = MappingOnly, not “off”).
+    Visual_correction_enable: false
+    # 0 = MappingOnly (shipped default): zero navigation gain rows.
+    # 1 = FullState: conventional augmented visual EKF correction.
+    # No runtime mode switching. Distinct from Initialization_mode.
+    Visual_update_mode: 0
+    # Pixel measurement stddev [px] → R_uv = σ² I₂ (squared once). PROVISIONAL.
+    Sigma_cam_uv: 2.0
+    Gate_visual_enable: false
+    Gate_visual_nis_threshold: 9.21034   # ~χ² 99%, 2 DOF
+
+    # --- ROS 2 adapter (NAM-A2a.6c) -- not part of NamConfig math ---
+    # Frames: world "map" or "odom"; body FLU. Empty header.frame_id is
+    # compatible with the configured frame when Empty_frame_policy is "allow".
+    World_frame_id: "odom"
+    Body_frame_id: "base_link"
+    # Input topics (match the standalone Webots / LocalSLAM publishers).
+    Attitude_topic: "/payload/imu"                         # sensor_msgs/Imu
+    Position_xy_topic: "/EKFslam/external_position_xy"     # PointStamped
+    Position_xyz_topic: "/EKFslam/external_position_xyz"   # PointStamped (path mode 0)
+    # Altitude = navigation Z (never a rangefinder). "mavros_relative" uses
+    # mavros_msgs/Altitude.relative on Altitude_topic (needs a build with
+    # mavros_msgs); "point_stamped" uses PointStamped.z on Altitude_point_topic;
+    # "auto" = mavros_relative when the build has mavros_msgs, else point_stamped.
+    Altitude_source: "auto"
+    Altitude_topic: "/EKFslam/altitude"
+    Altitude_point_topic: "/EKFslam/navigation_altitude"
+    # World-frame linear velocity (NOT body odometry twist); only subscribed
+    # when Velocity_aiding_enable is true.
+    Velocity_world_topic: "/nam/velocity_world"            # TwistWithCovarianceStamped
+    Odometry_topic: "/nam/odometry"
+    Lifecycle_state_topic: "/nam/lifecycle_state"          # std_msgs/UInt8
+    Enable_service: "/nam/enable"                          # std_srvs/SetBool
+    Diagnostic_inject_service: "/nam/diagnostic_inject_map"  # std_srvs/Trigger (A3.7)
+    # "configured" (default): Sigma_* above. "message": message covariance when valid.
+    Covariance_policy: "configured"
+    Empty_frame_policy: "allow"                            # allow | reject
+    Sensor_queue_depth: 100
+
+    # --- Visual front-end ingestion (NAM-A3.1b) ---
+    # Image/CameraInfo admission only — does NOT mutate the EKF / prediction clock.
+    # Shipped default false (navigation-only). Enable explicitly for visual validation.
+    Visual_frontend_enable: false
+    Cam_image_topic: "/payload/image"                      # sensor_msgs/Image
+    Cam_info_topic: "/payload/camera_info"                 # sensor_msgs/CameraInfo
+    # Explicit observation domain: "raw" | "rectified" (not inferred from D).
+    Camera_image_domain: "raw"
+    # Empty string accepts any CameraInfo frame_id; otherwise must match.
+    Expected_camera_frame: "payload_camera_optical"
+    Diagnostic_image_enable: false
+    Diagnostic_image_topic: "/nam/diagnostic_image"        # sensor_msgs/Image bgr8 when FE on
+    # Plot2 trajectory / authoritative map (empty topic disables publish).
+    Path_topic: "/nam/path"
+    Landmarks_topic: "/nam/landmarks"
+    Path_max_poses: 10000
+    Camera_info_queue_depth: 5
+    # Landmark birth CSV (NAM-QA-A1), appended. Empty: NAM_QA_A1_BIRTH_LOG
+    # environment variable, or off when that is unset.
+    Landmark_init_birth_log: ""
+
+    # --- Optical-flow tracking (NAM-A3.2) ---
+    # Pyramidal Lucas–Kanade via OpenCV calcOpticalFlowPyrLK.
+    # Provisional starting values — not operationally flight-tuned.
+    # OF_pyramid_max_level = N means OpenCV levels 0..N.
+    # OF_forward_backward_max_error units: native image pixels.
+    # OpenCV err output is photometric patch error, not geometric EPE.
+    OF_window_size: 21
+    OF_pyramid_max_level: 3
+    OF_max_iterations: 30
+    OF_termination_epsilon: 0.01
+    OF_forward_backward_enable: true
+    OF_forward_backward_max_error: 1.0
+    OF_min_eigenvalue: 0.0001
+    # NAM-QA-A2a R1: destination-patch λ_min/λ_max gate. Zero disables.
+    OF_min_corner_ratio: 0.08
+    OF_image_border_margin: 5
+    # 0 = no inter-frame Δt limit. Positive = max acquisition interval [ns].
+    OF_max_tracking_interval_ns: 0
+    # Navigation-assisted LK for mapped tracks (default off until justified).
+    OF_navigation_assist_enable: false
+    OF_navigation_assist_fallback_enable: false
+    OF_projection_gate_enable: false
+    OF_projection_max_error_px: 8.0
+
+    # --- Candidate feature management (NAM-A3.3) ---
+    # Soft population targets — never override exclusion masks.
+    # Distinct from Max_landmarks (EKF capacity).
+    Feature_frontend_enable: false
+    Feature_target_active_tracks: 150
+    Feature_replenishment_threshold: 100
+    Feature_max_active_tracks: 200
+    Feature_min_distance_px: 10
+    Feature_mapped_exclusion_radius_px: 20
+    Feature_quality_level: 0.01
+    Feature_grid_columns: 5
+    Feature_grid_rows: 3
+    Feature_history_max_observations: 128
+    Feature_max_detector_candidates: 400
+    Feature_max_new_per_frame: 50
+    # Mapped-track bound (NAM-A3.4b); applies to active and to lost tracks.
+    Feature_max_mapped_tracks: 100
+    Feature_pending_frame_max: 64
+    Feature_map_aware_enable: false
+    # Diagnostic overlay: draw exclusion mask tints on /nam/diagnostic_image
+    Feature_diagnostic_masks_enable: true
+
+    # --- Mapped landmark descriptor recovery (NAM-A3.5) ---
+    # Experimental. Default off until Gate D validation justifies enabling.
+    Recovery_enable: false
+    Recovery_max_landmarks_per_frame: 10
+    Recovery_retry_interval_s: 0.2
+    Recovery_max_search_radius_px: 40.0
+    Recovery_min_search_radius_px: 8.0
+    Recovery_nis_threshold: 9.21034
+    Recovery_max_candidates_per_region: 20
+    Recovery_descriptor_max_distance: 50
+    Recovery_descriptor_ratio: 0.8
+    Recovery_max_uncertainty_radius_px: 80.0
+    Recovery_descriptor_border_margin_px: 16
+    Recovery_target_support_margin_px: 16
+
+    # --- Camera-time prior (NAM-A3.4a) ---
+    # Temporary (0) = read-only prediction; does not mutate estimator.
+    # Committed (1) = advances authoritative clock (experimental / future A3.6).
+    Camera_prior_enable: true
+    Camera_prior_mode: 0
+    Camera_event_max_pending: 64
+    # 0 = no max gap. Positive = reject prior Δt larger than this [ns].
+    Camera_prior_max_gap_ns: 0

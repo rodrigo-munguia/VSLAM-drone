@@ -300,6 +300,7 @@ _DEFERRED_ITEMS = {
     "rotate_in_place", "vertical_takeoff", "vertical_land",
     "fixed_wing_takeoff", "fixed_wing_land", "vtol_transition",
 }
+_VERTICAL_ACTIONS = {"vertical_takeoff", "vertical_land"}
 _ACTION_GEOMETRY = (("from", _xyz), ("to", _xyz))
 _DEFERRED_FIELDS = {
     "vertical_takeoff": _ACTION_GEOMETRY,
@@ -453,7 +454,10 @@ def validate_semantics(
     check("$.cancel", "cancel", profile.cancel, not fixed_wing or profile.cancel == "end_simulation")
 
     def check_item(item, path):
-        if item.type in _DEFERRED_ITEMS:
+        if item.type in _DEFERRED_ITEMS and not (
+            matching_executor and platform == "multirotor"
+            and item.type in _VERTICAL_ACTIONS and item.type in capabilities.items
+        ):
             diagnostics.append(Diagnostic(
                 "deferred_item", f"{path}.type",
                 f"{item.type!r} is reserved; choose a supported mission item for V1.",

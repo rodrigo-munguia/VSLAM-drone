@@ -1,0 +1,6 @@
+/**:
+  ros__parameters:
+    # NAM-QA-A1 I0 baseline: init-only, Policy A (single-shot), no progressive filter.
+    # Load after nam_sim_params_qa_a1_init_only.yaml to override progressive settings.
+    Landmark_init_progressive_enable: false
+    Landmark_init_birth_log: "/media/rmung/DATA/nam-qa-a1/births_I0.csv"

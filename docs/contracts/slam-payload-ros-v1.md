@@ -19,6 +19,19 @@ All header times are acquisition or reference times. The centered IMU sample arr
 
 Transport uses reliable, volatile KeepLast(64) for live data and reliable, transient-local KeepLast(1) for static TF. The simulator owns all acquisition and stepping. The adapter tails committed native rows in order, polls for new data, and drains after Webots exits. Wall-clock release can lag during file buffering, PNG decode, disk writes or DDS backpressure. The native log remains the lossless reference. ROS truth uses pose-only messages. There is no world-to-payload truth TF edge, aircraft-to-payload static edge, or estimator map/odometry publisher.
 
-The resolved sensor profile defines the camera geometry. Default calibration is packaged with the adapter. For other supported rectilinear dimensions and horizontal FOV values, the same pinhole formula populates the manifest and CameraInfo. The default optical pose is 0.10 m forward of the AHRS and the laser is co-located with it. `T_XY` maps coordinates in Y to X. TF supplies fixed internal extrinsics. LocalSLAM uses its own explicit camera extrinsic parameters, documented in the [A5b report](../vslam-fw-a5b/REPORT.md).
+The resolved sensor profile defines the camera geometry. Default calibration is packaged with the adapter. For other supported rectilinear dimensions and horizontal FOV values, the same pinhole formula populates the manifest and CameraInfo. The default optical pose is 0.10 m forward of the AHRS and the laser is co-located with it. `T_XY` maps coordinates in Y to X. TF supplies fixed internal extrinsics. LocalSLAM uses its own explicit camera extrinsic parameters, documented in the [A5b report](../evidence/vslam-fw-a5b/REPORT.md).
 
-No navigation aiding or auxiliary altitude is emitted in the default ROS payload run. Lifecycle metadata can declare planned estimator enable and evaluation times independently of the sensor schedule. Those markers never start an estimator or truncate its potential input history.
+## Optional common navigation measurement
+
+Navigation aiding is disabled by default and absent from the default sensor profiles. A sensor profile may carry an optional `navigation` block (see `slam-sensors-nav` and `slam-sensors-nav-zero`) with `enabled`, `sampling_period_ms` (on the simulation lattice, default profile 32 ms), `seed`, `sigma_xy_m` (0.5), `sigma_z_m` (0.05), `reference` and `frame_id` (`odom`). The reference is `payload_ahrs`, the world ENU position of the AHRS point and therefore coherent with `/payload/imu`, or `aircraft_body`. The measurement is the reference position plus independent zero-mean Gaussian errors, drawn once per acquisition epoch from a seeded generator that is independent of the IMU error process. Altitude is absolute world Z. The native record is `sensors.navigation`, with the error-free reference and drawn errors in `navigation_truth`. No sample is produced at tick zero.
+
+When enabled, the adapter additionally publishes one native sample as two messages with the same header stamp and `frame_id`:
+
+| Topic | Type | Content |
+|---|---|---|
+| `/payload/external_position_xy` | `geometry_msgs/msg/PointStamped` | Measured `x`, `y`; `z` is zero and carries no information |
+| `/payload/navigation_altitude` | `geometry_msgs/msg/PointStamped` | Measured absolute `z`; `x` and `y` are zero and carry no information |
+
+These topics are never published, advertised or bagged when navigation is disabled. The pose-only truth topics remain unchanged.
+
+Without that block, no navigation aiding or auxiliary altitude is emitted in the ROS payload run. Lifecycle metadata can declare planned estimator enable and evaluation times independently of the sensor schedule. Those markers never start an estimator or truncate its potential input history.

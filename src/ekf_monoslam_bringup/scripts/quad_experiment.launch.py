@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Integrated quad experiment launch.
 
-Webots is launched separately (see ./launch2.sh).
+Webots is launched separately (see ./launch/stacks/webots_quad_integrated.sh).
 
-Viewer selection (propagated from launch2.sh):
+Viewer selection (propagated from launch/stacks/webots_quad_integrated.sh):
   use_plot2:=true|false   Plot2 inside the app container (default true)
 
 Global SLAM (G4, opt-in):
@@ -24,7 +24,7 @@ Compatibility master:
   true forces Apply_* for each enabled source only (never enables visual
   processing). Explicit apply_*=false with master true → hard error.
 
-RViz2 is started by launch2.sh as a separate process when --viewer rviz2.
+RViz2 is started by launch/stacks/webots_quad_integrated.sh as a separate process when --viewer rviz2.
 """
 
 import os
@@ -133,7 +133,7 @@ def _build(context, *args, **kwargs):
     if cli_wants_feedback and not use_globalslam:
         raise RuntimeError(
             'Local feedback / global_corrections requires use_globalslam:=true '
-            '(./launch2.sh --globalslam true ...).')
+            '(./launch/stacks/webots_quad_integrated.sh --globalslam true ...).')
 
     range_sensor = LaunchConfiguration('range_sensor').perform(context).strip().lower()
     if range_sensor not in ('sonar', 'tfa300l'):

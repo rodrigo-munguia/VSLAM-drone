@@ -15,7 +15,7 @@ from webot_package.fixed_wing_mission import WORLD_ROOT, decision_record, load_r
 from webot_package.fixed_wing_model import Config, step
 
 ROOT = WORLD_ROOT.parents[2]
-DOCS = ROOT / "docs/vslam-mission-a3b"
+DOCS = ROOT / "docs/fixtures/vslam-mission-a3b"
 EXAMPLES = ROOT / "docs/contracts/examples"
 PROFILE = EXAMPLES / "fw-forward.profile.json"
 RECTANGLE = EXAMPLES / "earth-rectangle.mission.json"

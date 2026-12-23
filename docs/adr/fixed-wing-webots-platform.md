@@ -3,7 +3,7 @@
 **Status:** Accepted for design · 2026-12-12  
 **Scope:** Fixed-wing simulation, payload observations and estimator integration  
 **Project:** VSLAM-drone  
-**Evidence:** [VSLAM-FW-A0 audit, mathematical contract and roadmap](../vslam-fw-a0-audit.md)  
+**Evidence:** [VSLAM-FW-A0 audit, mathematical contract and roadmap](../evidence/vslam-fw-a0-audit.md)  
 **Base revision:** ab5630d plus the audited working tree
 
 ## Context

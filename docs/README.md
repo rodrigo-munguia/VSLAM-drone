@@ -3,7 +3,12 @@
 | Document | Role |
 |---|---|
 | [`../README.md`](../README.md) | **Start here** — build, launch, operator controls |
-| [`localslam_timing.md`](localslam_timing.md) | Production LocalSLAM timestamp-driven EKF cycle |
+| [`contracts/localslam_timing.md`](contracts/localslam_timing.md) | Production LocalSLAM timestamp-driven EKF cycle |
+| [NAM-DESIGN-001](design/navigation-aided-mapper.md) | Navigation-Aided Mapper living technical design (v0.48) under [ADR-ATP-001](adr/aerial-target-perception.md) |
+| [ARUCO-DESIGN-001](design/aruco-multi-marker-localization.md) | Multi-marker ArUco detection / localization / tracking living technical design (v0.2); related [ADR-ATP-001](adr/aerial-target-perception.md); independent of NAM/LS/GS |
+| [`fixtures/`](fixtures/) | Tracked mission / profile / payload JSON retained for tests and operator guides |
+| [`evidence/`](evidence/) | Local-only experimental evidence (gitignored): `nam-*`, `vslam-*` slice trees (reports, plots, recordings) |
+| [`../artifacts/`](../artifacts/) | Local-only generated workspaces (gitignored): experiments, datasets, runtime, tmp |
 | [`adr/localslam-timestamp-driven-estimator.md`](adr/localslam-timestamp-driven-estimator.md) | Timing architecture ADR |
 | [`adr/localslam-three-mode-initialization.md`](adr/localslam-three-mode-initialization.md) | Three-mode init / C1 nav convention (Proposed, A1b) |
 | [`evidence/vslam_ls_init_a1b/REPORT.md`](evidence/vslam_ls_init_a1b/REPORT.md) | LS-INIT-A1b — C1 / unified Mode 1–2 (authoritative) |
@@ -14,13 +19,29 @@
 | [`history/G1_globalslam_interface_contract.md`](history/G1_globalslam_interface_contract.md) | Global SLAM audit + G2–G5 close-out (identity, viz, correction path) |
 | [`evidence/`](evidence/) | Retained smoke/CSV artifacts from pre-consolidation runs |
 
+## Artifact and evidence locations
+
+- Keep the **repository root** for maintained project structure and standard
+  development infrastructure (`src/`, `config/`, `tools/`, `docs/`, colcon
+  `build/` / `install/` / `log/`, tracked launch scripts and control plans).
+- Put **experimental evidence** (slice reports, plots, recordings) under
+  gitignored `docs/evidence/`.
+- Put **generated experiment workspaces**, datasets, runtime CSVs/logs and
+  temporary files under gitignored `artifacts/` (`experiments/`, `datasets/`,
+  `runtime/`, `tmp/`). See [`artifacts/README.md`](../artifacts/README.md).
+- Do **not** create new arbitrary root-level experiment directories (for example
+  `exp_*` or `.fw-*-data`). Prefer `artifacts/experiments/<run>/`.
+- Keep reusable scripts, source, configuration and essential fixtures in
+  tracked locations (`docs/fixtures/` for mission/profile JSON used by tests).
+- Explicit user-provided output paths outside these trees remain supported.
+
 Authoritative experiment parameters live in repository `config/` and are
 installed by `ekf_monoslam_bringup`. After editing `config/` or
-`control_plan.txt`, rebuild/reinstall that package so the share tree updates.
+`config/missions/legacy/control_plan.txt`, rebuild/reinstall that package so the share tree updates.
 
 Supported quadrotor LocalSLAM profiles: `config/quad_params.yaml`
-(`./launch2.sh`, velocity-aided) and `config/quad_params_no_velocity.yaml`
-(`./launch3.sh`, T2-optimized velocity-free). Evidence:
+(`./launch/stacks/webots_quad_integrated.sh`, velocity-aided) and `config/quad_params_no_velocity.yaml`
+(`./launch/stacks/webots_quad_novelocity.sh`, T2-optimized velocity-free). Evidence:
 [`evidence/lslam_nov_vel_t2/`](evidence/lslam_nov_vel_t2/).
 
 Historical notes in `history/` may still mention `install_a1` overlays and

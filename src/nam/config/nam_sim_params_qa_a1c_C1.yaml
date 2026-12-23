@@ -1,0 +1,6 @@
+/**:
+  ros__parameters:
+    # NAM-QA-A1c C1: progressive init-only + tilt-rate promotion gate.
+    # Threshold from B0 offline screening (~brake g1 median; keeps straight1).
+    Landmark_init_min_velocity_mps: 0.0
+    Landmark_init_max_tilt_rate_radps: 0.05

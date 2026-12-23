@@ -13,7 +13,7 @@ from webot_package.multirotor_guidance import Observation
 from webot_package.multirotor_reference import ContinuousReference, Schedule, differentiate
 
 ROOT = Path(__file__).resolve().parents[3]
-FIXTURES = ROOT / "docs/vslam-mission-a4a"
+FIXTURES = ROOT / "docs/fixtures/vslam-mission-a4a"
 DT = 0.008
 
 

@@ -19,6 +19,7 @@ TOPICS = {
     "ahrs": "/payload/imu", "imu": "/payload/imu_raw", "laser": "/payload/laser_range",
     "clock": "/clock", "static": "/tf_static",
 }
+NAV_TOPICS = {"nav_xy": "/payload/external_position_xy", "nav_alt": "/payload/navigation_altitude"}
 FRAMES = {
     "aircraft": "truth_aircraft", "pivot": "truth_mount", "payload": "payload",
     "camera": "payload_camera_optical", "ahrs": "payload_ahrs",
@@ -39,6 +40,10 @@ def calibration(camera):
             "p": [f, 0., cx, 0., 0., f, cy, 0., 0., 0., 1., 0.]}
 
 
+def navigation_enabled(native):
+    return bool(native["sensors"]["configuration"].get("navigation", {}).get("enabled"))
+
+
 def provenance(native):
     camera = native["sensors"]["configuration"]["camera"]
     resource = files(__package__).joinpath("payload_resources/calibration/webots-pinhole-default.json")
@@ -57,14 +62,22 @@ def provenance(native):
         source = {"id": "webots-pinhole-default", "sha256": sha256(raw).hexdigest()}
     else:
         source = {"id": "resolved_pinhole_projection"} if info else None
-    return {"topics": TOPICS, "frames": FRAMES, "truth_world": WORLD,
-            "calibration": info, "calibration_source": source,
-            "covariance": "diagonal_white_density_squared_over_period",
-            "release": "committed_availability_order", "bag_stamp": "simulation_availability_ns"}
+    result = {"topics": TOPICS, "frames": FRAMES, "truth_world": WORLD,
+              "calibration": info, "calibration_source": source,
+              "covariance": "diagonal_white_density_squared_over_period",
+              "release": "committed_availability_order", "bag_stamp": "simulation_availability_ns"}
+    if navigation_enabled(native):
+        result["navigation_topics"] = NAV_TOPICS
+    return result
 
 
 def assign(message, values):
     for field, value in zip(("x", "y", "z", "w"), values):
+        setattr(message, field, float(value))
+
+
+def assign_point(message, values):
+    for field, value in zip(("x", "y", "z"), values):
         setattr(message, field, float(value))
 
 
@@ -86,13 +99,16 @@ def covariances(sensors):
 
 
 class Messages:
-    def __init__(self, native):
-        from geometry_msgs.msg import PoseStamped, TransformStamped
+    def __init__(self, native, *, image_encoding="rgb8"):
+        from geometry_msgs.msg import PointStamped, PoseStamped, TransformStamped
         from rosgraph_msgs.msg import Clock
         from sensor_msgs.msg import CameraInfo, Image, Imu, Range
         from tf2_msgs.msg import TFMessage
 
         self.pose_type, self.transform_type = PoseStamped, TransformStamped
+        self.point_type = PointStamped
+        self.image_encoding = image_encoding
+        self.image_mode, self.image_pixel_bytes = {"rgb8": ("RGB", 3), "mono8": ("L", 1)}[image_encoding]
         self.types = dict(zip(TOPICS, (Image, CameraInfo, Imu, Imu, Range, Clock, TFMessage)))
         self.sensors = native["sensors"]
         self.assembly = native["payload"]["configuration"]["assembly"]
@@ -114,6 +130,15 @@ class Messages:
         if not sample["valid"] and key != "laser":
             return
         ns = round(sample["measurement_time_s"] * NSEC)
+        if key == "navigation":
+            x, y, z = sample["position_m"]
+            for name, values in (("nav_xy", (x, y, 0.)), ("nav_alt", (0., 0., z))):
+                point = self.point_type()
+                point.header.frame_id = sample["frame_id"]
+                stamp(point.header.stamp, ns)
+                assign_point(point.point, values)
+                yield name, point
+            return
         message = self.types[key]()
         message.header.frame_id = FRAMES[key]
         stamp(message.header.stamp, ns)
@@ -123,8 +148,9 @@ class Messages:
                 if image.size != (self.info["width"], self.info["height"]):
                     raise ValueError("camera image size differs from resolved calibration")
                 message.width, message.height = image.size
-                message.data = image.convert("RGB").tobytes()
-            message.encoding, message.step = "rgb8", message.width * 3
+                message.data = image.convert(self.image_mode).tobytes()
+            message.encoding = self.image_encoding
+            message.step = message.width * self.image_pixel_bytes
             info = self.types["info"](**self.info)
             info.header = message.header
             yield "info", info
@@ -191,6 +217,26 @@ def stream(trace, finished):
             finished.wait(.01)
 
 
+def open_mcap(bag, topics, types):
+    from rosbag2_py import ConverterOptions, SequentialWriter, StorageOptions, TopicMetadata
+    from rosbag2_py._storage import QoS
+
+    writer = SequentialWriter()
+    writer.open(StorageOptions(uri=str(bag), storage_id="mcap"), ConverterOptions("", ""))
+    try:
+        for identifier, (key, topic) in enumerate(topics.items()):
+            cls = types[key]
+            msg_type = cls.__module__.split(".")[0] + "/msg/" + cls.__name__
+            profiles = [QoS(1).reliable().transient_local() if key == "static"
+                        else QoS(64).reliable().durability_volatile()]
+            writer.create_topic(TopicMetadata(id=identifier, name=topic, type=msg_type,
+                                              serialization_format="cdr", offered_qos_profiles=profiles))
+    except Exception:
+        writer.close()
+        raise
+    return writer
+
+
 def publish(native, trace, finished, bag=None, ready=None, discovery_s=0.5):
     import rclpy
     from rclpy.context import Context
@@ -208,6 +254,9 @@ def publish(native, trace, finished, bag=None, ready=None, discovery_s=0.5):
         node = rclpy.create_node("independent_payload", context=context)
         topics = dict(TOPICS, **{f"truth/{k}": f"/payload/truth/{k}/pose" for k in FRAMES})
         types = dict(messages.types, **{f"truth/{k}": messages.pose_type for k in FRAMES})
+        if navigation_enabled(native):
+            topics.update(NAV_TOPICS)
+            types.update({key: messages.point_type for key in NAV_TOPICS})
         publishers = {}
         for key, topic in topics.items():
             qos = QoSProfile(depth=64)
@@ -219,17 +268,7 @@ def publish(native, trace, finished, bag=None, ready=None, discovery_s=0.5):
         if conflicts:
             raise ValueError(f"conflicting ROS publisher ownership: {conflicts}")
         if bag:
-            from rosbag2_py import ConverterOptions, SequentialWriter, StorageOptions, TopicMetadata
-            from rosbag2_py._storage import QoS
-            writer = SequentialWriter()
-            writer.open(StorageOptions(uri=str(bag), storage_id="mcap"), ConverterOptions("", ""))
-            for identifier, (key, topic) in enumerate(topics.items()):
-                cls = types[key]
-                msg_type = cls.__module__.split(".")[0] + "/msg/" + cls.__name__
-                profiles = [QoS(1).reliable().transient_local() if key == "static"
-                            else QoS(64).reliable().durability_volatile()]
-                writer.create_topic(TopicMetadata(id=identifier, name=topic, type=msg_type,
-                                                  serialization_format="cdr", offered_qos_profiles=profiles))
+            writer = open_mcap(bag, topics, types)
         if ready:
             ready.set()
         previous = -1

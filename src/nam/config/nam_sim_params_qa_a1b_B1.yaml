@@ -1,0 +1,5 @@
+/**:
+  ros__parameters:
+    # NAM-QA-A1b B1: same init-only progressive profile as B0/QA-A1, plus
+    # minimum horizontal velocity for landmark promotion.
+    Landmark_init_min_velocity_mps: 1.0

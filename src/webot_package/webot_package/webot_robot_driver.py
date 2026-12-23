@@ -317,10 +317,13 @@ def saturate_attitude_setpoint(angle_rad, limit_rad=None):
 
 class MavicDriver:
     def init(self, webots_node, properties, *, tick_reference=None, native_unified=False,
-             authority_sink=None, horizontal_authority=None, altitude_sink=None):
+             authority_sink=None, horizontal_authority=None, altitude_sink=None, native_full_flight=False):
         self.__robot = webots_node.robot
         self.__timestep = int(self.__robot.getBasicTimeStep())
         self._tick_reference = tick_reference
+        self._native_full_flight = native_full_flight
+        self._native_motors_armed = not native_full_flight
+        self._native_landing_z = None
         self._native_unified = native_unified
         self._authority_sink = authority_sink
         self._altitude_sink = altitude_sink
@@ -456,6 +459,18 @@ class MavicDriver:
         self.logger_lc = Logger('logfile_lc.csv')
         self.logger_eh = Logger_h('logfile_eh.csv')
 
+    def set_native_flight_state(self, motors_armed, landing_z):
+        if not self._native_full_flight:
+            raise ValueError("motor ownership requires a native full-flight mission")
+        self._native_motors_armed = motors_armed
+        if landing_z is not None and self._native_landing_z is None:
+            self._begin_landing()
+        self._native_landing_z = landing_z
+
+    def _begin_landing(self):
+        self.__land = True
+        self._exit_unified_mode()
+
     def __service_callback(self, request, response):
         global K_VERTICAL_THRUST
         cmd = request.cmd
@@ -466,9 +481,7 @@ class MavicDriver:
             K_VERTICAL_THRUST = 68.5
         if cmd == 108:  # 'l'
             self.__node.get_logger().info("Landing..")
-            #K_VERTICAL_THRUST = 0.0  
-            self.__land = True
-            self._exit_unified_mode()
+            self._begin_landing()
             error_to_home = math.sqrt(self.gps_x**2 + self.gps_y**2)
             if error_to_home < 1.0: 
                 self.logger_eh.log(error_to_home)
@@ -919,6 +932,11 @@ class MavicDriver:
             if not self._native_unified:
                 self.__target_twist = native_reference
 
+        if self._native_full_flight and not self._native_motors_armed:
+            for motor in self.__propellers:
+                motor.setVelocity(0)
+            return
+
         authority = self._horizontal_authority
         tilt_limit = authority.tilt_rad if authority else K_TILT_MAX
         accel_limit = authority.accel_mps2 if authority else K_ACCEL_XY_MAX
@@ -1056,7 +1074,13 @@ class MavicDriver:
             before = after_latch = after_integration = self.__vertical_ref
             prior_hold = self._alt_hold_mode
             reason = "below_activation"
-        if vertical > 0.2:
+        landing_floor = .15
+        above_activation = vertical > .2
+        if self._native_landing_z is not None:
+            ground_relative = self._native_landing_z - self.__gps_z0
+            landing_floor += ground_relative
+            above_activation = gps_z > self._native_landing_z + .2
+        if above_activation:
             # Dual-mode altitude (CTRL-A1):
             #   climb  — preserve fast rate (large lead + ref×1.35 + high P)
             #   hold   — freeze altitude setpoint + stronger vz damping
@@ -1115,7 +1139,7 @@ class MavicDriver:
                     after_integration = self.__vertical_ref + climb_cmd * dt
                 self.__vertical_ref = clamp(
                     self.__vertical_ref + climb_cmd * dt,
-                    max(vertical - 0.5, 0.15),
+                    max(vertical - 0.5, landing_floor),
                     vertical + 0.15,
                 )
             self._alt_hold_mode = hold_mode
@@ -1197,7 +1221,7 @@ class MavicDriver:
         m3 = collective - yaw_input - pitch_input + roll_input
         m4 = collective + yaw_input - pitch_input - roll_input
 
-        if self.__land == True and vertical < .2:
+        if self.__land == True and self._native_landing_z is None and vertical < .2:
             m1 = 0
             m2 = 0
             m3 = 0

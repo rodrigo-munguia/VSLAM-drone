@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "world": "zaca/zaca_aerial.wbt",
+  "registration": "zaca-entrance",
+  "axes": "ENU",
+  "altitude": "world_up",
+  "step_ms": 8,
+  "footprint_m": [-330, -175, 55, 55],
+  "margin_m": 25,
+  "cruise_z_m": [35, 75],
+  "spawn_m": [0, 0, -16.36009],
+  "pad_xy_m": [0, 0],
+  "pad_surface_z_m": -17.809,
+  "touchdown_z_m": -17.739
+}

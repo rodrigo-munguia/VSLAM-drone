@@ -34,7 +34,7 @@ vs ground-truth pose, and local map / path.*
 | OS | Ubuntu 24.04 |
 | ROS 2 | Jazzy |
 | Webots | R2025a |
-| Default launcher | `./launch4.sh` |
+| Default launcher | `./launch/stacks/webots_quad_laser.sh` |
 | Default world | `earth_aerial.wbt` |
 | Default viewer | Plot2 (ImGui / GLFW) |
 | Optional viewer | RViz2 |
@@ -99,7 +99,7 @@ colcon build --packages-select interfaces globalslam \
 Override the install prefix with `EKF_INSTALL_BASE` if needed (default:
 `install/`).
 
-## Run the simulation (preferred: launch4)
+## Run the simulation (preferred: webots_quad_laser)
 
 **Default production path** is laser-assisted, velocity-free LocalSLAM
 (TFA300-L profile) in the Earth-like world:
@@ -108,10 +108,10 @@ Override the install prefix with `EKF_INSTALL_BASE` if needed (default:
 source /opt/ros/jazzy/setup.bash
 source install/setup.bash
 
-./launch4.sh --control-plan "$PWD/control_plan.txt"
+./launch/stacks/webots_quad_laser.sh --control-plan "$PWD/config/missions/legacy/control_plan.txt"
 ```
 
-`launch4.sh` defaults:
+`launch/stacks/webots_quad_laser.sh` defaults:
 
 | Setting | Default |
 |---|---|
@@ -124,26 +124,26 @@ source install/setup.bash
 Equivalent explicit form:
 
 ```bash
-./launch4.sh \
+./launch/stacks/webots_quad_laser.sh \
   --world earth_aerial.wbt \
-  --control-plan "$PWD/control_plan.txt"
+  --control-plan "$PWD/config/missions/legacy/control_plan.txt"
 ```
 
-Useful options (forwarded through `launch2.sh`):
+Useful options (forwarded through `launch/stacks/webots_quad_integrated.sh`):
 
 ```bash
-./launch4.sh --viewer plot2          # default Plot2
-./launch4.sh --viewer rviz2
-./launch4.sh --viewer none
-./launch4.sh --slam-feedback false   # GT GPS control feedback (YAML default)
-./launch4.sh --auto-start-plan true  # start mission without pressing 'a'
-./launch4.sh --globalslam true       # optional Global SLAM
+./launch/stacks/webots_quad_laser.sh --viewer plot2          # default Plot2
+./launch/stacks/webots_quad_laser.sh --viewer rviz2
+./launch/stacks/webots_quad_laser.sh --viewer none
+./launch/stacks/webots_quad_laser.sh --slam-feedback false   # GT GPS control feedback (YAML default)
+./launch/stacks/webots_quad_laser.sh --auto-start-plan true  # start mission without pressing 'a'
+./launch/stacks/webots_quad_laser.sh --globalslam true       # optional Global SLAM
 ```
 
 ### Flight / trajectory velocity limits
 
 Unified trajectory + tracker saturations (R5a production defaults). Override
-from any launcher (`launch4` / `launch3` / `launch2`):
+from any integrated stack launcher:
 
 | Flag | Default | Meaning |
 |---|---:|---|
@@ -158,26 +158,27 @@ from any launcher (`launch4` / `launch3` / `launch2`):
 Example (slower cruise):
 
 ```bash
-./launch4.sh --control-plan "$PWD/control_plan.txt" \
+./launch/stacks/webots_quad_laser.sh --control-plan "$PWD/config/missions/legacy/control_plan.txt" \
   --traj-v-max-xy 1.5 --tracker-v-max-xy 2.0
 ```
 
 There is no separate CLI flag to toggle LocalSLAM `Speed_update` (body-velocity
-EKF aiding). That is selected by the launcher YAML profile (`launch4` /
-`launch3` = velocity-free; `launch2` = velocity-aided).
+EKF aiding). That is selected by the launcher YAML profile
+(`webots_quad_laser` / `webots_quad_novelocity` = velocity-free;
+`webots_quad_integrated` = velocity-aided).
 
 ### Other launchers
 
 | Launcher | Default YAML | Range | Notes |
 |---|---|---|---|
-| **`./launch4.sh`** | `quad_params_no_velocity_tfa300l.yaml` | TFA300-L | **Preferred** — laser + velocity-free + `earth_aerial` |
-| `./launch3.sh` | `quad_params_no_velocity.yaml` | Sonar | Velocity-free, sonar |
-| `./launch2.sh` | `quad_params.yaml` | Sonar | Velocity-aided baseline; default world `mars.wbt` |
+| **`./launch/stacks/webots_quad_laser.sh`** | `quad_params_no_velocity_tfa300l.yaml` | TFA300-L | **Preferred** — laser + velocity-free + `earth_aerial` |
+| `./launch/stacks/webots_quad_novelocity.sh` | `quad_params_no_velocity.yaml` | Sonar | Velocity-free, sonar |
+| `./launch/stacks/webots_quad_integrated.sh` | `quad_params.yaml` | Sonar | Velocity-aided baseline; default world `mars.wbt` |
 
 ```bash
-./launch3.sh                         # sonar + velocity-free
-./launch2.sh                         # sonar + velocity-aided
-./launch2.sh --world earth_aerial.wbt
+./launch/stacks/webots_quad_novelocity.sh                         # sonar + velocity-free
+./launch/stacks/webots_quad_integrated.sh                         # sonar + velocity-aided
+./launch/stacks/webots_quad_integrated.sh --world earth_aerial.wbt
 ```
 
 Starts **one** Webots, **one** application container, **one** viewer (or
@@ -192,7 +193,7 @@ In the **EKF-Operator** terminal (plan does **not** auto-start by default):
 
 | Key | Action |
 |---|---|
-| `a` | **Start / stop the control plan** (`control_plan.txt`) |
+| `a` | **Start / stop the control plan** (`config/missions/legacy/control_plan.txt`) |
 | `s` | Enable / disable Local SLAM (`/EKFslam/enable`; visual on start) |
 | `w` | Coordinated reset (`/EKFslam/reset` + control; clear Plot2 if present) |
 | `t` | Takeoff / land |
@@ -206,20 +207,20 @@ active only when `--viewer plot2`.
 
 | Source | Role |
 |---|---|
-| `config/quad_params_no_velocity_tfa300l.yaml` | **Default** for `launch4` (laser + velocity-free) |
-| `config/quad_params.yaml` | Velocity-aided sonar baseline (`launch2`) |
-| `config/quad_params_no_velocity.yaml` | Velocity-free sonar (`launch3`) |
-| `control_plan.txt` | Default mission plan |
+| `config/quad_params_no_velocity_tfa300l.yaml` | **Default** for `webots_quad_laser` |
+| `config/quad_params.yaml` | Velocity-aided sonar baseline (`webots_quad_integrated`) |
+| `config/quad_params_no_velocity.yaml` | Velocity-free sonar (`webots_quad_novelocity`) |
+| `config/missions/legacy/control_plan.txt` | Default mission plan |
 | `config/mobile_params.yaml`, `omni_params.yaml` | Alternate platforms |
 
-After editing `config/` or `control_plan.txt`, rebuild/reinstall
+After editing `config/` or control plans under `config/missions/legacy/`, rebuild/reinstall
 `ekf_monoslam_bringup` so the installed share tree updates when you rely on
 installed defaults. Absolute `--params-file` / `--control-plan` paths load
 source files directly.
 
 ### LocalSLAM range acceptance (summary)
 
-| Parameter | Sonar default | Laser (`launch4`) |
+| Parameter | Sonar default | Laser (`webots_quad_laser`) |
 |---|---:|---:|
 | `Range_assoc_min_m` | 0.4 | 0.1 |
 | `Range_assoc_max_m` | 6.0 | 150.0 |
@@ -254,17 +255,16 @@ SLAM reference epoch for GT adapters).
 ## Repository layout
 
 ```
-config/          experiment YAML
-control_plan.txt default plan
-launch4.sh       preferred integrated entry (laser + earth_aerial)
-launch3.sh       velocity-free sonar
-launch2.sh       velocity-aided / shared backend
-src/             ROS packages + shared common/
-docs/            index, viewers, history/, evidence/
-tools/           smoke/, audit/, analysis/
-figures/         graphics used by this README
-LICENSE          MIT
-build/ install/  conventional colcon trees (gitignored)
+config/                 system YAML + missions/legacy/ control plans
+launch/stacks/          integrated stack entry points (preferred: webots_quad_laser.sh)
+launch/components/      historical repo-level ROS launch compositions
+src/                    ROS packages + shared common/
+docs/                   index, contracts, design, guides, history/, evidence/
+tools/                  smoke/, audit/, analysis/, rosbag_replay/
+artifacts/              ignored experiment/runtime outputs
+figures/                graphics used by this README
+LICENSE                 MIT
+build/ install/ log/    conventional colcon trees (gitignored)
 ```
 
 ## LocalSLAM timing (production)
@@ -276,7 +276,7 @@ cycle end. Hardware, Webots, and standard `ros2 bag play` share this
 mechanism. Wall-clock noise-driven prediction is retired.
 
 See [`docs/adr/localslam-timestamp-driven-estimator.md`](docs/adr/localslam-timestamp-driven-estimator.md)
-and [`docs/localslam_timing.md`](docs/localslam_timing.md).
+and [`docs/contracts/localslam_timing.md`](docs/contracts/localslam_timing.md).
 
 **Next phase (not implemented here):** a standalone `ros2 bag play` replay
 tool (preflight, topic remap, calibration check, managed lifecycle,

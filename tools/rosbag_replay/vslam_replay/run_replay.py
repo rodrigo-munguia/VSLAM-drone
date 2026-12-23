@@ -75,12 +75,14 @@ from vslam_replay.process_control import (
     terminate_process_group,
 )
 from vslam_replay.validator import validate_dataset
+from vslam_replay.synthetic_xy import AIDING_TOPIC, EVALUATION_TOPIC, native_inputs, synthetic_xy_enabled
 
 SHUTDOWN_ORDER = (
     "lifecycle_scheduler",
     "bag_player",
     "rosbag_record",
     "recorder",
+    "synthetic_xy",
     "plot_bridge",
     "plot2",
     "localslam",
@@ -538,10 +540,24 @@ class ReplayOrchestrator:
                 try:
                     from vslam_replay.bag_acq_anchor import acq_to_start_offset_s
 
-                    start_offset_s = acq_to_start_offset_s(
-                        self.bag, playback.playback_start_acq_s
-                    )
+                    if native_package is not None:
+                        camera_topic = cfg.streams["monocular_camera"].bag_topic
+                        start_offset_s = acq_to_start_offset_s(
+                            self.bag, playback.playback_start_acq_s, topic=camera_topic
+                        )
+                        messages.append(
+                            f"Playback seek anchor: {camera_topic}, offset={start_offset_s:.6f} s"
+                        )
+                    else:
+                        start_offset_s = acq_to_start_offset_s(
+                            self.bag, playback.playback_start_acq_s
+                        )
                 except Exception as exc:
+                    if native_package is not None:
+                        return self._fail(
+                            messages, f"playback_start_acq anchor failed: {exc}",
+                            playback.ros_domain_id,
+                        )
                     messages.append(f"playback_start_acq anchor failed: {exc}")
             ev_start, ev_stop = eval_window_override(cfg.raw)
             sched_stop = lifecycle_stop_override(cfg.raw)
@@ -549,6 +565,13 @@ class ReplayOrchestrator:
             # A6c reset@preroll requires the scheduler to subscribe before the
             # bag advances past reset_acq_s; force paused start when armed.
             start_paused = bool(playback.start_paused)
+            if (
+                native_package is not None
+                and recorded_marks is not None
+                and playback.playback_start_acq_s is not None
+            ):
+                # Give the recorded scheduler the entire preroll after the seek.
+                start_paused = True
             if init_protocol_forces_start_paused(
                 proto_early, playback_start_acq_s=playback.playback_start_acq_s
             ):
@@ -581,12 +604,29 @@ class ReplayOrchestrator:
                 encoding="utf-8",
             )
 
+            initialization_xy = synthetic_xy_enabled(cfg.raw)
+            gt_topic = ground_truth_bag_topic(cfg)
+            if initialization_xy:
+                if (native_package is None or recorded_marks is None or not start_paused
+                        or gt_topic is None or gt_topic not in plan.topics):
+                    return self._fail(messages, "synthetic initialization XY requires paused native GT playback and recorded lifecycle",
+                                      playback.ros_domain_id)
+                body, world, offset, cutoff, _ = native_inputs(native_package, cfg)
+                synthetic_argv = [
+                    sys.executable, "-m", "vslam_replay.synthetic_xy", "--truth-topic", gt_topic,
+                    "--body", body, "--world", world, "--offset", *map(str, offset),
+                    "--cutoff-ns", str(cutoff), "--log", str(self.output_dir / "synthetic_xy.jsonl"),
+                ]
+                gt_topic = EVALUATION_TOPIC
+
             self._session_domain = playback.ros_domain_id
             self._install_sigint_handler()
             env_est = self._env(playback.ros_domain_id, time_diag_path)
             launch_argv = build_localslam_launch_argv(
                 cfg, effective_yaml, use_sim_time=use_sim, launch_globalslam=False
             )
+            if initialization_xy:
+                launch_argv.append(f"external_position_xy_topic:={AIDING_TOPIC}")
             (self.output_dir / "localslam_launch.json").write_text(
                 json.dumps(
                     {
@@ -620,7 +660,16 @@ class ReplayOrchestrator:
 
             env_play = self._env(playback.ros_domain_id)
             self._play_env = env_play
-            gt_topic = ground_truth_bag_topic(cfg)
+            if initialization_xy:
+                self._append_process(start_logged_process(
+                    "synthetic_xy", synthetic_argv, repo_root=self._repo,
+                    env=env_play, log_dir=logs_dir,
+                ))
+                if not wait_for_node(
+                    "/vslam_replay_synthetic_xy", repo_root=self._repo, env=env_play,
+                    timeout_sec=lifecycle.node_wait_timeout_sec,
+                ):
+                    return self._fail(messages, "synthetic XY adapter not discovered", playback.ros_domain_id)
 
             lc_notes: List[str] = []
             scheduler_proc: Optional[ManagedProcess] = None
@@ -651,12 +700,19 @@ class ReplayOrchestrator:
 
             viewer = resolve_viewer(self.viewer, cfg.raw)
             if viewer == "plot2":
+                plot_argv = build_plot2_launch_argv(cfg, use_sim_time=use_sim)
+                plot_topics = plot2_topic_map()
+                if initialization_xy:
+                    image_topic = cfg.streams["monocular_camera"].bag_topic
+                    plot_argv.append(f"standard_image_topic:={image_topic}")
+                    plot_topics.update(image=image_topic, image_tracks="/EKFslam/image_tracks")
+                    plot_topics.pop("Frame_topic")
                 (self.output_dir / "plot2_wiring.json").write_text(
-                    json.dumps(plot2_topic_map(), indent=2), encoding="utf-8"
+                    json.dumps(plot_topics, indent=2), encoding="utf-8"
                 )
                 bridge_proc = start_logged_process(
                     "plot_bridge",
-                    build_plot_bridge_argv(cfg),
+                    build_plot_bridge_argv(cfg, gt_topic=gt_topic),
                     repo_root=self._repo,
                     env=env_play,
                     log_dir=logs_dir,
@@ -664,7 +720,7 @@ class ReplayOrchestrator:
                 self._append_process(bridge_proc)
                 plot_proc = start_logged_process(
                     "plot2",
-                    build_plot2_launch_argv(cfg, use_sim_time=use_sim),
+                    plot_argv,
                     repo_root=self._repo,
                     env=env_play,
                     log_dir=logs_dir,

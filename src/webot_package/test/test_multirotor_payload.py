@@ -26,8 +26,8 @@ def test_held_input_ideal_retains_actual_attitude_lag():
 
 
 @pytest.mark.parametrize("profile,executor", [
-    ("docs/vslam-mission-a4a/mc-3.profile.json", "velocity"),
-    ("docs/vslam-mission-a4a/mc-3.profile.json", "unified"),
+    ("docs/fixtures/vslam-mission-a4a/mc-3.profile.json", "velocity"),
+    ("docs/fixtures/vslam-mission-a4a/mc-3.profile.json", "unified"),
 ])
 def test_both_executors_preflight_and_private_staging(tmp_path, monkeypatch, capsys, profile, executor):
     original = adapter.stage
@@ -48,7 +48,7 @@ def test_both_executors_preflight_and_private_staging(tmp_path, monkeypatch, cap
     monkeypatch.setattr(adapter, "stage", view_stage)
     monkeypatch.setattr(adapter.subprocess, "run", lambda *a, **kw: pytest.fail("dry-run launched Webots"))
     assert mission_runner.main([
-        "--mission", str(ROOT / "docs/vslam-mission-a4a/east.mission.json"),
+        "--mission", str(ROOT / "docs/fixtures/vslam-mission-a4a/east.mission.json"),
         "--profile", str(ROOT / profile), "--executor", executor,
         "--payload", "slam-stabilized", "--sensors", "slam-sensors-inertial-only",
         "--log", str(tmp_path / "experiment.jsonl"), "--dry-run"]) == 0

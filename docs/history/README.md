@@ -14,7 +14,7 @@ Known drift vs current tree:
 
 - Overlay names `install_a1` / `build_a1` → use conventional `install/` / `build/`.
 - OpenCV package `plot` → **removed**; use Plot2 or RViz2.
-- Global SLAM is opt-in via `./launch2.sh --globalslam true` (default false;
+- Global SLAM is opt-in via `./launch/stacks/webots_quad_integrated.sh --globalslam true` (default false;
   corrections remain forced off; see G1 G4/G5).
 
 Evidence artifacts: [`../evidence/`](../evidence/).

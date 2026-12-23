@@ -16,6 +16,8 @@
 #include "rclcpp/rclcpp.hpp"
 #include <iostream>
 #include <fstream>
+#include <filesystem>
+#include <cstdlib>
 #include <sstream>
 #include <stdexcept>
 #include <limits>
@@ -97,9 +99,20 @@ namespace control
 
     control_loop_ = thread(&ControlQuad::Control_Loop,this);
 
-    logger_gp = new LoggerGoPoint("logfile_gp.csv"); // initialize logger for go to point
-
-    logger_vp = new LoggerGoPoint("logfile_vp.csv"); // initialize logger for go to (visual) point
+    // Runtime CSVs under ignored artifacts/runtime (EKF_REPO_ROOT from stack
+    // launchers; otherwise relative to process cwd when that is the repo root).
+    {
+      namespace fs = std::filesystem;
+      fs::path runtime_dir = "artifacts/runtime";
+      if (const char *repo_root = std::getenv("EKF_REPO_ROOT")) {
+        if (repo_root[0] != '\0') {
+          runtime_dir = fs::path(repo_root) / "artifacts" / "runtime";
+        }
+      }
+      fs::create_directories(runtime_dir);
+      logger_gp = new LoggerGoPoint((runtime_dir / "logfile_gp.csv").string());
+      logger_vp = new LoggerGoPoint((runtime_dir / "logfile_vp.csv").string());
+    }
   }
 
   ControlQuad::~ControlQuad()

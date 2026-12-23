@@ -3,7 +3,7 @@
 **Status:** audit complete; **G2 + G3 + G4 implemented** (loadable GS; session/epoch
 KF + correction identity; standard Path/cloud viz; optional `--globalslam`;
 corrections gated off). Correction enablement remains a later slice.  
-**Scope:** design how Global SLAM reconnects to the migrated Local SLAM stack while preserving algorithm intent and `./launch2.sh` local-only default.  
+**Scope:** design how Global SLAM reconnects to the migrated Local SLAM stack while preserving algorithm intent and `./launch/stacks/webots_quad_integrated.sh` local-only default.  
 **Non-goals:** estimator-math changes, UAV accelerator work, GT redesign, reactivating obsolete `plot`.
 
 ---
@@ -33,8 +33,8 @@ transition; Plot2/RViz2 consume the standard outputs (not custom Gmap).
 |---|---|
 | Package | `src/globalslam` — shared lib component `globalslam::Gslam` |
 | Params | `config/quad_params.yaml` → `/gslam` (+ LS gates `GS_*` / `CL_*` under `/lslam`) |
-| Legacy launch (includes GS) | `launch/quad_slam.launch.py`, `mobile_slam.launch.py`, `omni_slam.launch.py` (cwd YAML; not `launch2`) |
-| Canonical experiment | `./launch2.sh` → `ekf_monoslam_bringup` **does not** load Global SLAM |
+| Legacy launch (includes GS) | `launch/components/quad_slam.launch.py`, `mobile_slam.launch.py`, `omni_slam.launch.py` (cwd YAML; not `launch2`) |
+| Canonical experiment | `./launch/stacks/webots_quad_integrated.sh` → `ekf_monoslam_bringup` **does not** load Global SLAM |
 | Shared type | `src/common/keyframe_types.hpp` (`KEYFRAME`); included by `globalslam_types.hpp` |
 | Tests | none under `globalslam/` (only ament_lint stubs) |
 | Runtime resources | **No** BoW vocabulary / ORBvoc files. ORB is computed in-process from keyframe images. ArUco uses OpenCV predefined dictionary. Camera intrinsics duplicated in `/gslam` YAML (not CameraInfo today). |
@@ -186,7 +186,7 @@ Global feedback is a **delta applied inside LS**, not a continuous independent g
 
 | Surface | Plan |
 |---|---|
-| `./launch2.sh` | Add explicit `--globalslam true|false` (default **false**); wire optional composable node + remaps in `quad_experiment.launch.py` |
+| `./launch/stacks/webots_quad_integrated.sh` | Add explicit `--globalslam true|false` (default **false**); wire optional composable node + remaps in `quad_experiment.launch.py` |
 | Viewers | Plot2: optional Gmap/Path/cloud consumer later; RViz2: Path+PointCloud2 displays; `none` unchanged |
 | Keyboard | Keep coordinated reset; document GS enable; map `'c'`/`'u'` when GS selected |
 | Standalone LS | Unchanged (`localslam.launch.py`) |
@@ -246,7 +246,7 @@ Publishing an empty Path is **not** success.
 
 ### G4 — Public visualization outputs (DONE)
 
-- **Outcome:** `~/global_keyframes` Path + `~/global_landmarks` PointCloud2 in public `odom` via single `D`; RViz + Plot2; `./launch2.sh --globalslam true` opt-in; empty on reset.
+- **Outcome:** `~/global_keyframes` Path + `~/global_landmarks` PointCloud2 in public `odom` via single `D`; RViz + Plot2; `./launch/stacks/webots_quad_integrated.sh --globalslam true` opt-in; empty on reset.
 - **Limits:** viz only; keep `Gmap` during transition; corrections remain off.
 - **Tests:** `test_g4_viz_conversions`; `tools/smoke/g4_smoke_globalslam_viz.py`.
 - **Accept:** see **G4 close-out notes** below.
@@ -447,11 +447,11 @@ Identity is `(session_id, epoch_id)`. Same-epoch altitude/metadata EstimatorRefe
 ### Launch / operator
 ```bash
 # Local-only (default)
-./launch2.sh
+./launch/stacks/webots_quad_integrated.sh
 
 # Opt-in Global SLAM (corrections forced false; processing starts enabled)
 set -a && source tools/gtsam_prefix.env && set +a   # LD_LIBRARY_PATH for libgtsam
-./launch2.sh --globalslam true
+./launch/stacks/webots_quad_integrated.sh --globalslam true
 # Disable GS processing without tearing down:
 ros2 service call /gslam/enable std_srvs/srv/SetBool "{data: false}"
 ```
@@ -542,7 +542,7 @@ ros2 service call /gslam/enable std_srvs/srv/SetBool "{data: false}"
 
 ### Still gated
 - `Apply_global_corrections` default **false**; integrated
-  `./launch2.sh --globalslam true` still forces false.
+  `./launch/stacks/webots_quad_integrated.sh --globalslam true` still forces false.
 - Local-only remains the default launch.
 - No vehicle-connected correction test.
 
@@ -637,14 +637,14 @@ publisher defeats it (operator flight keys can). Do not retune gains here.
 ### Opt-in enablement (G6d)
 ```bash
 # Independent: BA Local feedback off + tag Local feedback on
-./launch2.sh --globalslam true \
+./launch/stacks/webots_quad_integrated.sh --globalslam true \
   --apply-ba-corrections false --apply-tag-loop-corrections true \
   --slam-feedback false
 # Compatibility master (Apply_* for enabled sources only; never enables visual)
-./launch2.sh --globalslam true --global-corrections true --slam-feedback false
-./launch2.sh --globalslam true --global-corrections true \
+./launch/stacks/webots_quad_integrated.sh --globalslam true --global-corrections true --slam-feedback false
+./launch/stacks/webots_quad_integrated.sh --globalslam true --global-corrections true \
   --slam-feedback true --slam-feedback-interface odometry \
-  --control-plan "$PWD/control_plan_g6b.txt"
+  --control-plan "$PWD/config/missions/legacy/control_plan_g6b.txt"
 ```
 Parameters: `Enable_global_ba` / `Enable_tag_loop_closure` /
 `Enable_visual_loop_closure` vs `Apply_ba_corrections` /

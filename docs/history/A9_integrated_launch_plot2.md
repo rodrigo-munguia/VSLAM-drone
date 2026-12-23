@@ -1,4 +1,4 @@
-# A9 — Integrated `./launch2.sh` + Plot2 (Jazzy)
+# A9 — Integrated `./launch/stacks/webots_quad_integrated.sh` + Plot2 (Jazzy)
 
 Restores the original operator workflow on ROS 2 Jazzy without the UAV
 accelerator. FluidPressure altitude mode is **deferred** relative to this
@@ -26,15 +26,15 @@ the newest `install_aN` is correct.
 ## One-command launch
 
 ```bash
-./launch2.sh
+./launch/stacks/webots_quad_integrated.sh
 # Stage A (GT control):
-./launch2.sh --slam-feedback false
+./launch/stacks/webots_quad_integrated.sh --slam-feedback false
 # Stage B (odometry feedback):
-./launch2.sh --slam-feedback true --slam-feedback-interface odometry
+./launch/stacks/webots_quad_integrated.sh --slam-feedback true --slam-feedback-interface odometry
 ```
 
-`launch_a1.sh` is a thin wrapper that forces `EKF_INSTALL_BASE=install_a1`
-and execs `launch2.sh`.
+`launch/stacks/legacy/launch_a1.sh` is a thin wrapper that forces `EKF_INSTALL_BASE=install_a1`
+and execs `launch/stacks/webots_quad_integrated.sh`.
 
 What opens:
 
@@ -53,9 +53,9 @@ Standalone Local SLAM (no Webots) remains:
 - Source of truth for the experiment: `config/quad_params.yaml`
 - Installed copy: `share/ekf_monoslam_bringup/config/quad_params.yaml`
   (reinstall `ekf_monoslam_bringup` after editing the source file)
-- Control plan: `control_plan.txt` → installed as
+- Control plan: `config/missions/legacy/control_plan.txt` → installed as
   `share/ekf_monoslam_bringup/control_plan.txt`
-  Override: `./launch2.sh --control-plan /abs/path/to/plan.txt`
+  Override: `./launch/stacks/webots_quad_integrated.sh --control-plan /abs/path/to/plan.txt`
 
 Gains, noise, calibration source, and default feedback mode are **not**
 silently changed by this slice.

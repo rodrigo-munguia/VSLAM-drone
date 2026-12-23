@@ -23,12 +23,16 @@ Every item requires `id` and `type`. Item IDs are unique across the mission, inc
 | `circuit` | `laps`, `segments` | Ordered group of at least two line or arc objects with their own IDs. Identifies a requested closed path for subsequent geometric checks. |
 | `rounded_waypoints` | `closed` (boolean), `laps`, `radius_m > 0`, `vertices: [[e,n,z], …]` | Request tangent fillets at interior corners or at all corners on a closed path. At least two vertices on an open sequence and three on a closed one. Open sequences require one lap. |
 | `hover` | `at: [e,n,z]`, `seconds > 0` | A stationary, timed multirotor action, with time intended to begin after settling. It is distinct from a moving orbit. |
+| `vertical_takeoff` | `from: [e,n,z]`, `to: [e,n,z]` | Initial native multirotor velocity action from an audited ground-contact datum to cruise altitude. |
+| `vertical_land` | `from: [e,n,z]`, `to: [e,n,z]` | Final native multirotor velocity action from a settled approach to verified grounded completion. |
 
-The directed tangent, arc length, altitude interpolation, centerline continuity, exact waypoint acceptance, and entry/exit geometry are all compiler or execution concerns. This loader stores the authored numbers.
+The directed tangent, arc length, altitude interpolation, centerline continuity, exact waypoint acceptance, and entry/exit geometry are compiler or execution concerns. The loader stores the authored numbers.
+
+A full-flight plan pairs one initial takeoff with one final landing and includes at least one airborne moving block. Vertical actions keep their XY fixed, ascend or descend in the stated direction, and join the adjoining airborne endpoints exactly within compiler tolerance. They are typed actions outside the horizontal path length. The native velocity executor supports the audited `earth_aerial.wbt` pad at `(0, 0)` with the aircraft reference point at **15.57 m world-up** on landing gear. Terrain beneath it is 15.50 m. The separately registered Zaca entrance uses zaca-entrance/world_up, pad XY (0,0), collision surface −17.809 m and touchdown reference −17.739 m. The spawn pose and first GPS height are distinct from the ground datum. Airborne blocks retain the constant-altitude rule. Both the timed unified-reference executor and fixed wing reject these actions. Existing plans without them retain implicit startup and airborne terminal behavior.
 
 ### Deferred items
 
-Recognized V1 placeholders load structurally and always return `deferred_item` during semantic validation. For `vertical_takeoff` and `vertical_land`, the design shape also requires `from` and `to` ENU triples. `vtol_transition` requires those triples and a nonempty `to_mode`. The remaining reserved types use `id` and `type` only. Those names are `spline`, `survey`, `lawnmower`, `corridor_scan`, `figure_eight`, `racetrack`, `spiral`, `helix`, `repeat`, `branch`, `speed_change`, `altitude_profile`, `rotate_in_place`, `fixed_wing_takeoff` and `fixed_wing_land`. The racetrack example uses the supported explicit `circuit` representation. Richer fields for the reserved types require a later contract.
+Reserved V1 placeholders load structurally and return `deferred_item` during semantic validation. `vtol_transition` requires `from` and `to` ENU triples and a nonempty `to_mode`. The remaining reserved types use `id` and `type` only. Those names are `spline`, `survey`, `lawnmower`, `corridor_scan`, `figure_eight`, `racetrack`, `spiral`, `helix`, `repeat`, `branch`, `speed_change`, `altitude_profile`, `rotate_in_place`, `fixed_wing_takeoff` and `fixed_wing_land`. The racetrack example uses the supported explicit `circuit` representation. Richer fields for the reserved types require a later contract.
 
 ## Execution profile
 

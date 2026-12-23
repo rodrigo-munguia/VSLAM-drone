@@ -5,6 +5,7 @@ from math import atan, atan2, ceil, cos, degrees, hypot, isfinite, radians, sin,
 
 from .mission_contract import Capabilities, ContractError, validate_semantics
 from .mission_geometry import compile_mission
+from .multirotor_site import EARTH_SITE
 
 CAPABILITIES = Capabilities(
     platform="multirotor", guidance={"continuous_holonomic"},
@@ -39,18 +40,18 @@ def limit_vector(vector, limit):
 
 
 def prepare(mission, profile, *, accel_limit, tilt_limit, gravity, experimental_speed=False,
-            experimental_headroom=False, tangent_heading=False, mixed_actions=False):
-    """Check the audited Earth site and reserve velocity-loop acceleration authority."""
+            experimental_headroom=False, tangent_heading=False, mixed_actions=False, site=EARTH_SITE):
+    """Check the registered site and reserve velocity-loop acceleration authority."""
     capabilities = (replace(CAPABILITIES, heading={"fixed", "path_tangent"})
                     if tangent_heading else CAPABILITIES)
     if mixed_actions:
-        capabilities = replace(capabilities, items=capabilities.items | {"waypoint.stop", "hover"})
+        capabilities = replace(capabilities, items=capabilities.items | {"waypoint.stop", "hover", "vertical_takeoff", "vertical_land"})
     errors = validate_semantics(mission, profile, capabilities)
     if errors:
         raise ContractError(errors[0])
     compiled = compile_mission(mission)
-    if compiled.frame.registration != "earth-aerial" or compiled.frame.altitude != "world_up":
-        raise ValueError("requires the audited earth-aerial world_up registration")
+    if compiled.frame.registration != site.registration or compiled.frame.altitude != site.altitude:
+        raise ValueError(f"requires the audited {site.registration} {site.altitude} registration")
     mixed = len(compiled.entries) != 1 or len(compiled.paths) != 1
     if not compiled.paths or any(path.markers for path in compiled.paths) or mixed and not mixed_actions:
         raise ValueError("requires a supported moving path; stationary actions require native velocity")
@@ -66,8 +67,9 @@ def prepare(mission, profile, *, accel_limit, tilt_limit, gravity, experimental_
                          f"of {reference_limit:g} m/s")
     authority = 0.65 * min(accel_limit, gravity * tan(tilt_limit))
     altitude = path.evaluate(0).position[2]
-    if not 35 <= altitude <= 75:
-        raise ValueError("audited world-up reference altitude range is 35–75 m")
+    minimum_z, maximum_z = site.cruise_z_m
+    if not minimum_z <= altitude <= maximum_z:
+        raise ValueError(f"audited world-up reference altitude range is {minimum_z:g}–{maximum_z:g} m")
     for segment in (segment for block in compiled.paths for segment in block.segments):
         if segment.length > 2000:
             raise ValueError("segment exceeds audited footprint")
@@ -76,15 +78,15 @@ def prepare(mission, profile, *, accel_limit, tilt_limit, gravity, experimental_
             ref = segment.geometry.evaluate(index * segment.length / count)
             if abs(ref.position[2] - altitude) > 1e-8:
                 raise ValueError("requires constant altitude")
-            if max(map(abs, ref.position[:2])) > 225:
-                raise ValueError("path lacks 25 m tracking and braking allowance")
+            if not site.contains(ref.position[:2]):
+                raise ValueError(f"path lacks {site.margin_m:g} m tracking and braking allowance")
             lateral = speed ** 2 * abs(ref.curvature)
             if lateral > authority:
                 raise ValueError(f"turn requires {lateral:.2f} m/s² and "
                                  f"{degrees(atan(lateral / gravity)):.1f} deg tilt")
     if mixed:
         from .multirotor_mixed import MixedPlan
-        return MixedPlan.from_compiled(compiled, altitude)
+        return MixedPlan.from_compiled(compiled, altitude, site)
     return path
 
 
@@ -95,6 +97,7 @@ class Observation:
     velocity: tuple
     attitude: tuple
     yaw_rate: float
+    ground_contact: bool = False
 
 
 ALTITUDE_GAIN = 0.8
@@ -194,14 +197,18 @@ class Guidance:
             self.settled_since = time
         return time - self.settled_since >= duration
 
-    def tick(self, obs, cancel=False):
-        self.events = []
+    def observe(self, obs):
         timestamp = obs.time
         if (not all(map(isfinite, (timestamp, *obs.position, *obs.velocity, *obs.attitude, obs.yaw_rate)))
                 or self.previous_time is not None
                 and abs(timestamp - self.previous_time - self.dt) > 1e-7):
             raise ValueError("missing, repeated or invalid sensor boundary")
         self.previous_time = timestamp
+
+    def tick(self, obs, cancel=False):
+        self.events = []
+        self.observe(obs)
+        timestamp = obs.time
         p, v, yaw = obs.position, obs.velocity, obs.attitude[2]
         altitude_error = self.altitude - p[2]
         heading_error, _, _, yaw_rate = heading_command(self.heading, yaw)

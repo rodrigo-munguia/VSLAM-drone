@@ -4,7 +4,7 @@
 # Visual_update_min_vel_for_update_feats, confidence aperture, or depth-σ.
 #
 # Full laser velocity-free profile (gates + confidence + fallback OFF) lives in
-# config/quad_params_no_velocity_tfa300l.yaml (./launch4.sh). Keep this overlay
+# config/quad_params_no_velocity_tfa300l.yaml (./launch/stacks/webots_quad_laser.sh). Keep this overlay
 # limited to association/init gates to avoid conflicting definitions.
 /lslam:
   ros__parameters:

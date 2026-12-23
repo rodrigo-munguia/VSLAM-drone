@@ -42,7 +42,9 @@ def _control_params() -> dict:
         'Ekf_enable_service': '/EKFslam/enable',
         # Minimal cam / plan so node constructs (plan path from share if needed)
         'Control_plan_path': os.path.abspath(
-            os.path.join(os.path.dirname(__file__), '..', 'control_plan.txt')),
+            os.path.join(
+                os.path.dirname(__file__), '..', '..',
+                'config', 'missions', 'legacy', 'control_plan.txt')),
         'Mono_cam_distortions': [0.0, 0.0, 0.0, 0.0, 0.0],
         'Mono_cam_cc_u': 160.0,
         'Mono_cam_cc_v': 120.0,

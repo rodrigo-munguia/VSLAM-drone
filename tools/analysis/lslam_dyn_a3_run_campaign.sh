@@ -5,7 +5,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 RUNNER="$ROOT/tools/analysis/lslam_dyn_a3_run_mission.sh"
 EVID="$ROOT/docs/evidence/lslam_dynamic_consistency_a3"
 mkdir -p "$EVID/raw" "$EVID/figures" "$EVID/tables"
-cp -f "$ROOT/control_plan_lslam_dyn_a3_rect100.txt" "$EVID/raw/control_plan_lslam_dyn_a3_rect100.txt"
+cp -f "$ROOT/config/missions/legacy/control_plan_lslam_dyn_a3_rect100.txt" "$EVID/raw/control_plan_lslam_dyn_a3_rect100.txt"
 
 # Ensure no leftover sim
 pkill -TERM -f 'webots-bin|component_container.*quad_experiment|robot_launch.py|quad_experiment.launch' 2>/dev/null || true

@@ -13,7 +13,7 @@ from webot_package.multirotor_guidance import prepare
 from webot_package.unified_position_control import unified_step
 
 ROOT = Path(__file__).resolve().parents[3]
-FIXTURES = ROOT / "docs/vslam-mission-a4c"
+FIXTURES = ROOT / "docs/fixtures/vslam-mission-a4c"
 
 
 class AuthorityTests(unittest.TestCase):

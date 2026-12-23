@@ -140,7 +140,12 @@ def main(argv=None):
     rendering.add_argument("--no-rendering", dest="render", action="store_false")
     parser.add_argument("--images", type=Path)
     parser.add_argument("--capture-at", type=float, action="append", default=[])
-    parser.add_argument("--log", required=True, type=Path)
+    parser.add_argument(
+        "--log",
+        required=True,
+        type=Path,
+        help="Native flight JSONL path (prefer artifacts/experiments/<run>/flight.jsonl)",
+    )
     parser.add_argument("--manifest", type=Path, help="defaults to <log>.manifest.json")
     parser.add_argument("--webots", default="webots")
     parser.add_argument("--altitude-diagnostics", action="store_true",
@@ -321,10 +326,12 @@ def main(argv=None):
                 "platform": platform, "executor": executor, "heading": asdict(profile.heading),
                 "speed": asdict(profile.speed), "configuration": config, "resolved": native,
                 "environment": native["environment"], "frame": asdict(mission.frame),
+                **({"registered_site": native["registered_site"]} if "registered_site" in native else {}),
                 "geometry": {"length_m": path.length, "segment_ids": [s.id for s in path.segments],
                              "closed_section_laps": [s.laps for s in path.sections if s.closed]},
                 "mission_subset": ["line", "arc", "orbit", "circuit", "rounded_waypoints"]
-                                  + (["stop_waypoint", "hover"] if executor == "velocity" and not fixed else []),
+                                  + (["stop_waypoint", "hover", "vertical_takeoff", "vertical_land"]
+                                     if executor == "velocity" and not fixed else []),
                 "runtime": {"mode": mode, "render": render, "capture_at_s": args.capture_at,
                             "images": str(images) if images else None, "log": str(log),
                             "manifest": str(manifest_path),
@@ -349,9 +356,14 @@ def main(argv=None):
             else:
                 save_manifest(manifest_path, manifest)
 
+        def full_flight_terminal(record):
+            manifest["flight_terminal"] = {key: value for key, value in record.items() if key != "record"}
+
+        terminal_hook = ({"on_terminal": full_flight_terminal}
+                         if executor == "velocity" and mission.items[0].type == "vertical_takeoff" else {})
         status = 1
         try:
-            status = launcher.main(command, on_preflight=prepared, dry_run=args.dry_run)
+            status = launcher.main(command, on_preflight=prepared, dry_run=args.dry_run, **terminal_hook)
         except SystemExit as error:
             status = error.code
         except KeyboardInterrupt:

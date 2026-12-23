@@ -1,0 +1,32 @@
+# NAM-A3.7 mapping-development profile (experimental).
+# Load after nam_sim_params.yaml. Does not change shipped defaults in nam_params.yaml.
+
+/**:
+  ros__parameters:
+    Estimator_cycle_enable: true
+    Estimator_cycle_frequency_Hz: 50.0
+    Attitude_update_frequency_Hz: 50.0
+    Sigma_accel: 4.0
+    Sigma_alpha: 0.25
+    Lambda_v: 0.0
+    Lambda_omega: 0.0
+    Initialization_mode: 1
+    Velocity_aiding_enable: false
+    Visual_update_mode: 0
+    Sigma_cam_uv: 2.0
+    Camera_prior_enable: true
+    Camera_prior_mode: 0
+    Visual_correction_enable: true
+    Visual_frontend_enable: true
+    Feature_frontend_enable: true
+    Feature_map_aware_enable: true
+    Feature_pending_frame_max: 256
+    Camera_event_max_pending: 256
+    OF_navigation_assist_enable: false
+    Recovery_enable: false
+    Diagnostic_image_enable: true
+    Cam_image_topic: "/payload/image"
+    Cam_info_topic: "/payload/camera_info"
+    Camera_image_domain: "raw"
+    Expected_camera_frame: "payload_camera_optical"
+    Camera_info_queue_depth: 5

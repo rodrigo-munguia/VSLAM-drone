@@ -8,9 +8,15 @@ build_a*/
 install_a*/
 log_a*/
 
-# Runtime / local clutter
+# Canonical local generated artifacts (experiments, datasets, runtime, tmp).
+# Keep artifacts/README.md tracked; ignore all generated children.
+/artifacts/*
+!/artifacts/README.md
+
+# Runtime / local clutter (legacy root paths; prefer artifacts/)
 logs/
 .vscode/
+.pytest_cache/
 Dataset_sample/
 exp*/
 __pycache__/
@@ -18,15 +24,15 @@ __pycache__/
 imgui.ini
 tools/gtsam_prefix.env
 
-# Large / ephemeral outputs (keep docs/evidence explicitly if needed)
+# Large / ephemeral outputs at repository root
 /*.png
 /*.csv
 logfile_*.csv
 
-# Generated experimental evidence and recordings
+# Generated experimental evidence and recordings (includes NAM / VSLAM slice trees)
 /docs/evidence/
 
-# Local FW-A6a flight captures and ROS bags
+# Legacy experiment data roots (relocated under artifacts/experiments/; keep ignored if recreated)
 /.fw-a6a-data/
 /.fw-a6b0-data/
 /.fw-a6b1a-data/

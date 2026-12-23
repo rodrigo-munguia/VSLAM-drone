@@ -37,9 +37,9 @@ test -f "$WBT_INSTALL"
 
 echo "=== ROS smoke launch (manual duration cap) ==="
 LOG="$EVID/smoke_launch.log"
-./launch4.sh \
+./launch/stacks/webots_quad_laser.sh \
   --world zaca/zaca_aerial.wbt \
-  --control-plan "$ROOT/control_plan_zaca_xenv_a2_smoke.txt" \
+  --control-plan "$ROOT/config/missions/legacy/control_plan_zaca_xenv_a2_smoke.txt" \
   --auto-start-plan true \
   2>&1 | tee "$LOG" &
 LPID=$!

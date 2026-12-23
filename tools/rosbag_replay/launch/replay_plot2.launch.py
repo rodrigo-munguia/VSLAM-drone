@@ -44,6 +44,12 @@ def _build(context, *args, **kwargs):
     gt = LaunchConfiguration("gt_topic").perform(context)
     lslam = LaunchConfiguration("lslam_data_topic").perform(context)
 
+    image = LaunchConfiguration("standard_image_topic").perform(context)
+    remaps = []
+    if image:
+        params["Image_input"] = "standard"
+        remaps = [("~/image", image), ("~/image_tracks", "/EKFslam/image_tracks")]
+
     node = ComposableNode(
         package="plot2",
         plugin="plot2::PLOTscene2",
@@ -56,6 +62,7 @@ def _build(context, *args, **kwargs):
             ("Frame_topic", frame),
             ("GT_topic", gt),
             ("lslam_data_topic", lslam),
+            *remaps,
         ],
     )
     container = ComposableNodeContainer(
@@ -85,6 +92,7 @@ def generate_launch_description():
             DeclareLaunchArgument("odometry_topic", default_value="/EKFslam/odometry"),
             DeclareLaunchArgument("path_topic", default_value="/EKFslam/path"),
             DeclareLaunchArgument("landmarks_topic", default_value="/EKFslam/landmarks"),
+            DeclareLaunchArgument("standard_image_topic", default_value=""),
             DeclareLaunchArgument("frame_topic", default_value="/vslam_replay/plot_frame"),
             DeclareLaunchArgument("gt_topic", default_value="/vslam_replay/plot_gt"),
             DeclareLaunchArgument("lslam_data_topic", default_value="/lslam_data_topic"),

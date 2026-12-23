@@ -3,13 +3,17 @@
 from dataclasses import dataclass
 from math import atan2, dist, hypot, radians, sqrt
 
-from .mission_geometry import Boundary, Path
-from .multirotor_guidance import Guidance, limit_vector, wrap
+from .mission_geometry import Boundary, Path, VerticalAction
+from .multirotor_site import EARTH_SITE, Site
+from .multirotor_guidance import ALTITUDE_GAIN, CLIMB_LIMIT, Guidance, clamp, heading_command, limit_vector, wrap
 
 SETTLE_SECONDS = 1.0
 ACTION_TIMEOUT = 25.0
 STOP_ACCEL = 0.55
 CAPTURE_DISTANCE = 1.0
+CONTACT_HEIGHT_TOLERANCE = 0.07
+PAD_RADIUS_M = 0.6
+VERTICAL_TIMEOUT_S = 100.0
 
 
 @dataclass(frozen=True)
@@ -17,22 +21,38 @@ class MixedPlan:
     """Ordered, preflight-validated moving blocks and stationary boundaries."""
 
     entries: tuple
+    takeoff: VerticalAction | None = None
+    landing: VerticalAction | None = None
+    site: Site = EARTH_SITE
 
     @classmethod
-    def from_compiled(cls, compiled, altitude):
-        for entry in compiled.entries:
+    def from_compiled(cls, compiled, altitude, site=EARTH_SITE):
+        entries = compiled.entries
+        takeoff = landing = None
+        if isinstance(entries[0], VerticalAction):
+            takeoff, landing = entries[0], entries[-1]
+            for action, point in ((takeoff, takeoff.start), (landing, landing.end)):
+                if point[:2] != site.pad_xy_m or abs(point[2] - site.touchdown_z_m) > 0.01:
+                    pad = (*site.pad_xy_m, site.touchdown_z_m)
+                    raise ValueError(f"{action.item_id}: use the audited {site.registration} pad {pad}")
+            if takeoff.end[2] != altitude or landing.start[2] != altitude:
+                raise ValueError("vertical phases must meet the airborne cruise altitude")
+            entries = entries[1:-1]
+            if isinstance(entries[-1], Path):
+                entries += (Boundary(landing.item_id, landing.source_path, "stop", landing.start),)
+        for entry in entries:
             if isinstance(entry, Boundary):
                 if entry.kind not in ("stop", "hover"):
                     raise ValueError(f"{entry.item_id}: unsupported stationary boundary")
                 if abs(entry.position[2] - altitude) > 1e-8:
                     raise ValueError(f"{entry.item_id}: stationary altitude must match the moving blocks")
-                if max(map(abs, entry.position[:2])) > 225:
+                if not site.contains(entry.position[:2]):
                     raise ValueError(f"{entry.item_id}: stationary position outside audited footprint")
             elif entry.length < 3:
                 raise ValueError("mixed moving blocks shorter than 3 m are unsupported")
         if any(abs(path.evaluate(0).position[2] - altitude) > 1e-8 for path in compiled.paths):
             raise ValueError("mixed blocks require one constant world-up altitude")
-        return cls(compiled.entries)
+        return cls(entries, takeoff, landing, site)
 
     @property
     def paths(self):
@@ -59,6 +79,11 @@ class MixedPlan:
             else:
                 actions.append({"kind": "move", "items": list(dict.fromkeys(
                     segment.source_item_id for segment in entry.segments)), "distance_m": entry.length})
+        if self.takeoff:
+            actions.insert(0, {"kind": self.takeoff.kind, "item_id": self.takeoff.item_id,
+                               "from": self.takeoff.start, "to": self.takeoff.end})
+            actions.append({"kind": self.landing.kind, "item_id": self.landing.item_id,
+                            "from": self.landing.start, "to": self.landing.end})
         return {"moving_blocks": len(self.paths), "stationary_actions": len(self.entries) - len(self.paths),
                 "actions": actions}
 
@@ -84,6 +109,11 @@ class MixedGuidance(Guidance):
         self.capture_pending = False
         self.stop_speed = self.speed
         self.mixed_diagnostics = {}
+        self.motors_armed = self.plan.takeoff is None
+        self.landing_started = False
+        self.terminal_context = None
+        if self.plan.takeoff:
+            self.phase = "grounded_preparation"
 
     def deadline(self):
         return 160 + 3 * self.plan.length / self.speed + len(self.plan.entries)*ACTION_TIMEOUT + sum(
@@ -136,9 +166,27 @@ class MixedGuidance(Guidance):
         self.record("block_completed", block=self.block)
         return super().reached_endpoint()
 
+    def prepare_heading(self, now):
+        self.phase = "heading_prepare"
+        self.action_since = now
+        self.settled_since = None
+        entry = self.plan.entries[self.index]
+        tangent = entry.evaluate(0).tangent
+        self.next_heading = atan2(tangent[1], tangent[0]) if self.tangent_heading else self.heading
+        self.heading = self.next_heading
+        self.heading_sample = entry.evaluate(0)
+        self.record("heading_prepare_started", heading_rad=self.heading)
+
     def next_entry(self, now):
         self.index += 1
         if self.index == len(self.plan.entries):
+            if self.plan.landing:
+                self.phase = "vertical_land"
+                self.landing_started = True
+                self.action_since = now
+                self.settled_since = None
+                self.record("landing_started", item=self.plan.landing.item_id)
+                return
             self.brake("complete", "final stationary action completed")
             # Stationary action already passed the stricter position/speed dwell.
             self.phase = "hold"
@@ -147,14 +195,7 @@ class MixedGuidance(Guidance):
         if isinstance(entry, Boundary):
             self.begin_stationary(now)
             return
-        self.phase = "heading_prepare"
-        self.action_since = now
-        self.settled_since = None
-        tangent = entry.evaluate(0).tangent
-        self.next_heading = atan2(tangent[1], tangent[0]) if self.tangent_heading else self.heading
-        self.heading = self.next_heading
-        self.heading_sample = entry.evaluate(0)
-        self.record("heading_prepare_started", heading_rad=self.heading)
+        self.prepare_heading(now)
 
     def resume(self, time):
         prior_command = self.command
@@ -236,9 +277,96 @@ class MixedGuidance(Guidance):
                     self.heading = atan2(tangent[1], tangent[0])
                 self.begin_stationary(obs.time)
 
+    def vertical_tick(self, obs, cancel):
+        time = obs.time
+        self.events = []
+        if self.action_since is None:
+            self.action_since = time
+        landing = self.landing_started
+        action = self.plan.landing if landing else self.plan.takeoff
+        target = action.end
+        grounded = (obs.ground_contact and dist(obs.position[:2], self.plan.site.pad_xy_m) <= PAD_RADIUS_M
+                    and abs(obs.position[2] - self.plan.site.touchdown_z_m) <= CONTACT_HEIGHT_TOLERANCE
+                    and hypot(*obs.velocity) <= 0.12)
+        if cancel and self.status is None:
+            self.terminal_context = self.phase
+            if self.phase == "vertical_takeoff":
+                self.altitude = obs.position[2]
+                return super().tick(obs, cancel=True)
+            self.status, self.cause = "cancelled", "operator request"
+            self.events.append("cancelled")
+            if not landing:
+                self.phase = "hold"
+        self.observe(obs)
+        climb = 0.0
+        desired = (0.0, 0.0)
+        heading_error, _, _, yaw_rate = heading_command(self.heading, obs.attitude[2])
+        if self.phase != "hold" and time - self.action_since > VERTICAL_TIMEOUT_S:
+            self.terminal_context = self.phase
+            if self.status is None:
+                self.status, self.cause = "failed", f"{action.item_id}: {self.phase} timeout"
+                self.events.append("failed")
+            else:
+                self.cause += "; grounded confirmation timed out"
+            self.phase = "hold"
+        elif self.phase == "grounded_preparation" and self.settled(time, grounded, SETTLE_SECONDS):
+            self.record("grounded_ready", item=action.item_id)
+            self.motors_armed = True
+            self.phase = "vertical_takeoff"
+            self.action_since = time
+            self.settled_since = None
+            self.record("takeoff_started", item=action.item_id)
+        elif self.phase == "vertical_takeoff":
+            error_z = target[2] - obs.position[2]
+            climb = clamp(ALTITUDE_GAIN * error_z, CLIMB_LIMIT)
+            desired = limit_vector(tuple(0.6 * (p - q) for p, q in zip(target[:2], obs.position[:2])), 1.2)
+            settled = (abs(error_z) < .75 and abs(obs.velocity[2]) < .4
+                       and abs(heading_error) < radians(3) and dist(target[:2], obs.position[:2]) < .45
+                       and hypot(*obs.velocity[:2]) < .5)
+            if self.settled(time, settled, SETTLE_SECONDS):
+                self.record("takeoff_completed", item=action.item_id)
+                self.events.append("altitude_acquired")
+                if isinstance(self.plan.entries[0], Boundary):
+                    self.begin_stationary(time)
+                else:
+                    self.prepare_heading(time)
+                    self.boundary = Boundary(action.item_id, action.source_path, "stop", target)
+        elif self.phase == "vertical_land":
+            if obs.position[2] <= self.plan.site.touchdown_z_m + .2:
+                self.motors_armed = False
+                self.phase = "touchdown_settling"
+                self.settled_since = None
+                self.record("landing_motor_cutoff", item=action.item_id)
+            else:
+                climb = -1.0
+                desired = limit_vector(tuple(0.6 * (p - q) for p, q in zip(target[:2], obs.position[:2])), 1.2)
+        elif self.phase == "touchdown_settling" and self.settled(time, grounded, SETTLE_SECONDS):
+            self.record("grounded_confirmed", item=action.item_id)
+            self.record("landing_completed", item=action.item_id)
+            self.terminal_context = self.terminal_context or "landed"
+            if self.status is None:
+                self.status, self.cause = "complete", "verified grounded landing"
+                self.events.append("mission_completed")
+            self.phase = "landed"
+        change = limit_vector(tuple(a - b for a, b in zip(desired, self.command)),
+                              self.reference_slew * self.dt)
+        self.command = tuple(a + b for a, b in zip(self.command, change))
+        return self.command, climb, yaw_rate, self.entry, None
+
     def tick(self, obs, cancel=False):
         self.mixed_events = []
-        result = super().tick(obs, cancel)
+        vertical = self.phase in ("grounded_preparation", "vertical_takeoff", "vertical_land", "touchdown_settling")
+        if cancel and self.plan.takeoff and self.terminal_context is None:
+            self.terminal_context = self.phase
+        result = self.vertical_tick(obs, cancel) if vertical else super().tick(obs, cancel)
+        if vertical:
+            self.mixed_diagnostics = {
+                "block": self.block, "item_id": (self.plan.landing if self.landing_started else self.plan.takeoff).item_id,
+                "cumulative_progress_m": self.distance_done + self.progress,
+                "events": self.mixed_events, "ground_contact": obs.ground_contact,
+                "motors_armed": self.motors_armed,
+            }
+            return result
         target = self.boundary.position if self.boundary else None
         self.mixed_diagnostics = {
             "block": self.block, "action_index": self.stationary_index,

@@ -1,0 +1,5 @@
+/**:
+  ros__parameters:
+    # NAM-QA-A1c C2: tighter tilt-rate gate after C1 left brake-interval errors.
+    Landmark_init_min_velocity_mps: 0.0
+    Landmark_init_max_tilt_rate_radps: 0.03

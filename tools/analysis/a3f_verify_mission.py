@@ -7,8 +7,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-PLAN = ROOT / "control_plan_a3f_rect380_revisit40.txt"
-ORIG = ROOT / "control_plan_a3d0_rect380.txt"
+PLAN = ROOT / "config/missions/legacy/control_plan_a3f_rect380_revisit40.txt"
+ORIG = ROOT / "config/missions/legacy/control_plan_a3d0_rect380.txt"
 SPAWN = (-190.0, -190.0, 15.75)
 
 

@@ -55,6 +55,7 @@ def write_effective_localslam_yaml(
     mono_cam_frame_period: Optional[float],
     extrinsics: Optional[Dict[str, float]] = None,
     overlay_path: Optional[Path] = None,
+    parameter_overrides: Optional[Dict[str, Any]] = None,
 ) -> Path:
     params = unwrap_estimator_parameters(load_localslam_params(base_path))
     params = apply_localslam_overlay(params, overlay_path)
@@ -67,6 +68,8 @@ def write_effective_localslam_yaml(
         for k, v in extrinsics.items():
             params[k] = v
 
+    if parameter_overrides:
+        params.update(parameter_overrides)
     out_doc = _wrap_localslam_params(params)
 
     out_path.parent.mkdir(parents=True, exist_ok=True)

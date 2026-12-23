@@ -15,7 +15,7 @@ from webot_package.fixed_wing_model import Config
 
 ROOT = WORLD_ROOT.parents[2]
 EXAMPLES = ROOT / "docs/contracts/examples"
-EVIDENCE = ROOT / "docs/vslam-mission-a3b"
+EVIDENCE = ROOT / "docs/fixtures/vslam-mission-a3b"
 WORLD = WORLD_ROOT / "earth_aerial.wbt"
 PROFILE = EXAMPLES / "fw-forward.profile.json"
 RECTANGLE = EXAMPLES / "earth-rectangle.mission.json"

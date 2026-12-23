@@ -13,7 +13,7 @@ from struct import iter_unpack, pack, unpack
 from tempfile import TemporaryFile
 
 from .mission_contract import load_mission
-from .mission_geometry import Boundary, compile_mission
+from .mission_geometry import Boundary, VerticalAction, compile_mission
 from .mission_result_adapters import DIAGNOSTICS, EVENTS, native_events, number, sample, select_adapter
 
 VERSION = 1
@@ -161,7 +161,7 @@ def geometry(path):
     compiled = compile_mission(load_mission(path))
     entries = []
     for entry in compiled.entries:
-        if isinstance(entry, Boundary):
+        if isinstance(entry, (Boundary, VerticalAction)):
             entries.append({"kind": entry.kind, **asdict(entry)})
         else:
             entries.append({"kind": "moving_block", "length_m": entry.length,
@@ -286,7 +286,9 @@ def terminal_info(native, manifest, quality, last, committed, active, completed,
             "last_committed_progress_m": committed["committed_m"] if committed else None,
             "last_committed_progression": committed,
             "last_completed_action": completed, "active_action": active, "first_fault": fault,
-            "native_last_valid_tick": row.get("last_valid_tick")}
+            "native_last_valid_tick": row.get("last_valid_tick"),
+            **({key: row.get(key) for key in ("flight_phase", "terminal_context", "motors_armed")}
+               if "flight_phase" in row else {})}
 
 
 def normalize(log, *, manifest=None, mission=None, output=None, window=None):

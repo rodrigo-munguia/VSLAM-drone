@@ -116,7 +116,7 @@ def charts(out, name, rows, cruise):
     active = cruise[::max(1, len(cruise)//1150)]
     decimated = rows[::max(1, len(rows)//1150)]
     series = lambda label, group, field: (label, [(r["state_time"], field(r)) for r in group])
-    fixture = Path(__file__).resolve().parents[2] / "docs/vslam-mission-a4a"
+    fixture = Path(__file__).resolve().parents[2] / "docs/fixtures/vslam-mission-a4a"
     mission = load_mission(fixture / f"{name.removesuffix('-u')}.mission.json")
     authored = compile_mission(mission).paths[0]
     plot(out / f"{name}-trajectory.svg", f"{name} · authored geometry and physical Webots", [

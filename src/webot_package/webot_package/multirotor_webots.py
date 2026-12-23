@@ -24,6 +24,7 @@ from .multirotor_guidance import (
     prepare, validate_reference_slew,
 )
 from .multirotor_mixed import MixedGuidance, MixedPlan
+from .multirotor_site import EARTH_SITE, WORLDS, resolve_site
 from .webot_robot_driver import (
     G_ACCEL, K_VEL_P, MavicDriver, enu_accel_to_body,
 )
@@ -32,7 +33,7 @@ PROJECT = Path(__file__).resolve().parents[1]
 DT = 0.008
 EXIT = {"complete": 0, "failed": 1, "cancelled": 130}
 # Close chase view along a fixed world-space direction.
-DEFAULT_ENVIRONMENT = PROJECT / "worlds" / "earth_aerial.wbt"
+DEFAULT_ENVIRONMENT = WORLDS / EARTH_SITE.world
 CAMERA_OFFSET = (-0.8, -1.3, 0.65)
 CAMERA_ORIENTATION = "-0.188243899 0.336874584 0.922539836 1.089220604"
 
@@ -42,13 +43,13 @@ def write(log, row):
 
 
 def load(directory, authority=HorizontalAuthority(), experimental_speed=False, experimental_headroom=False,
-         *, velocity_heading=False):
+         *, velocity_heading=False, site=EARTH_SITE):
     mission = load_mission(directory / "mission.json")
     profile = load_profile(directory / "profile.json")
     return prepare(mission, profile, accel_limit=authority.accel_mps2,
                    tilt_limit=authority.tilt_rad, gravity=G_ACCEL,
                    experimental_speed=experimental_speed, experimental_headroom=experimental_headroom,
-                   tangent_heading=velocity_heading, mixed_actions=velocity_heading), profile
+                   tangent_heading=velocity_heading, mixed_actions=velocity_heading, site=site), profile
 
 
 class TickReference:
@@ -62,9 +63,15 @@ class TickReference:
         self.previous = None
         self.failure = None
         self.braking_since = None
+        self.flight_driver = None
+        self.aircraft_node = None
 
     def finish(self, time, status, cause):
         terminal = {"record": "terminal", "time": time, "status": status, "cause": cause}
+        if self.flight_driver is not None:
+            terminal.update(flight_phase=self.guidance.phase,
+                            terminal_context=self.guidance.terminal_context or self.guidance.phase,
+                            motors_armed=self.guidance.motors_armed)
         write(self.log, terminal)
         self.log.flush()
         result = self.directory / "result.tmp"
@@ -81,7 +88,11 @@ class TickReference:
         directory = self.directory
         tick = round(time / DT)
         command = Twist()
-        nav = Observation(time, position, velocity, attitude, yaw_rate)
+        contact = self.aircraft_node is not None and any(
+            abs(point.getPoint()[2] - self.guidance.plan.site.pad_surface_z_m) <= .03
+            for point in self.aircraft_node.getContactPoints(True)
+        )
+        nav = Observation(time, position, velocity, attitude, yaw_rate, contact)
         if (directory / "result").exists():
             return command
         if self.previous is None or tick % 16 == 0:
@@ -121,6 +132,10 @@ class TickReference:
         command.angular.z = yaw
         law = self.guidance
         phase = law.phase
+        if self.flight_driver is not None:
+            self.flight_driver.set_native_flight_state(
+                law.motors_armed, law.plan.site.touchdown_z_m if law.landing_started else None
+            )
         write(self.log, {
             "record": "tick", "tick": tick, "state_time": time, "guidance_time": time,
             "generation_time": time, "application_time": time, "webots_time": time,
@@ -151,9 +166,9 @@ class TickReference:
             }
         if law.status is not None and self.braking_since is None:
             self.braking_since = time
-        if phase == "hold":
+        if phase in ("hold", "landed"):
             self.finish(time, law.status, law.cause)
-        elif self.braking_since is not None and time - self.braking_since > 14:
+        elif (self.flight_driver is None or phase == "braking") and self.braking_since is not None and time - self.braking_since > 14:
             self.finish(time, "failed", f"{law.cause}; braking did not settle")
         return command
 
@@ -210,8 +225,10 @@ def run_controller(robot):
     authority = HorizontalAuthority(**spec.get("horizontal_authority", {}))
     headroom = spec.get("experimental_headroom", False)
     unified = spec.get("executor") == "unified"
+    _, site = resolve_site(spec["environment"])
     path, profile = load(directory, authority, spec.get("experimental_speed", False), headroom,
-                         velocity_heading=not unified)
+                         velocity_heading=not unified, site=site)
+    full_flight = isinstance(path, MixedPlan) and path.takeoff is not None
     driver = MavicDriver()
     with Path(spec["log"]).open("a", encoding="utf-8") as log:
         altitude_sink = None
@@ -235,7 +252,9 @@ def run_controller(robot):
                     write(log, {"record": "authority", "time": source.previous, **values})
         driver.init(SimpleNamespace(robot=robot), {}, tick_reference=source,
                     native_unified=unified, authority_sink=sink, horizontal_authority=authority,
-                    altitude_sink=altitude_sink)
+                    altitude_sink=altitude_sink, native_full_flight=full_flight)
+        if full_flight:
+            source.flight_driver, source.aircraft_node = driver, robot.getSelf()
         if spec.get("payload"):
             try:
                 run_attached(robot, driver, directory, spec)
@@ -281,16 +300,7 @@ def run_monitor(robot):
             return
 
 
-def resolve_environment(selection):
-    path = Path(selection)
-    if not path.is_absolute() and path.name == selection:
-        path = DEFAULT_ENVIRONMENT.parent / path
-    if not path.is_absolute() or path.resolve() != DEFAULT_ENVIRONMENT.resolve():
-        raise ValueError("native multirotor currently supports only the audited earth_aerial.wbt")
-    return path.resolve()
-
-
-def stage(directory, capture=False, *, source=DEFAULT_ENVIRONMENT, payload=None):
+def stage(directory, capture=False, *, source=DEFAULT_ENVIRONMENT, payload=None, supervisor=False):
     world = source.read_text()
     world, count = re.subn(r'controller "<extern>"', 'controller "mc_a4a"', world)
     if count != 1:
@@ -300,6 +310,8 @@ def stage(directory, capture=False, *, source=DEFAULT_ENVIRONMENT, payload=None)
                                   f"  supervisor TRUE\n  bodySlot [\n{payload}\n  ]\n", world)
         if inserted != 1:
             raise ValueError("expected one physical Mavic attachment boundary")
+    if supervisor and payload is None:
+        world = world.replace("Mavic2Pro {\n", "Mavic2Pro {\n  supervisor TRUE\n", 1)
     if capture:
         world = world.replace("\nMavic2Pro {", "\nDEF A4A_MAVIC Mavic2Pro {")
         world = re.sub(r"^Viewpoint \{.*?^}",
@@ -317,7 +329,7 @@ def stage(directory, capture=False, *, source=DEFAULT_ENVIRONMENT, payload=None)
     return staged, sha256(source.read_bytes()).hexdigest()
 
 
-def main(argv=None, *, on_preflight=None, dry_run=False):
+def main(argv=None, *, on_preflight=None, on_terminal=None, dry_run=False):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mission", type=Path, required=True)
     parser.add_argument("--profile", type=Path, required=True)
@@ -369,7 +381,9 @@ def main(argv=None, *, on_preflight=None, dry_run=False):
         slew = args.max_reference_slew_mps2
         if slew is not None:
             validate_reference_slew(slew)
-        environment = resolve_environment(args.environment)
+        environment, site = resolve_site(args.environment)
+        if args.executor != "velocity" and site != EARTH_SITE:
+            raise ValueError("the timed unified-reference executor supports only earth-aerial")
         authority = HorizontalAuthority(args.max_tilt_deg, args.max_horizontal_accel)
         with TemporaryDirectory(prefix="webots-mc-a4a-") as temporary:
             directory = Path(temporary)
@@ -379,15 +393,18 @@ def main(argv=None, *, on_preflight=None, dry_run=False):
                 (directory / f"{name}.json").write_bytes(content)
                 hashes[name] = sha256(content).hexdigest()
             path, profile = load(directory, authority, args.experimental_speed, args.experimental_headroom,
-                                 velocity_heading=args.executor == "velocity")
+                                 velocity_heading=args.executor == "velocity", site=site)
             if args.tangent_yaw_feedforward and profile.heading.type != "path_tangent":
                 raise ValueError("--tangent-yaw-feedforward requires a path_tangent velocity profile")
             if args.executor == "unified":
                 Schedule(path, profile.speed.target_mps)
             payload, scene = stage_payload(args, directory) if args.payload is not None else ({}, None)
-            world, world_hash = stage(directory, capture=bool(args.capture_at), source=environment, payload=scene)
+            full_flight = isinstance(path, MixedPlan) and path.takeoff is not None
+            world, world_hash = stage(directory, capture=bool(args.capture_at), source=environment,
+                                      payload=scene, supervisor=full_flight)
             metadata = {"record": "metadata", "hashes": hashes, "length": path.length,
                                "profile": asdict(profile), "world_sha256": world_hash,
+                               "registered_site": asdict(site),
                                **({"mixed_mission": path.metadata()} if isinstance(path, MixedPlan) else {}),
                                "dt": DT, "mode": args.mode, "fault": args.inject_fault, "executor": args.executor,
                                "horizontal_authority": asdict(authority),
@@ -416,6 +433,7 @@ def main(argv=None, *, on_preflight=None, dry_run=False):
             if payload.get("sensors", {}).get("image_directory"):
                 Path(payload["sensors"]["image_directory"]).mkdir()
             spec = {**payload, "log": str(log), "fault": args.inject_fault,
+                    "environment": str(environment),
                     "executor": args.executor, "authority": args.authority,
                     "altitude_diagnostics": args.altitude_diagnostics,
                     "horizontal_authority": asdict(authority), "experimental_speed": args.experimental_speed,
@@ -429,7 +447,7 @@ def main(argv=None, *, on_preflight=None, dry_run=False):
                 write(stream, metadata)
             env = dict(os.environ, MC_A4A_DIR=temporary, WEBOT_DRIVER_LOG_DIR=temporary,
                        PYTHONDONTWRITEBYTECODE="1")
-            if payload:
+            if payload or full_flight:
                 env["MC_SLAM_PAYLOAD"] = "1"
             else:
                 env.pop("MC_SLAM_PAYLOAD", None)
@@ -451,11 +469,15 @@ def main(argv=None, *, on_preflight=None, dry_run=False):
                 terminal = {"record": "terminal", "status": "failed", "cause": f"Webots exited ({status})"}
                 with log.open("a", encoding="utf-8") as stream:
                     write(stream, terminal)
+                if on_terminal is not None:
+                    on_terminal(terminal)
                 return 1
             terminal = json.loads((directory / "result").read_text())
             if terminal["cause"] == "native controller heartbeat expired":
                 with log.open("a", encoding="utf-8") as stream:
                     write(stream, terminal)
+            if on_terminal is not None:
+                on_terminal(terminal)
             return EXIT[terminal["status"]]
     except (TypeError, ValueError, OSError) as error:
         parser.error(str(error))

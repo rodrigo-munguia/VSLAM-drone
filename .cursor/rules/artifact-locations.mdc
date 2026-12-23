@@ -1,0 +1,26 @@
+---
+description: Keep generated outputs and launch/mission assets out of the repository root
+alwaysApply: true
+---
+
+# Artifact and structure locations
+
+## Generated outputs
+
+- Do not create new experiment, dataset, or runtime directories at the repository root (no `exp_*`, `.fw-*-data`, `.ls-*-data`, root `logs/`, or root `logfile_*.csv`).
+- Write generated experiment workspaces under `artifacts/experiments/`.
+- Write local datasets/recordings under `artifacts/datasets/` when not already inside a run directory.
+- Write runtime logs/CSVs under `artifacts/runtime/`.
+- Use `artifacts/tmp/` for short-lived scratch files.
+- Keep experimental evidence under `docs/evidence/` (gitignored).
+
+## Launch and missions
+
+- Integrated stack entry points belong under `launch/stacks/` (preferred: `webots_quad_laser.sh`).
+- Supporting repository-level launch definitions belong under `launch/components/`.
+- Historical integrated launchers belong under `launch/stacks/legacy/`.
+- Package-owned ROS 2 launch definitions remain inside their packages.
+- Maintained legacy control plans belong under `config/missions/legacy/`.
+- Do not create new `launch*.sh` or `control_plan*.txt` files in the repository root.
+- Keep reusable fixtures tracked under `docs/fixtures/`.
+- Explicit user-provided `--output-dir` / `--log` / `--control-plan` paths outside these trees remain allowed.

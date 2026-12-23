@@ -12,7 +12,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 REF = Path("/home/rmung/DEV/projects/uav_accelerator/ros2_ws/src/uav_slam/config/experiments/plans/zaca_benchmark_b1_rectangle_70m.yaml")
-PLAN = ROOT / "control_plan_zaca_b1_rectangle_70m.txt"
+PLAN = ROOT / "config/missions/legacy/control_plan_zaca_b1_rectangle_70m.txt"
 TERRAIN = ROOT / "src/webot_package/worlds/zaca/zaca_terrain.json"
 META = ROOT / "src/webot_package/worlds/zaca/world_generation_meta.json"
 

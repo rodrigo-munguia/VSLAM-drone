@@ -1,6 +1,6 @@
 # Proposed fixed-wing disturbance model V1
 
-The fixed-wing V1 input for constant horizontal mean wind is implemented in FW-A3b. The remaining disturbance and response equations describe future experiments. See the [decision record](../adr/fixed-wing-wind-and-turbulence.md) and [literature inventory](../vslam-fw-a3a/REFERENCES.md).
+The fixed-wing V1 input for constant horizontal mean wind is implemented in FW-A3b. The remaining disturbance and response equations describe future experiments. See the [decision record](../adr/fixed-wing-wind-and-turbulence.md) and [literature inventory](../evidence/vslam-fw-a3a/REFERENCES.md).
 
 ## Frames and state
 
@@ -48,7 +48,7 @@ A ground grade `dz/ds_g` requires `V sin γ+w_U=G(γ) dz/ds_g` in steady conditi
 
 ## Implemented A3b input
 
-Both fixed-wing mission launchers accept a named source resource or explicit JSON path through `--disturbance`. Accepted keys are exactly `version: 1`, a lower-case hyphenated `id`, and `mean_wind_enu_mps` with three finite numeric ENU components. The up component must be zero. Omission and explicit W0 preserve the calm native log. An explicit profile is recorded in the manifest even at zero. The accepted nonzero subset is fixed-wing, level geometry, below commanded airspeed, with the existing reserve verified across the directed arc and straight tangents. The geographical event cursor and air-relative model limits remain in force. [Implementation and runtime evidence](../vslam-fw-a3b/REPORT.md)
+Both fixed-wing mission launchers accept a named source resource or explicit JSON path through `--disturbance`. Accepted keys are exactly `version: 1`, a lower-case hyphenated `id`, and `mean_wind_enu_mps` with three finite numeric ENU components. The up component must be zero. Omission and explicit W0 preserve the calm native log. An explicit profile is recorded in the manifest even at zero. The accepted nonzero subset is fixed-wing, level geometry, below commanded airspeed, with the existing reserve verified across the directed arc and straight tangents. The geographical event cursor and air-relative model limits remain in force. [Implementation and runtime evidence](../evidence/vslam-fw-a3b/REPORT.md)
 
 ## Environmental field proposal
 
@@ -81,7 +81,7 @@ Direct advection is the FW-A3c ablation baseline. Its ground-velocity derivative
 
 ## Implemented A3c extension
 
-V1 named and custom files retain their original meanings. V2 adds a required unsigned 64-bit seed, a gust list, and a turbulence object with explicit enable switch, model name, axis standard deviations and correlation times. The mean remains horizontal. Fluctuating up velocity is supported. The native launchers accept a seed override and independent response selection. See the [execution guide](../guides/unified-mission-execution.md#fixed-wing-gusts-and-turbulence) and [A3c report](../vslam-fw-a3c/REPORT.md) for schemas, profiles and experiments.
+V1 named and custom files retain their original meanings. V2 adds a required unsigned 64-bit seed, a gust list, and a turbulence object with explicit enable switch, model name, axis standard deviations and correlation times. The mean remains horizontal. Fluctuating up velocity is supported. The native launchers accept a seed override and independent response selection. See the [execution guide](../guides/unified-mission-execution.md#fixed-wing-gusts-and-turbulence) and [A3c report](../evidence/vslam-fw-a3c/REPORT.md) for schemas, profiles and experiments.
 
 The A3c forcing uses an immutable 0.05 s grid, epoch zero, per-axis SHA-256 derived seeds, Python Random Gaussian draws, stationary Gaussian initialization and exact nodal transition coefficients. There is no ambient field evolution from querying the timeline. Fixed-wing stages evaluate that same timeline with linear interpolation. A retry has no random or filter state side effect. Precomputing the bounded mission horizon makes ordering and partial-step reads deterministic. A3c supports normal aircraft steps. The legacy calm/constant path retains its short-interval API.
 

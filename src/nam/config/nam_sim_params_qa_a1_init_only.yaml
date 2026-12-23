@@ -1,0 +1,65 @@
+/**:
+  ros__parameters:
+    # HISTORICAL (NAM-QA-A1): self-contained init-only profile used by A1–A2a
+    # reproduction scripts. Prefer nam_sim_params_qa_init_only.yaml for new work
+    # (inherits production NAM-QA-BASELINE thresholds from nam_params.yaml).
+    # Load after nam_sim_params.yaml.
+    Estimator_cycle_enable: true
+    Estimator_cycle_frequency_Hz: 50.0
+    Attitude_update_frequency_Hz: 50.0
+    Sigma_accel: 4.0
+    Sigma_alpha: 0.25
+    Lambda_v: 0.0
+    Lambda_omega: 0.0
+    Initialization_mode: 1
+    Velocity_aiding_enable: false
+    Camera_prior_mode: 0
+    Camera_prior_enable: true
+    Visual_frontend_enable: true
+    Feature_frontend_enable: true
+    Feature_map_aware_enable: true
+
+    # --- Initialization only (differs from A5) ---
+    Visual_correction_enable: false
+    Visual_update_mode: 0
+    Recovery_enable: false
+    OF_navigation_assist_enable: false
+    Diagnostic_image_enable: true
+
+    # --- Triangulation gates ---
+    Landmark_init_enable: true
+    Landmark_init_min_observations: 2
+    Landmark_init_min_baseline_m: 0.12
+    # Raw gate slightly below the filtered one.
+    Landmark_init_min_parallax_rad: 0.035
+    Landmark_init_max_reproj_px: 5.0
+    Landmark_init_max_attempts_per_frame: 8
+    Landmark_init_max_births_per_frame: 4
+    Camera_pose_history_max: 64
+
+    # --- Progressive filter ---
+    Landmark_init_progressive_enable: true
+    Landmark_init_min_valid_estimates: 3
+    Landmark_init_min_filter_span_s: 0.25
+    Landmark_init_parallax_tau_s: 0.35
+    Landmark_init_depth_tau_s: 0.35
+    Landmark_init_min_filtered_parallax_rad: 0.045
+    Landmark_init_max_rel_depth_deviation: 0.25
+    # Soften uncertainty admission so filtered parallax remains the primary gate
+    # (sig_d/rho with Sigma_init_depth=1 otherwise forces ~0.1 rad at 10 m).
+    Landmark_init_max_rel_depth_uncertainty: 5.0
+    # QA-A1b: B0 uses 0 (disabled); B1 overlay sets 1.0.
+    Landmark_init_min_velocity_mps: 0.0
+    Landmark_init_birth_log: ""
+
+    # --- Bounded map management (as A5) ---
+    # Keep Feature_max_mapped_tracks >= Max_landmarks when changing capacity.
+    Max_landmarks: 100
+    Feature_max_mapped_tracks: 100
+    Map_management_enable: true
+    Motion_priority_enable: true
+    Map_visibility_horizon_s: 0.4
+    Map_track_fail_tolerance: 8
+    Map_recent_observe_retain_s: 3.0
+    Map_max_replacements_per_frame: 4
+    Map_min_replacement_lifetime_s: 1.0

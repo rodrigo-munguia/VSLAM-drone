@@ -1,6 +1,0 @@
-{
-  "schema_version": 1,
-  "id": "fw-a6b0-cruise",
-  "frame": {"registration": "earth-aerial", "altitude": "world_up"},
-  "items": [{"id": "north", "type": "line", "from": [3, -395, 80], "to": [3, 395, 80]}]
-}

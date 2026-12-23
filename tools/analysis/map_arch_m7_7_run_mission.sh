@@ -20,8 +20,8 @@ if [[ ! -f "$PARAMS" ]]; then
   echo "error: params not found: $PARAMS" >&2
   exit 1
 fi
-if [[ ! -x "$ROOT/launch4.sh" ]]; then
-  echo "error: launch4.sh missing in $ROOT" >&2
+if [[ ! -x "$ROOT/launch/stacks/webots_quad_laser.sh" ]]; then
+  echo "error: launch/stacks/webots_quad_laser.sh missing in $ROOT" >&2
   exit 1
 fi
 if [[ ! -f "$ROOT/install/setup.bash" ]]; then
@@ -29,7 +29,7 @@ if [[ ! -f "$ROOT/install/setup.bash" ]]; then
   exit 1
 fi
 
-PLAN="$ROOT/control_plan_a3f_rect380_revisit40.txt"
+PLAN="$ROOT/config/missions/legacy/control_plan_a3f_rect380_revisit40.txt"
 WORLD="earth_aerial_a3d0_380_extended.wbt"
 EXCL_PX=10
 
@@ -74,7 +74,7 @@ GS_SO="$ROOT/install/globalslam/lib/libglobalslam_component.so"
 
 (
   cd "$ROOT"
-  ./launch4.sh --world "$WORLD" \
+  ./launch/stacks/webots_quad_laser.sh --world "$WORLD" \
     --params-file "$PARAMS" \
     --traj-v-max-xy 5.0 \
     --tracker-v-max-xy 5.5 \

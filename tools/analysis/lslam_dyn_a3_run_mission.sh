@@ -32,7 +32,7 @@ if [[ -n "${LSLAM_DYN_PLAN:-}" ]]; then
 elif [[ -n "$PLAN_ARG" ]]; then
   if [[ "$PLAN_ARG" = /* ]]; then PLAN="$PLAN_ARG"; else PLAN="$ROOT/$PLAN_ARG"; fi
 else
-  PLAN="$ROOT/control_plan_lslam_dyn_a3_rect100.txt"
+  PLAN="$ROOT/config/missions/legacy/control_plan_lslam_dyn_a3_rect100.txt"
 fi
 if [[ ! -f "$PLAN" ]]; then
   echo "error: plan not found: $PLAN" >&2
@@ -85,7 +85,7 @@ unset GSLAM_INIT_HYBRID_KF_Z_ABS || true
 
 (
   cd "$ROOT"
-  ./launch4.sh --world "$WORLD" \
+  ./launch/stacks/webots_quad_laser.sh --world "$WORLD" \
     --params-file "$PARAMS" \
     --traj-v-max-xy 5.0 \
     --tracker-v-max-xy 5.5 \

@@ -6,7 +6,7 @@
 **Predecessors:** LSLAM-TIME-A1 … TIME-D1, TIME-E1
 **Revisions:** TIME-D2 — gap reject without clamp; retire leftover timing keys; TIME-D1 promoted timestamp-driven UAV cycle and retired wall-clock prediction; **TIME-E1a** — delayed estimation horizon, bounded per-modality retention, latest-eligible cycle selection (supersedes incompatible E1 recommendations; see §21)
 
-Production configuration and execution summary: [`docs/localslam_timing.md`](../localslam_timing.md).  
+Production configuration and execution summary: [`docs/contracts/localslam_timing.md`](../contracts/localslam_timing.md).  
 Evidence: B3e.2c, C1a, C1b, C3 (no rewrite of historical reports).
 
 **TIME-C3 limitation:** Global mapping and visual loop closure ran with

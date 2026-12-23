@@ -12,6 +12,19 @@ def repo_root() -> Path:
     return here.parents[3]
 
 
+def artifacts_root() -> Path:
+    """Ignored canonical tree for experiments, datasets, runtime logs, and tmp."""
+    return repo_root() / "artifacts"
+
+
+def ensure_artifact_dirs() -> Path:
+    """Create artifacts/{experiments,datasets,runtime,tmp} if missing."""
+    root = artifacts_root()
+    for name in ("experiments", "datasets", "runtime", "tmp"):
+        (root / name).mkdir(parents=True, exist_ok=True)
+    return root
+
+
 def resolve_config_path(path: str, config_dir: Path) -> Path:
     p = Path(path)
     if p.is_absolute():

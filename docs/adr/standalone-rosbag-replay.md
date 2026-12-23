@@ -37,7 +37,7 @@ Slower playback is an operational mitigation for **computational** measurement l
 
 The production component consumes ROS messages on migrated subscriptions (`Sensor_input_mode: standard`). The replay tool **remaps** bag topics to the same names used by `localslam.launch.py` (e.g. `/EKFslam/image`). No changes to estimator internals are required for A2.
 
-Acquisition timestamps for estimation come from message **`header.stamp`** (standard callbacks in `sensors_callbacks.cpp` / `sensor_conversions.cpp`). The worker’s **cycle end** follows **logical ROS time** when active ([`docs/localslam_timing.md`](../localslam_timing.md)). Bag playback must therefore publish `/clock` consistent with recorded message stamps when `use_sim_time` is true.
+Acquisition timestamps for estimation come from message **`header.stamp`** (standard callbacks in `sensors_callbacks.cpp` / `sensor_conversions.cpp`). The worker’s **cycle end** follows **logical ROS time** when active ([`docs/contracts/localslam_timing.md`](../contracts/localslam_timing.md)). Bag playback must therefore publish `/clock` consistent with recorded message stamps when `use_sim_time` is true.
 
 ### 2.3 Tool ownership boundaries
 
@@ -140,6 +140,6 @@ REPLAY-A1’s emphasis on a non–`ros2 bag` deterministic path remains a **futu
 ## 11. Related documents
 
 - [`docs/contracts/rosbag-dataset-contract.md`](../contracts/rosbag-dataset-contract.md)
-- [`docs/localslam_timing.md`](../localslam_timing.md)
+- [`docs/contracts/localslam_timing.md`](../contracts/localslam_timing.md)
 - [`docs/adr/localslam-timestamp-driven-estimator.md`](localslam-timestamp-driven-estimator.md)
 - [`docs/evidence/vslam_tools_replay_a2/REPORT.md`](../evidence/vslam_tools_replay_a2/REPORT.md)

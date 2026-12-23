@@ -10,7 +10,7 @@ Log-only reading accepts recognized mission telemetry. Pre-A6a multirotor metada
 
 ## State and time
 
-All positions are local-world `earth-aerial` ENU metres at the recorded world-up altitude datum. Velocity is world ENU m/s. State rows carry native record kind, native line number, native tick when present, and the original simulation time in seconds. `relative_time_s` subtracts the first retained state time. Fixed wing may start at zero and multirotor may start on the first nonzero physics boundary. Administrative time never enters flight-duration calculations.
+Positions are local-world ENU metres in the recorded registration and world-up altitude datum. Earth and Zaca use separate registrations. Velocity is world ENU m/s. State rows carry native record kind, native line number, native tick when present, and the original simulation time in seconds. `relative_time_s` subtracts the first retained state time. Fixed wing may start at zero and multirotor may start on the first nonzero physics boundary. Administrative time never enters flight-duration calculations.
 
 Multirotor GPS and IMU state are physical simulator observations at the existing pre-command sampling boundary. Multirotor orientation is a reconstruction from logged Webots roll, pitch and yaw, using active body FLU to ENU rotation `Rz(yaw) Ry(pitch) Rx(roll)`. The adapter preserves the source Euler angles in radians as well as the normalized `[x,y,z,w]` quaternion. Fixed-wing primary position and orientation are committed Supervisor read-back. The quaternion comes from the native row-major body FLU to ENU matrix. Velocity, body heading and airspeed come from the synchronized kinematic model. The row includes model position and model/pose alignment diagnostics. Quaternion sign does not change rotation. Fixed-wing wind-axis bank and multirotor body gyro Z retain their native semantics. Gyro components are radians per second in body axes and do not imply Euler derivatives. Aircraft orientation provides no payload transform.
 
@@ -33,11 +33,13 @@ Progress distinguishes bounded actual projection from committed native distance.
 | Common phase | Native evidence |
 |---|---|
 | `initialization` | Multirotor `initial_hold` or `takeoff` |
+| `grounded_preparation`, `vertical_ascent` | Full-flight pad verification and authored ascent |
+| `landing_descent`, `grounded_settling` | Full-flight descent and post-cutoff contact confirmation |
 | `entry_acquisition` | Multirotor `acquire` or fixed-wing active cursor with acquisition false |
 | `acceleration`, `moving_tracking` | Multirotor `accelerate` and `tracking`; acquired active fixed-wing cursor maps to tracking |
 | `stop_approach`, `stationary_settling`, `stationary_hold`, `heading_preparation` | Multirotor `approach`, `settling`, `hover`, `heading_prepare` |
 | `braking`, `terminal_hold` | Native `braking`, `abort_braking` or `fault_braking`; `hold` or `terminal_hold` |
-| `terminal`, `unknown` | Fixed-wing terminal cursor; unrecognized phase or missing committed guidance |
+| `terminal`, `unknown` | Fixed-wing terminal cursor or verified multirotor landed state. Unknown indicates unrecognized phase or missing committed guidance. |
 
 Intervals are bounded by observed sample timestamps. They are half-open when the next adjacent sample establishes a transition. The final sample or a gap ends the previous supported interval at its last observed time, without an extrapolated tail. Source line, native phase, block, source item and evidence accompany lifecycle intervals. Candidate intervals expose acquisition, moving tracking, authored stationary observation, mixed execution after acquisition, terminal braking/hold, and the complete observed trajectory extent. The complete extent can contain gaps, while supported phase intervals split at gaps. Candidate intervals do not represent estimator readiness, initialization or an estimator-specific exclusion policy.
 

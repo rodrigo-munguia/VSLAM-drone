@@ -11,7 +11,7 @@ mkdir -p "$OUT"
 STOP_FILE="/tmp/lslam_compute_a2_recorder_stop"
 rm -f "$STOP_FILE"
 
-PLAN="$ROOT/control_plan_lslam_dyn_a3_rect100.txt"
+PLAN="$ROOT/config/missions/legacy/control_plan_lslam_dyn_a3_rect100.txt"
 WORLD="${LSLAM_COMPUTE_A2_WORLD:-earth_aerial_a3d0_380_extended.wbt}"
 VIEWER="${LSLAM_COMPUTE_A2_VIEWER:-none}"
 PARAMS="${LSLAM_COMPUTE_A2_PARAMS:-$ROOT/config/quad_params_no_velocity_tfa300l.yaml}"
@@ -76,7 +76,7 @@ echo "proc_clock_hz=${PROC_CLOCK}" >> "$OUT/run_meta.txt"
 
 (
   cd "$ROOT"
-  ./launch4.sh --world "$WORLD" \
+  ./launch/stacks/webots_quad_laser.sh --world "$WORLD" \
     --params-file "$PARAMS" \
     --viewer "$VIEWER" \
     --no-keyboard \

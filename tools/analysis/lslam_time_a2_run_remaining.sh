@@ -31,9 +31,9 @@ run() {
 }
 
 # Minimal required matrix only (see docs/evidence/lslam_time_a2/EXPERIMENT_MATRIX.md).
-run a2-01-hover control_plan_lslam_time_a2_hover.txt none 0 1
-run a2-02-straight control_plan_a3d0_speed_smoke.txt none 0 1
-run a2-03-rect-r1 control_plan_lslam_dyn_a3_rect100.txt none 1 1
+run a2-01-hover config/missions/legacy/control_plan_lslam_time_a2_hover.txt none 0 1
+run a2-02-straight config/missions/legacy/control_plan_a3d0_speed_smoke.txt none 0 1
+run a2-03-rect-r1 config/missions/legacy/control_plan_lslam_dyn_a3_rect100.txt none 1 1
 
 python3 "$ROOT/tools/analysis/lslam_time_a2_aggregate.py" \
   --raw-root "$EVID/raw" --map "$EVID/run_experiment_map.csv" --out "$EVID/BASELINE_METRICS.csv"

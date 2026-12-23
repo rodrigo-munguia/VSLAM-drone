@@ -1,9 +1,0 @@
-# A4d pre-implementation reference audit
-
-The V1 profile distinguishes `speed.target_mps` and `speed.max_mps`. The native velocity executor already treats the latter as the combined internal ENU reference-vector limit. A4c preflight allows target/max of 4/4.5 m/s by default and 5/5.5 m/s under `--experimental-speed`. The unified cascade separately caps its internal horizontal velocity demand at 5.5 m/s.
-
-`multirotor_guidance.Guidance.tick` looks ahead by 0.45 times the requested speed in metres, adds the trim to tangent speed, and adds signed normal correction with gain 0.8/s and 1.2 m/s cap. During tracking, the trim integrates measured scalar ground-speed error at gain 0.6/s, with direct clamping to [0, max−target]. This bounds the stored integrator state. It has no vector-saturation back-calculation. Lateral correction can cause vector clipping before the scalar trim reaches its bound. The command is norm-limited and slewed by 0.85 m/s², maintaining a bounded magnitude. Before A4d the trim was inactive after braking began, though the last numerical state could remain stored.
-
-`multirotor_webots.TickReference` rotates ENU demand into the measured body frame. The Mavic driver uses the command magnitude as supplied and has no further velocity clamp in native velocity mode. It applies body velocity P with gain 2.5/s, vector acceleration clamp, yaw rotation and the common combined attitude limit. E3's existing horizontal acceleration and tilt limits are 4.5 m/s² and 25°. No driver, controller gain, acceleration, or thrust-mapping change is needed.
-
-At H0 the scalar trim limit is 0.5 m/s, below the approximately 1.39 m/s hypothesized need. H2 allows up to 1.5 m/s and H3 up to 2.0 m/s. A4d will preserve the existing integration and clamp, make the extended profile reference range explicit to the native velocity executor only, log the scalar and vector clamp activity, clear trim at braking entry, and guard measured speed independently.

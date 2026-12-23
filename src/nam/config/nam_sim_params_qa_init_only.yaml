@@ -1,0 +1,34 @@
+/**:
+  ros__parameters:
+    # NAM-QA initialization-only overlay (post NAM-QA-BASELINE).
+    # Inherits the accepted production initialization baseline from nam_params.yaml
+    # (progressive filter, tilt 0.03, corner ratio 0.08, epipolar 0.035).
+    # Load order (later wins): nam_params.yaml → nam_sim_params.yaml → this file.
+    # Does NOT restate progressive / correspondence thresholds.
+    #
+    # Temporary QA isolation for association / init-quality experiments:
+    Visual_correction_enable: false
+    Visual_update_mode: 0          # MappingOnly preserved; corrections off above
+    Recovery_enable: false
+    OF_navigation_assist_enable: false
+    Diagnostic_image_enable: true
+
+    # Enable the mapping front end for init-only runs (production defaults are off).
+    Visual_frontend_enable: true
+    Feature_frontend_enable: true
+    Feature_map_aware_enable: true
+    Landmark_init_enable: true
+    Camera_prior_mode: 0
+    Camera_prior_enable: true
+
+    Max_landmarks: 100
+    Feature_max_mapped_tracks: 100
+    Map_management_enable: true
+    Motion_priority_enable: true
+    Map_visibility_horizon_s: 0.4
+    Map_track_fail_tolerance: 8
+    Map_recent_observe_retain_s: 3.0
+    Map_max_replacements_per_frame: 4
+    Map_min_replacement_lifetime_s: 1.0
+
+    Landmark_init_birth_log: ""

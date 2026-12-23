@@ -30,7 +30,7 @@ if ! rg -q "Enable_visual_loop_closure:[[:space:]]*true" "$PARAMS"; then
   exit 1
 fi
 
-PLAN="$ROOT/control_plan_a3f_rect380_revisit40.txt"
+PLAN="$ROOT/config/missions/legacy/control_plan_a3f_rect380_revisit40.txt"
 WORLD="earth_aerial_a3d0_380_extended.wbt"
 
 unset GSLAM_INIT_HYBRID_KF_Z_ABS || true
@@ -69,7 +69,7 @@ echo "LC-CONSISTENCY-A4.2 ${RUN_ID} exclusion=${EXCL_PX}px sync=ON out=${OUT}" |
 
 (
   cd "$ROOT"
-  ./launch4.sh --world "$WORLD" \
+  ./launch/stacks/webots_quad_laser.sh --world "$WORLD" \
     --params-file "$PARAMS" \
     --traj-v-max-xy 5.0 \
     --tracker-v-max-xy 5.5 \

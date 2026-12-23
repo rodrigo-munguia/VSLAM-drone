@@ -77,7 +77,7 @@ def _estimation_start_acq_s(cfg: ReplayConfig) -> Optional[float]:
         return None
 
 
-def build_plot_bridge_argv(cfg: ReplayConfig) -> List[str]:
+def build_plot_bridge_argv(cfg: ReplayConfig, *, gt_topic: str | None = None) -> List[str]:
     import sys
 
     image = cfg.streams["monocular_camera"].bag_topic
@@ -89,8 +89,9 @@ def build_plot_bridge_argv(cfg: ReplayConfig) -> List[str]:
         image,
     ]
     gt = cfg.streams.get("ground_truth_odom")
-    if gt and gt.bag_topic:
-        argv.extend(["--gt-odom-topic", gt.bag_topic])
+    gt_topic = gt_topic or (gt.bag_topic if gt else None)
+    if gt_topic:
+        argv.extend(["--gt-odom-topic", gt_topic])
     argv.extend(["--dest-frame", "odom"])
     t_start = _estimation_start_acq_s(cfg)
     if t_start is not None:

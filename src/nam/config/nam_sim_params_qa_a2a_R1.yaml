@@ -1,0 +1,11 @@
+/**:
+  ros__parameters:
+    # HISTORICAL NAM-QA-A2a R1: accepted correspondence gates.
+    # After NAM-QA-BASELINE these match nam_params.yaml production defaults;
+    # overlay retained for explicit experiment reproduction.
+    Landmark_init_min_velocity_mps: 0.0
+    Landmark_init_max_tilt_rate_radps: 0.03
+    Landmark_init_max_epipolar_sin: 0.035
+    Landmark_init_min_epipolar_baseline_m: 0.05
+    Landmark_init_max_pair_depth_rel: 0.0
+    OF_min_corner_ratio: 0.08

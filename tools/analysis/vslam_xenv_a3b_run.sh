@@ -8,7 +8,7 @@ mkdir -p "$OUT" "$EVID/screenshots"
 : > "$OUT/launch_mission.log"
 rm -f /tmp/vslam_xenv_a3b_recorder_stop
 
-PLAN="$ROOT/control_plan_zaca_b1_rectangle_70m.txt"
+PLAN="$ROOT/config/missions/legacy/control_plan_zaca_b1_rectangle_70m.txt"
 BASE="$ROOT/config/quad_params_no_velocity_tfa300l.yaml"
 OVERLAY="$ROOT/config/zaca_b1_mode1_overlay.yaml"
 PARAMS="$OUT/merged_params.yaml"
@@ -35,7 +35,7 @@ export WEBOTS_HOME="${WEBOTS_HOME:-/usr/local/webots}"
 
 (
   cd "$ROOT"
-  ./launch4.sh --world zaca/zaca_aerial.wbt \
+  ./launch/stacks/webots_quad_laser.sh --world zaca/zaca_aerial.wbt \
     --params-file "$PARAMS" \
     --viewer plot2 \
     --no-keyboard \

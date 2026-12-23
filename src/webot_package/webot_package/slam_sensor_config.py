@@ -30,8 +30,31 @@ def parse_imu(obj):
     return channels
 
 
+NAVIGATION_REFERENCES = ("payload_ahrs", "aircraft_body")
+
+
+def parse_navigation(obj, step_ms):
+    """Validate the optional common navigation measurement block."""
+    _keys(obj, ("enabled", "sampling_period_ms", "seed", "sigma_xy_m", "sigma_z_m"),
+          optional=("reference", "frame_id"))
+    period = obj["sampling_period_ms"]
+    if type(obj["enabled"]) is not bool or type(period) is not int or period <= 0 or period % step_ms:
+        raise ValueError(f"navigation requires a Boolean enable and positive period on the {step_ms} ms lattice")
+    if type(obj["seed"]) is not int or not 0 <= obj["seed"] < 2**64:
+        raise ValueError("navigation seed must be an unsigned 64-bit integer")
+    for key in ("sigma_xy_m", "sigma_z_m"):
+        if finite_scalar(obj[key], key) < 0:
+            raise ValueError("navigation sigmas must be nonnegative")
+    if obj.get("reference", "payload_ahrs") not in NAVIGATION_REFERENCES:
+        raise ValueError(f"navigation reference must be one of {', '.join(NAVIGATION_REFERENCES)}")
+    frame_id = obj.get("frame_id", "odom")
+    if type(frame_id) is not str or not frame_id.strip():
+        raise ValueError("navigation frame_id must be a non-empty string")
+    return obj
+
+
 def parse_sensors(obj, step_ms):
-    _keys(obj, ("version", "id", *STREAMS))
+    _keys(obj, ("version", "id", *STREAMS), optional=("navigation",))
     for name in STREAMS:
         stream = obj[name]
         extra = ("width", "height", "horizontal_fov_rad", "near_m", "far_m") if name == "camera" else ()
@@ -45,6 +68,8 @@ def parse_sensors(obj, step_ms):
             values = [finite_scalar(stream[k], k) for k in ("horizontal_fov_rad", "near_m", "far_m")]
             if not (0 < values[0] < 3.141592653589793 and 0 < values[1] < values[2]):
                 raise ValueError("invalid camera FOV or clipping planes")
+    if "navigation" in obj:
+        parse_navigation(obj["navigation"], step_ms)
     if not any(obj[name]["enabled"] for name in STREAMS):
         raise ValueError("sensor profile must enable at least one stream")
     return obj

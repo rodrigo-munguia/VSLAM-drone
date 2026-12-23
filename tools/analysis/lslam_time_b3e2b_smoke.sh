@@ -15,7 +15,7 @@ export LSLAM_TIME_DIAG_SUMMARY_PATH="$TIME_JSON"
 PARAMS="$ROOT/config/quad_params_no_velocity_tfa300l.yaml"
 OVERLAY="${LSLAM_TIME_B3E2B_OVERLAY:-$ROOT/config/lslam_time_b3e2b_meas_overlay.yaml}"
 MERGED="$OUT/params_merged.yaml"
-PLAN="${LSLAM_TIME_B3E2B_PLAN:-$ROOT/control_plan_lslam_time_a2_hover.txt}"
+PLAN="${LSLAM_TIME_B3E2B_PLAN:-$ROOT/config/missions/legacy/control_plan_lslam_time_a2_hover.txt}"
 WORLD="${LSLAM_TIME_B3E2B_WORLD:-earth_aerial_a3d0_380_extended.wbt}"
 WALL_TIMEOUT_S="${LSLAM_TIME_B3E2B_WALL_TIMEOUT_S:-150}"
 
@@ -44,7 +44,7 @@ set -u
 
 (
   cd "$ROOT"
-  timeout "${WALL_TIMEOUT_S}" ./launch4.sh --world "$WORLD" \
+  timeout "${WALL_TIMEOUT_S}" ./launch/stacks/webots_quad_laser.sh --world "$WORLD" \
     --params-file "$MERGED" \
     --viewer none \
     --no-keyboard \

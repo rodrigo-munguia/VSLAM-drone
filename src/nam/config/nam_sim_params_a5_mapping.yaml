@@ -1,0 +1,44 @@
+/**:
+  ros__parameters:
+    # NAM-A5 continuous mapping profile: A4 autonomous initialization plus
+    # bounded map management (a full map keeps accepting validated births).
+    # Load after nam_sim_params.yaml. Self-contained: does not need the A4 overlay.
+    Estimator_cycle_enable: true
+    Estimator_cycle_frequency_Hz: 50.0
+    Attitude_update_frequency_Hz: 50.0
+    Sigma_accel: 4.0
+    Sigma_alpha: 0.25
+    Lambda_v: 0.0
+    Lambda_omega: 0.0
+    Initialization_mode: 1
+    Velocity_aiding_enable: false
+    Visual_update_mode: 0
+    Sigma_cam_uv: 2.0
+    Camera_prior_mode: 0
+    Camera_prior_enable: true
+    Visual_correction_enable: true
+    Visual_frontend_enable: true
+    Feature_frontend_enable: true
+    Feature_map_aware_enable: true
+    OF_navigation_assist_enable: false
+    # Enable init/mapping; progressive + correspondence gates inherit nam_params
+    # (NAM-QA-BASELINE / A2a R1). Do not restate obsolete A4-era triangulation
+    # thresholds here.
+    Landmark_init_enable: true
+    # Keep Feature_max_mapped_tracks >= Max_landmarks when changing capacity.
+    Max_landmarks: 100
+    Feature_max_mapped_tracks: 100
+
+    # --- Bounded map management ---
+    Map_management_enable: true
+    Motion_priority_enable: true
+    Map_visibility_horizon_s: 0.4
+    Map_track_fail_tolerance: 8
+    Map_recent_observe_retain_s: 3.0
+    Map_max_replacements_per_frame: 4
+    Map_min_replacement_lifetime_s: 1.0
+
+    # Off until production creates reference descriptors at landmark birth
+    # (LandmarkDescriptorStore otherwise stays empty). Functionality retained;
+    # historical overlays that enabled recovery remain for reproduction.
+    Recovery_enable: false

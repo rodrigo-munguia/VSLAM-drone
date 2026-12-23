@@ -181,7 +181,7 @@ def test_conflict_incomplete_and_protected_output(tmp_path):
 
 
 def test_input_hash_and_verified_geometry(tmp_path):
-    mission = Path(__file__).resolve().parents[3]/"docs/vslam-mission-a4a/east.mission.json"
+    mission = Path(__file__).resolve().parents[3]/"docs/fixtures/vslam-mission-a4a/east.mission.json"
     header = metadata()
     header["hashes"] = {"mission":sha256(mission.read_bytes()).hexdigest()}
     path = write(tmp_path/"a",[header,mc(1,event="mission_completed"),terminal(1)])

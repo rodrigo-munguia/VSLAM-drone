@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "id": "earth-full-flight",
+  "frame": {"registration": "earth-aerial", "altitude": "world_up"},
+  "items": [
+    {"id": "lift", "type": "vertical_takeoff", "from": [0, 0, 15.57], "to": [0, 0, 40]},
+    {"id": "outbound", "type": "line", "from": [0, 0, 40], "to": [20, 0, 40]},
+    {"id": "left-turn", "type": "arc", "center_xy": [20, 30], "radius_m": 30,
+     "start_deg": -90, "sweep_deg": 90, "z_m": [40, 40]},
+    {"id": "inspect-stop", "type": "waypoint", "enu": [50, 30, 40], "arrival": "stop"},
+    {"id": "inspect", "type": "hover", "at": [50, 30, 40], "seconds": 3},
+    {"id": "return", "type": "line", "from": [50, 30, 40], "to": [0, 0, 40]},
+    {"id": "landing-approach", "type": "waypoint", "enu": [0, 0, 40], "arrival": "stop"},
+    {"id": "land", "type": "vertical_land", "from": [0, 0, 40], "to": [0, 0, 15.57]}
+  ]
+}

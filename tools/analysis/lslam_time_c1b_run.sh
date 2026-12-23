@@ -9,7 +9,7 @@ mkdir -p "$OUT"
 : > "$OUT/launch_mission.log"
 rm -f /tmp/lslam_time_a2_recorder_stop
 
-PLAN="$ROOT/control_plan_lslam_dyn_a3_rect100.txt"
+PLAN="$ROOT/config/missions/legacy/control_plan_lslam_dyn_a3_rect100.txt"
 WORLD="${LSLAM_TIME_C1B_WORLD:-earth_aerial_a3d0_380_extended.wbt}"
 BASE_PARAMS="$ROOT/config/quad_params_no_velocity_tfa300l.yaml"
 OVERLAY="$ROOT/config/lslam_time_c1b_r1_100hz_overlay.yaml"
@@ -79,7 +79,7 @@ WALL_START=$(date +%s)
 mkdir -p "$ROOT/logs"
 (
   cd "$ROOT"
-  ./launch4.sh --world "$WORLD" \
+  ./launch/stacks/webots_quad_laser.sh --world "$WORLD" \
     --params-file "$PARAMS" \
     --viewer "$VIEWER" \
     --no-keyboard \

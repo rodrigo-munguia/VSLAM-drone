@@ -5,6 +5,7 @@ from math import isfinite
 from pathlib import Path
 
 from .imu_errors import ImuErrors
+from .nav_errors import NavigationErrors
 from .slam_payload import Pose, rotate, _inverse, _log, _multiply
 from .slam_payload_webots import axis_angle
 
@@ -68,6 +69,15 @@ class SensorRecorder:
                        if isinstance(value, dict) and value["enabled"]}
         self.devices = {}
         self.errors = None
+        self.navigation = None
+        if "navigation" in self.period:
+            nav = profile["navigation"]
+            self.nav_config = {"reference": nav.get("reference", "payload_ahrs"),
+                               "frame_id": nav.get("frame_id", "odom")}
+            self.navigation = NavigationErrors(nav["seed"], nav["sigma_xy_m"], nav["sigma_z_m"])
+            self.nav_identity = {"frame_id": self.nav_config["frame_id"], "reference": self.nav_config["reference"],
+                                 "seed": nav["seed"], "sigma_xy_m": nav["sigma_xy_m"],
+                                 "sigma_z_m": nav["sigma_z_m"]}
         for stream, names in (("camera", ("camera",)), ("ahrs", ("ahrs",)),
                               ("laser", ("laser",))):
             if stream not in self.period:
@@ -133,5 +143,14 @@ class SensorRecorder:
                 records["imu"] = {**stamp, **self.imu_identity, "valid": valid,
                                   "gyro_rad_s": measured.get("gyro"), "specific_force_mps2": measured.get("accel")}
                 row["imu_truth"] = {**stamp, **self.imu_identity, **truth}
+        if self.navigation and tick % self.period["navigation"] == 0:
+            if self.nav_config["reference"] == "aircraft_body":
+                reference = row["webots_position"]
+            else:
+                reference = row["payload"]["actual"]["ahrs"]["position_m"]
+            measured, truth = self.navigation.acquire(tick*self.dt, reference)
+            stamp = self._stamp("navigation", tick, tick, "N", "simulated_navigation")
+            records["navigation"] = {**stamp, **self.nav_identity, "valid": True, "position_m": measured}
+            row["navigation_truth"] = {**stamp, **self.nav_identity, **truth}
         if records:
             row["sensors"] = records

@@ -1,0 +1,40 @@
+# NAM simulation overlay with visual front-end ingestion (NAM-A3.1b).
+# Extends nam_sim_params.yaml: enables CameraInfo/Image admission without EKF visual updates.
+
+/**:
+  ros__parameters:
+    use_sim_time: true
+
+    Initialization_mode: 1
+    Position_initialization_mode: 1
+    Velocity_aiding_enable: false
+    Attitude_update_frequency_Hz: 50.0
+    Lambda_omega: 0.0
+    Lambda_v: 0.0
+    Sigma_alpha: 0.25
+    Sigma_accel: 4.0
+    Visual_update_mode: 0
+
+    Visual_frontend_enable: true
+    Cam_image_topic: "/payload/image"
+    Cam_info_topic: "/payload/camera_info"
+    Camera_image_domain: "raw"
+    Expected_camera_frame: "payload_camera_optical"
+    Diagnostic_image_enable: true
+    Diagnostic_image_topic: "/nam/diagnostic_image"
+    Feature_diagnostic_masks_enable: true
+    Feature_frontend_enable: true
+    Camera_info_queue_depth: 5
+
+    World_frame_id: "odom"
+    Body_frame_id: "payload_ahrs"
+    Empty_frame_policy: "allow"
+
+    Attitude_topic: "/payload/imu"
+    Position_xy_topic: "/payload/external_position_xy"
+    Altitude_source: "point_stamped"
+    Altitude_point_topic: "/payload/navigation_altitude"
+    Odometry_topic: "/nam/odometry"
+    Lifecycle_state_topic: "/nam/lifecycle_state"
+    Enable_service: "/nam/enable"
+    Covariance_policy: "configured"

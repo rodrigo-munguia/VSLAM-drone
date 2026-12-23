@@ -218,6 +218,15 @@ class Boundary:
 
 
 @dataclass(frozen=True)
+class VerticalAction:
+    item_id: str
+    source_path: str
+    kind: str
+    start: ENU
+    end: ENU
+
+
+@dataclass(frozen=True)
 class Marker:
     """An authored fly-through boundary attached to an unwrapped path position."""
 
@@ -460,7 +469,7 @@ class CompiledMission:
 
     id: str
     frame: Frame
-    entries: tuple[Path | Boundary, ...]
+    entries: tuple[Path | Boundary | VerticalAction, ...]
 
     @property
     def paths(self) -> tuple[Path, ...]:
@@ -644,10 +653,32 @@ def compile_mission(mission: Mission) -> CompiledMission:
         markers.clear()
         length = 0.0
 
+    vertical = [item.type for item in mission.items
+                if item.type in ("vertical_takeoff", "vertical_land")]
+    if vertical and (vertical != ["vertical_takeoff", "vertical_land"]
+                     or mission.items[0].type != "vertical_takeoff"
+                     or mission.items[-1].type != "vertical_land"):
+        _error("vertical_action_order", "$.items", "Full flight requires initial takeoff and final landing.", None)
+
     previous = None
     for index, item in enumerate(mission.items):
         path = f"$.items[{index}]"
-        if item.type in ("waypoint", "hover"):
+        if item.type in ("vertical_takeoff", "vertical_land"):
+            start, end = item.parameter("from"), item.parameter("to")
+            takeoff = item.type == "vertical_takeoff"
+            if start[:2] != end[:2] or (end[2] <= start[2] if takeoff else end[2] >= start[2]):
+                _error("vertical_action_geometry", path, "Use one XY and the correct vertical direction.", item.id)
+            if takeoff:
+                anchor = Boundary(item.id, path, item.type, end)
+            else:
+                previous_position = _end(sections[-1].segments[-1]) if sections else (
+                    anchor.position if anchor else None)
+                if previous_position is None or not any(isinstance(entry, Path) for entry in entries) and not sections:
+                    _error("vertical_action_order", path, "Landing requires an airborne moving block.", item.id)
+                _same_position(previous_position, start, item.id, path)
+                flush()
+            entries.append(VerticalAction(item.id, path, item.type, start, end))
+        elif item.type in ("waypoint", "hover"):
             if item.type == "hover":
                 boundary = Boundary(item.id, path, "hover", item.parameter("at"), item.parameter("seconds"))
             else:

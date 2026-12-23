@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "world": "earth_aerial.wbt",
+  "registration": "earth-aerial",
+  "axes": "ENU",
+  "altitude": "world_up",
+  "step_ms": 8,
+  "footprint_m": [-250, -250, 250, 250],
+  "margin_m": 25,
+  "cruise_z_m": [35, 75],
+  "spawn_m": [0, 0, 15.7],
+  "pad_xy_m": [0, 0],
+  "pad_surface_z_m": 15.5,
+  "touchdown_z_m": 15.57
+}

@@ -73,7 +73,7 @@ WALL_START=$(date +%s)
 
 (
   cd "$ROOT"
-  ./launch4.sh --world "$WORLD" \
+  ./launch/stacks/webots_quad_laser.sh --world "$WORLD" \
     --params-file "$PARAMS" \
     --viewer none \
     --no-keyboard \
@@ -120,7 +120,7 @@ if [[ "$TOPICS_OK" -ne 1 ]]; then
   exit 1
 fi
 
-# launch2.sh --auto-start-plan uses cmd 104 ('h') only; we start via 114 ('r') once
+# launch/stacks/webots_quad_integrated.sh --auto-start-plan uses cmd 104 ('h') only; we start via 114 ('r') once
 # webot_service is up (TakeOff needs it synchronously).
 echo "waiting for /webot_service ..."
 for _j in $(seq 1 180); do

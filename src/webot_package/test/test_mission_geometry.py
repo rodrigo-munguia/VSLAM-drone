@@ -470,7 +470,8 @@ class MissionGeometryTest(unittest.TestCase):
             compiled = compile_mission(route(item))
             self.assertEqual(compiled.paths, ())
             self.assertIsInstance(compiled.entries[0], Boundary)
-        self.assert_error(fixture("deferred-vtol-example"), "unsupported_geometry", "lift", "$.items[0].type")
+        self.assert_error(fixture("deferred-vtol-example"), "unsupported_geometry",
+                          "transition-out", "$.items[1].type")
 
     def test_immutability_and_standalone_import(self):
         """Run with site packages disabled and verify frozen geometry."""

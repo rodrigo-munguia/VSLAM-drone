@@ -1,0 +1,26 @@
+/**:
+  ros__parameters:
+    # NAM-A4 autonomous mapping profile (empty-map delayed triangulation).
+    # Load after nam_sim_params.yaml (and optionally a37 mapping base).
+    Estimator_cycle_enable: true
+    Estimator_cycle_frequency_Hz: 50.0
+    Attitude_update_frequency_Hz: 50.0
+    Sigma_accel: 4.0
+    Sigma_alpha: 0.25
+    Lambda_v: 0.0
+    Lambda_omega: 0.0
+    Initialization_mode: 1
+    Velocity_aiding_enable: false
+    Visual_update_mode: 0
+    Sigma_cam_uv: 2.0
+    Camera_prior_mode: 0
+    Camera_prior_enable: true
+    Visual_correction_enable: true
+    Visual_frontend_enable: true
+    Feature_frontend_enable: true
+    Feature_map_aware_enable: true
+    OF_navigation_assist_enable: false
+    Recovery_enable: false
+    # Enable init; progressive + correspondence gates inherit nam_params baseline.
+    Landmark_init_enable: true
+    Max_landmarks: 100

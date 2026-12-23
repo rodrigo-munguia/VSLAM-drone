@@ -12,7 +12,7 @@ mkdir -p "$OUT" "$OUT/ba_d5" "$AUDIT" "$OUT/landmark_audit" "$OUT/ba_audit"
 rm -f /tmp/a3c_recorder_stop
 
 PARAMS="$ROOT/config/quad_params_a3d0_tfa300l.yaml"
-PLAN="$ROOT/control_plan_a3f_rect380_revisit40.txt"
+PLAN="$ROOT/config/missions/legacy/control_plan_a3f_rect380_revisit40.txt"
 WORLD="earth_aerial_a3d0_380_extended.wbt"
 
 unset GSLAM_INIT_HYBRID_KF_Z_ABS || true
@@ -46,7 +46,7 @@ echo "MAP-MGMT-A2 ${RUN_ID} visual=true hybrid=ON revisit40 out=${OUT}" | tee "$
 
 (
   cd "$ROOT"
-  ./launch4.sh --world "$WORLD" \
+  ./launch/stacks/webots_quad_laser.sh --world "$WORLD" \
     --params-file "$PARAMS" \
     --traj-v-max-xy 5.0 \
     --tracker-v-max-xy 5.5 \

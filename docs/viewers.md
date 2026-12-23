@@ -1,4 +1,4 @@
-# Viewer modes (`./launch2.sh --viewer …`)
+# Viewer modes (`./launch/stacks/webots_quad_integrated.sh --viewer …`)
 
 | Mode | Process | Notes |
 |---|---|---|

@@ -321,7 +321,7 @@ Distinguish:
 2. Player publishes **`/clock`** advancing with bag message times (`ros2 bag play --clock`).
 3. Sensor **`header.stamp`** values must be **monotonic non-decreasing per topic** (allow equal stamps).
 4. Logical cycle end uses ROS time ([`read_logical_physical_time_ns`](../../src/localslam/src/sensors_callbacks.cpp)); worker waits until `ros_time_is_active()` when sim time is on.
-5. **Authoritative estimator state time** follows timestamp-driven `noise_driven` rules ([`docs/localslam_timing.md`](../localslam_timing.md)).
+5. **Authoritative estimator state time** follows timestamp-driven `noise_driven` rules ([`docs/contracts/localslam_timing.md`](localslam_timing.md)).
 
 ### 8.2 Validation
 

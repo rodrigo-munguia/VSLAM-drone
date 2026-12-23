@@ -14,7 +14,7 @@ export LSLAM_TIME_DIAG_SUMMARY_PATH="$TIME_JSON"
 PARAMS="$ROOT/config/quad_params_no_velocity_tfa300l.yaml"
 OVERLAY="$ROOT/config/lslam_time_b3e_meas_overlay.yaml"
 MERGED="$OUT/params_merged.yaml"
-PLAN="${LSLAM_TIME_B3E_PLAN:-$ROOT/control_plan_lslam_time_a2_hover.txt}"
+PLAN="${LSLAM_TIME_B3E_PLAN:-$ROOT/config/missions/legacy/control_plan_lslam_time_a2_hover.txt}"
 WORLD="${LSLAM_TIME_B3E_WORLD:-earth_aerial_a3d0_380_extended.wbt}"
 WALL_TIMEOUT_S="${LSLAM_TIME_B3E_WALL_TIMEOUT_S:-150}"
 
@@ -41,11 +41,11 @@ source /opt/ros/jazzy/setup.bash 2>/dev/null || true
 source "$ROOT/install/setup.bash" 2>/dev/null || true
 set -u
 
-chmod +x "$ROOT/launch4.sh" 2>/dev/null || true
+chmod +x "$ROOT/launch/stacks/webots_quad_laser.sh" 2>/dev/null || true
 
 (
   cd "$ROOT"
-  timeout "${WALL_TIMEOUT_S}" ./launch4.sh --world "$WORLD" \
+  timeout "${WALL_TIMEOUT_S}" ./launch/stacks/webots_quad_laser.sh --world "$WORLD" \
     --params-file "$MERGED" \
     --viewer none \
     --no-keyboard \

@@ -6,7 +6,7 @@ from threading import Event
 
 import pytest
 
-from webot_package.payload_ros import FRAMES, Messages, calibration, stream
+from webot_package.payload_ros import FRAMES, NAV_TOPICS, Messages, calibration, provenance, stream, TOPICS
 from webot_package.slam_payload_config import resolve_payload
 from webot_package.slam_sensor_config import resolve_sensors
 from dataclasses import asdict
@@ -86,3 +86,29 @@ def test_trace_drain_rejects_partial_record(tmp_path):
     assert next(records) == row
     with pytest.raises(ValueError, match="incomplete final"):
         next(records)
+
+
+def test_navigation_split_topics(converter):
+    sample = {"valid": True, "measurement_time_s": .032, "position_m": [1.5, -2.5, 300.25], "frame_id": "odom"}
+    out = list(converter.convert("navigation", sample))
+    assert [k for k, _ in out] == ["nav_xy", "nav_alt"]
+    xy, alt = (m for _, m in out)
+    assert xy.header == alt.header and xy.header.frame_id == "odom"
+    assert xy.header.stamp.nanosec == 32_000_000
+    assert (xy.point.x, xy.point.y, xy.point.z) == (1.5, -2.5, 0)
+    assert (alt.point.x, alt.point.y, alt.point.z) == (0, 0, 300.25)
+    assert set(NAV_TOPICS) == {"nav_xy", "nav_alt"} and not set(NAV_TOPICS) & set(TOPICS)
+
+
+def test_navigation_via_tick_and_provenance(converter, tmp_path):
+    row = {"tick": 4, "webots_time_s": .032, "webots_position": [0, 0, 0], "webots_orientation": [1,0,0,0,1,0,0,0,1],
+           "payload": {"actual": {key: {"position_m": [0,0,0], "quaternion_xyzw": [0,0,0,1]}
+                                  for key in ("payload","ahrs","laser","camera","pivot")}},
+           "sensors": {"navigation": {"valid": True, "measurement_time_s": .032, "frame_id": "map",
+                                      "position_m": [1, 2, 3]}}}
+    keys = [k for k, _ in converter.tick(row)]
+    assert keys[-2:] == ["nav_xy", "nav_alt"]
+    native = {"sensors": {"configuration": {"camera": {"enabled": False}}}}
+    assert "navigation_topics" not in provenance(native)
+    native["sensors"]["configuration"]["navigation"] = {"enabled": True}
+    assert provenance(native)["navigation_topics"] == NAV_TOPICS

@@ -1,0 +1,10 @@
+/**:
+  ros__parameters:
+    # NAM-A5-VIS: A5 mapping + Plot2 diagnostic image. Recovery off (no birth descriptors).
+    Diagnostic_image_enable: true
+    Diagnostic_image_topic: "/nam/diagnostic_image"
+    Feature_diagnostic_masks_enable: true
+    Path_topic: "/nam/path"
+    Landmarks_topic: "/nam/landmarks"
+    Path_max_poses: 10000
+    Recovery_enable: false

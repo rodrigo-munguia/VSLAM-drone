@@ -3,7 +3,7 @@
 # Primary cruise under Unified_mission is Webots traj_v_max_xy (launch flags),
 # not maxControlSignal_xy. A3d uses --traj-v-max-xy 5 --tracker-v-max-xy 5.5.
 # Laser-assisted velocity-free LocalSLAM (LSLAM-RANGE-B4).
-# Default for ./launch4.sh. Derived from quad_params_no_velocity.yaml (T2).
+# Default for ./launch/stacks/webots_quad_laser.sh. Derived from quad_params_no_velocity.yaml (T2).
 # Preserves validated velocity-free keys:
 #   Speed_update: false
 #   Visual_update_min_vel_for_update_feats: -1.0
@@ -257,7 +257,7 @@
     # Activate/Deactivate statistics 
     Stats: true
 #--------------------------------------------------------------------------
-# Plot2 component parameters (ImGui viewer; default for ./launch2.sh)
+# Plot2 component parameters (ImGui viewer; default for ./launch/stacks/webots_quad_integrated.sh)
 /plot2:
   ros__parameters:
     label_logs: CONFB
@@ -270,7 +270,7 @@
     # visual-loop corrections apply to LocalSLAM. BA feedback stays OFF.
     # Tag and visual processing remain mutually exclusive.
     # Disable feedback: Apply_visual_loop_corrections:=false or
-    #   ./launch4.sh --apply-visual-loop-corrections false
+    #   ./launch/stacks/webots_quad_laser.sh --apply-visual-loop-corrections false
     Enable_global_ba: true
     Enable_tag_loop_closure: false
     Enable_visual_loop_closure: true
@@ -280,7 +280,7 @@
     # Compatibility master: launch --global-corrections true forces Apply_* for
     # enabled sources only (never enables visual processing by itself).
     Apply_global_corrections: false
-    # Standalone defaults disabled; integrated ./launch2.sh --globalslam true
+    # Standalone defaults disabled; integrated ./launch/stacks/webots_quad_integrated.sh --globalslam true
     # forces Processing_start_enabled=true at launch.
     Processing_start_enabled: false
     # G6a/G6b coordination (dormant while no Apply_* feedback is enabled).

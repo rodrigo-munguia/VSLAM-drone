@@ -725,14 +725,31 @@ def validate_native_dataset(
                     if sc:
                         intr = intrinsics_from_v1_camera(sc)
                     break
+        overrides = None
+        extrinsics = cfg.v1_extrinsics
+        from vslam_replay.synthetic_xy import native_inputs, synthetic_xy_enabled
+
+        if synthetic_xy_enabled(cfg.raw):
+
+            try:
+                *_, extrinsics = native_inputs(package, cfg)
+            except DatasetV1Error as exc:
+                result.collector.add(Finding(Severity.FATAL, "SYNTHETIC_INIT_XY", str(exc)))
+                result.success = False
+                return result
+            overrides = {
+                "Initialization_mode": cfg.raw["estimator"]["initialization_mode"],
+                "Publish_visual_tracks": True,
+            }
         out_y = output_dir / "effective_localslam_params.yaml"
         write_effective_localslam_yaml(
             cfg.localslam_params,
             out_y,
             intr,
             None,
-            cfg.v1_extrinsics,
+            extrinsics,
             cfg.localslam_params_overlay,
+            overrides,
         )
         result.effective_localslam_yaml = str(out_y)
         result.calibration_summary["v1_physical_extrinsics"] = cfg.v1_extrinsics

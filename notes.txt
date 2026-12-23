@@ -1,3 +1,0 @@
-See README.md for current build/launch instructions.
-Historical slice notes: docs/history/
-Viewer modes: docs/viewers.md

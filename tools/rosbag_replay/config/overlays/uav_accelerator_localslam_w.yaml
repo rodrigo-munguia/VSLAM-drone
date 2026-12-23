@@ -1,0 +1,4 @@
+/EKFslam:
+  ros__parameters:    
+    Visual_update_attitude_update: true    
+    Visual_delete_Maximun_number_anchors_allowed: 100
