@@ -54,7 +54,7 @@ namespace
 
 #ifndef NAM_A37_ARTIFACTS_DIR
 #define NAM_A37_ARTIFACTS_DIR \
-  "/home/rmung/DEV/projects/EKF-MonoSLAM-Range-To-Base/docs/nam-a3-7/artifacts"
+  "/home/rmung/DEV/projects/VSLAM-drone/docs/nam-a3-7/artifacts"
 #endif
 
 arma::vec::fixed<3> v3(double x, double y, double z)

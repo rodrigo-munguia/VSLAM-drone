@@ -30,11 +30,11 @@ using nam::visual::pixel_eligible;
 
 #ifndef NAM_A33_ARTIFACTS_DIR
 #define NAM_A33_ARTIFACTS_DIR \
-  "/home/rmung/DEV/projects/EKF-MonoSLAM-Range-To-Base/docs/nam-a3-3/artifacts"
+  "/home/rmung/DEV/projects/VSLAM-drone/docs/nam-a3-3/artifacts"
 #endif
 #ifndef NAM_A31B_LIVE_DIR
 #define NAM_A31B_LIVE_DIR \
-  "/home/rmung/DEV/projects/EKF-MonoSLAM-Range-To-Base/docs/nam-a3-1b/artifacts/live"
+  "/home/rmung/DEV/projects/VSLAM-drone/docs/nam-a3-1b/artifacts/live"
 #endif
 
 namespace

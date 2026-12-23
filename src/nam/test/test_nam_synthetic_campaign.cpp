@@ -120,7 +120,7 @@ void run_ab_compare(const CampaignCase & c, const std::string & csv_path)
 TEST(NamA2b6Campaign, BoundedExperimentalMatrix)
 {
   const std::string csv =
-    "/home/rmung/DEV/projects/EKF-MonoSLAM-Range-To-Base/docs/nam-a2b6/artifacts/campaign_summary.csv";
+    "/home/rmung/DEV/projects/VSLAM-drone/docs/nam-a2b6/artifacts/campaign_summary.csv";
   {
     std::ofstream hdr(csv, std::ios::trunc);
     hdr << "experiment,scenario,trajectory,mount,seed,config,predict_count,"

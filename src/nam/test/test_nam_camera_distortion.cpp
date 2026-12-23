@@ -82,7 +82,7 @@ namespace
 {
 
 constexpr const char * kArt =
-  "/home/rmung/DEV/projects/EKF-MonoSLAM-Range-To-Base/docs/nam-a3-1a1/artifacts";
+  "/home/rmung/DEV/projects/VSLAM-drone/docs/nam-a3-1a1/artifacts";
 
 arma::vec::fixed<3> v3(double x, double y, double z)
 {

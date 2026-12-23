@@ -37,7 +37,7 @@ using nam::quat_identity;
 
 #ifndef NAM_A4_ARTIFACTS_DIR
 #define NAM_A4_ARTIFACTS_DIR \
-  "/home/rmung/DEV/projects/EKF-MonoSLAM-Range-To-Base/docs/nam-a4/artifacts"
+  "/home/rmung/DEV/projects/VSLAM-drone/docs/nam-a4/artifacts"
 #endif
 
 namespace

@@ -33,19 +33,19 @@ using nam::project_distorted_with_jacobian;
 using nam::radial_from_intrinsics;
 
 #ifndef NAM_A31B_ARTIFACTS_DIR
-#define NAM_A31B_ARTIFACTS_DIR "/home/rmung/DEV/projects/EKF-MonoSLAM-Range-To-Base/docs/nam-a3-1b/artifacts"
+#define NAM_A31B_ARTIFACTS_DIR "/home/rmung/DEV/projects/VSLAM-drone/docs/nam-a3-1b/artifacts"
 #endif
 
 #ifndef NAM_A32_ARTIFACTS_DIR
-#define NAM_A32_ARTIFACTS_DIR "/home/rmung/DEV/projects/EKF-MonoSLAM-Range-To-Base/docs/nam-a3-2/artifacts"
+#define NAM_A32_ARTIFACTS_DIR "/home/rmung/DEV/projects/VSLAM-drone/docs/nam-a3-2/artifacts"
 #endif
 
 #ifndef NAM_A33_ARTIFACTS_DIR
-#define NAM_A33_ARTIFACTS_DIR "/home/rmung/DEV/projects/EKF-MonoSLAM-Range-To-Base/docs/nam-a3-3/artifacts"
+#define NAM_A33_ARTIFACTS_DIR "/home/rmung/DEV/projects/VSLAM-drone/docs/nam-a3-3/artifacts"
 #endif
 
 #ifndef NAM_SOURCE_CONFIG_DIR
-#define NAM_SOURCE_CONFIG_DIR "/home/rmung/DEV/projects/EKF-MonoSLAM-Range-To-Base/src/nam/config"
+#define NAM_SOURCE_CONFIG_DIR "/home/rmung/DEV/projects/VSLAM-drone/src/nam/config"
 #endif
 
 namespace

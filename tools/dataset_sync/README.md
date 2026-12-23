@@ -35,7 +35,7 @@ Re-export when downloads start failing with HTTP 401/403.
 ### 3. Resumable batch download
 
 ```bash
-cd ~/DEV/projects/EKF-MonoSLAM-Range-To-Base
+cd ~/DEV/projects/VSLAM-drone
 
 # List datasets and files
 python3 tools/dataset_sync/download_sharepoint_cookies.py --list-only

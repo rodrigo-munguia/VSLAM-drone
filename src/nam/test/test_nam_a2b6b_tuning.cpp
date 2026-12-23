@@ -39,7 +39,7 @@ namespace
 {
 
 constexpr const char * kArt =
-  "/home/rmung/DEV/projects/EKF-MonoSLAM-Range-To-Base/docs/nam-a2b6b/artifacts";
+  "/home/rmung/DEV/projects/VSLAM-drone/docs/nam-a2b6b/artifacts";
 
 ExperimentConfig base_cfg(
   TrajectoryKind traj,

@@ -177,7 +177,7 @@ TEST(ExtractionPerfM76, UncontendedScaling)
   };
 
   const char * path =
-    "/home/rmung/DEV/projects/EKF-MonoSLAM-Range-To-Base/docs/evidence/"
+    "/home/rmung/DEV/projects/VSLAM-drone/docs/evidence/"
     "gslam_map_arch_m7_6/raw/extraction_uncontended.csv";
   std::ofstream csv(path);
   if (!csv) {
@@ -256,7 +256,7 @@ TEST(ExtractionPerfM76, ContendedExtractVsWriter)
   auto ww = summarize(writer_ms);
 
   std::ofstream csv(
-    "/home/rmung/DEV/projects/EKF-MonoSLAM-Range-To-Base/docs/evidence/"
+    "/home/rmung/DEV/projects/VSLAM-drone/docs/evidence/"
     "gslam_map_arch_m7_6/raw/extraction_contended.csv");
   if (!csv) {
     csv.open("/tmp/m76_extraction_contended.csv");

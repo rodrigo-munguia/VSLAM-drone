@@ -34,12 +34,12 @@ using nam::visual::render_tracking_overlay;
 
 #ifndef NAM_A32_ARTIFACTS_DIR
 #define NAM_A32_ARTIFACTS_DIR \
-  "/home/rmung/DEV/projects/EKF-MonoSLAM-Range-To-Base/docs/nam-a3-2/artifacts"
+  "/home/rmung/DEV/projects/VSLAM-drone/docs/nam-a3-2/artifacts"
 #endif
 
 #ifndef NAM_A31B_LIVE_DIR
 #define NAM_A31B_LIVE_DIR \
-  "/home/rmung/DEV/projects/EKF-MonoSLAM-Range-To-Base/docs/nam-a3-1b/artifacts/live"
+  "/home/rmung/DEV/projects/VSLAM-drone/docs/nam-a3-1b/artifacts/live"
 #endif
 
 namespace

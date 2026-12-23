@@ -34,7 +34,7 @@ using nam::visual::track_optical_flow;
 
 #ifndef NAM_A33_ARTIFACTS_DIR
 #define NAM_A33_ARTIFACTS_DIR \
-  "/home/rmung/DEV/projects/EKF-MonoSLAM-Range-To-Base/docs/nam-a3-3/artifacts"
+  "/home/rmung/DEV/projects/VSLAM-drone/docs/nam-a3-3/artifacts"
 #endif
 
 namespace

@@ -35,7 +35,7 @@ using nam::visual::pixel_eligible;
 
 #ifndef NAM_A33_ARTIFACTS_DIR
 #define NAM_A33_ARTIFACTS_DIR \
-  "/home/rmung/DEV/projects/EKF-MonoSLAM-Range-To-Base/docs/nam-a3-3/artifacts"
+  "/home/rmung/DEV/projects/VSLAM-drone/docs/nam-a3-3/artifacts"
 #endif
 
 namespace
@@ -343,7 +343,7 @@ TEST(NamA33GateC, MappedSaturationNoOverride)
 TEST(NamA33GateC, ConfigKeysPresent)
 {
   std::ifstream in(
-    "/home/rmung/DEV/projects/EKF-MonoSLAM-Range-To-Base/src/nam/config/nam_params.yaml");
+    "/home/rmung/DEV/projects/VSLAM-drone/src/nam/config/nam_params.yaml");
   ASSERT_TRUE(in.good());
   std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
   EXPECT_TRUE(nam::nam_params_yaml_contains_required_keys(text));

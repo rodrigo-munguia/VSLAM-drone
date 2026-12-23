@@ -69,7 +69,7 @@ dataset playback.
 ## Installation / build
 
 ```bash
-cd ~/DEV/projects/EKF-MonoSLAM-Range-To-Base
+cd ~/DEV/projects/VSLAM-drone
 source /opt/ros/jazzy/setup.bash
 sudo apt-get install -y libglfw3-dev ros-jazzy-webots-ros2
 
