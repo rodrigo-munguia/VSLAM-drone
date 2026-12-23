@@ -5,7 +5,7 @@
 | [`../README.md`](../README.md) | **Start here** — build, launch, operator controls |
 | [`contracts/localslam_timing.md`](contracts/localslam_timing.md) | Production LocalSLAM timestamp-driven EKF cycle |
 | [NAM-DESIGN-001](design/navigation-aided-mapper.md) | Navigation-Aided Mapper living technical design (v0.48) under [ADR-ATP-001](adr/aerial-target-perception.md) |
-| [ARUCO-DESIGN-001](design/aruco-multi-marker-localization.md) | Multi-marker ArUco detection / localization / tracking living technical design (v0.2); related [ADR-ATP-001](adr/aerial-target-perception.md); independent of NAM/LS/GS |
+| [VMT-DESIGN-001](design/visual-marker-tracking.md) | Visual Marker Tracking living technical design (v1.8; formerly ARUCO-DESIGN-001); geometric core through Detection3D reporting (A7b), Webots benchmark env/mission (A8a1–A8a2), marker board Z-fight fix (A8a2b); package `vmt`; related [ADR-ATP-001](adr/aerial-target-perception.md); independent of NAM/LS/GS |
 | [`fixtures/`](fixtures/) | Tracked mission / profile / payload JSON retained for tests and operator guides |
 | [`evidence/`](evidence/) | Local-only experimental evidence (gitignored): `nam-*`, `vslam-*` slice trees (reports, plots, recordings) |
 | [`../artifacts/`](../artifacts/) | Local-only generated workspaces (gitignored): experiments, datasets, runtime, tmp |

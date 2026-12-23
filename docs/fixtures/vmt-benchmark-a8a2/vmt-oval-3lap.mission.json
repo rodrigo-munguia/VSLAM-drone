@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "id": "vmt-oval-3lap",
+  "frame": {
+    "registration": "vmt-benchmark",
+    "altitude": "world_up"
+  },
+  "items": [
+    {
+      "id": "lift",
+      "type": "vertical_takeoff",
+      "from": [0, 0, 0.07],
+      "to": [0, 0, 12]
+    },
+    {
+      "id": "entry",
+      "type": "line",
+      "from": [0, 0, 12],
+      "to": [-20, -15, 12]
+    },
+    {
+      "id": "gate-in",
+      "type": "waypoint",
+      "enu": [-20, -15, 12],
+      "arrival": "stop"
+    },
+    {
+      "id": "oval",
+      "type": "circuit",
+      "laps": 3,
+      "segments": [
+        {
+          "id": "south",
+          "type": "line",
+          "from": [-20, -15, 12],
+          "to": [20, -15, 12]
+        },
+        {
+          "id": "east-turn",
+          "type": "arc",
+          "center_xy": [20, 0],
+          "radius_m": 15,
+          "start_deg": -90,
+          "sweep_deg": 180,
+          "z_m": [12, 12]
+        },
+        {
+          "id": "north",
+          "type": "line",
+          "from": [20, 15, 12],
+          "to": [-20, 15, 12]
+        },
+        {
+          "id": "west-turn",
+          "type": "arc",
+          "center_xy": [-20, 0],
+          "radius_m": 15,
+          "start_deg": 90,
+          "sweep_deg": 180,
+          "z_m": [12, 12]
+        }
+      ]
+    },
+    {
+      "id": "gate-out",
+      "type": "waypoint",
+      "enu": [-20, -15, 12],
+      "arrival": "stop"
+    },
+    {
+      "id": "exit",
+      "type": "line",
+      "from": [-20, -15, 12],
+      "to": [0, 0, 12]
+    },
+    {
+      "id": "pad-approach",
+      "type": "waypoint",
+      "enu": [0, 0, 12],
+      "arrival": "stop"
+    },
+    {
+      "id": "land",
+      "type": "vertical_land",
+      "from": [0, 0, 12],
+      "to": [0, 0, 0.07]
+    }
+  ]
+}

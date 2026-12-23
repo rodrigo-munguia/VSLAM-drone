@@ -1,0 +1,155 @@
+#ifndef VMT_NODE_HPP
+#define VMT_NODE_HPP
+
+// Operational ROS 2 VMT node (VMT-IMPL-A7a / A7b).
+// Sensor ingest + Detection3DArray / diagnostic visualization.
+// Algorithms remain in vmt_core. No DetectObjects action.
+
+#include "ros/detection_reporting.hpp"
+#include "ros/pending_image_queue.hpp"
+#include "ros/split_position_matcher.hpp"
+#include "ros/vmt_node_params.hpp"
+#include "ros/vmt_ros_conversions.hpp"
+#include "ros/vmt_visualization.hpp"
+#include "camera_pose_query.hpp"
+#include "vmt_processor.hpp"
+
+#include <geometry_msgs/msg/point_stamped.hpp>
+#include <rclcpp/rclcpp.hpp>
+#include <sensor_msgs/msg/camera_info.hpp>
+#include <sensor_msgs/msg/image.hpp>
+#include <sensor_msgs/msg/imu.hpp>
+#include <std_msgs/msg/string.hpp>
+#include <tf2_ros/buffer.h>
+#include <tf2_ros/transform_listener.h>
+#include <vision_msgs/msg/detection3_d_array.hpp>
+#include <visualization_msgs/msg/marker_array.hpp>
+
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace vmt
+{
+
+struct VmtNodeDiagnostics
+{
+  std::uint64_t images_received = 0;
+  std::uint64_t images_rejected_conversion = 0;
+  std::uint64_t camera_info_received = 0;
+  std::uint64_t camera_info_rejected = 0;
+  std::uint64_t calibration_valid = 0;
+  std::uint64_t attitude_received = 0;
+  std::uint64_t attitude_rejected = 0;
+  std::uint64_t attitude_inserted = 0;
+  std::uint64_t position_complete_received = 0;
+  std::uint64_t position_complete_rejected = 0;
+  std::uint64_t position_xy_received = 0;
+  std::uint64_t altitude_received = 0;
+  std::uint64_t position_composed = 0;
+  std::uint64_t position_inserted = 0;
+  std::uint64_t unmatched_xy_z = 0;
+  std::uint64_t extrinsics_ok = 0;
+  std::uint64_t extrinsics_fail = 0;
+  std::uint64_t nav_interp_failures = 0;
+  std::uint64_t decoded_markers = 0;
+  std::uint64_t tracks_maintained_peak = 0;
+  std::uint64_t clock_resets = 0;
+  std::uint64_t detections_published = 0;
+  std::uint64_t image_tracks_published = 0;
+  std::uint64_t markers_published = 0;
+  std::uint64_t frame_diagnostics_published = 0;
+};
+
+class VmtNode : public rclcpp::Node
+{
+public:
+  explicit VmtNode(const rclcpp::NodeOptions & options = rclcpp::NodeOptions());
+
+  const VmtNodeDiagnostics & diagnostics() const { return diag_; }
+  const PendingImageDiagnostics & pending_diagnostics() const
+  {
+    return pending_.diagnostics();
+  }
+  const VmtProcessor & processor() const { return processor_; }
+  bool has_valid_calibration() const { return calibration_ready_; }
+  bool has_valid_extrinsics() const { return extrinsics_ready_; }
+
+  // Exposed for focused tests.
+  void handle_attitude_for_test(const sensor_msgs::msg::Imu & msg);
+  void handle_position_xyz_for_test(const geometry_msgs::msg::PointStamped & msg);
+  void handle_position_xy_for_test(const geometry_msgs::msg::PointStamped & msg);
+  void handle_altitude_for_test(const geometry_msgs::msg::PointStamped & msg);
+  void handle_image_for_test(const sensor_msgs::msg::Image & msg);
+  void handle_camera_info_for_test(const sensor_msgs::msg::CameraInfo & msg);
+  void set_extrinsics_for_test(const CameraExtrinsics & ext);
+  void drain_for_test();
+  vision_msgs::msg::Detection3DArray build_detections_for_test(
+    Timestamp reporting_stamp) const;
+  visualization_msgs::msg::MarkerArray build_markers_for_test(
+    Timestamp stamp) const;
+  void publish_reset_outputs_for_test();
+
+private:
+  void attitude_callback(const sensor_msgs::msg::Imu::SharedPtr msg);
+  void position_xyz_callback(const geometry_msgs::msg::PointStamped::SharedPtr msg);
+  void position_xy_callback(const geometry_msgs::msg::PointStamped::SharedPtr msg);
+  void altitude_callback(const geometry_msgs::msg::PointStamped::SharedPtr msg);
+  void image_callback(const sensor_msgs::msg::Image::SharedPtr msg);
+  void camera_info_callback(const sensor_msgs::msg::CameraInfo::SharedPtr msg);
+
+  void insert_attitude(const TimestampedAttitude & a);
+  void insert_position(const TimestampedPosition & p);
+  void try_resolve_extrinsics();
+  void maybe_handle_clock_jump(Timestamp stamp);
+  void drain_pending();
+  std::optional<Timestamp> newest_nav_stamp() const;
+  void status_timer_callback();
+
+  std::vector<const MarkerTrack *> collect_tracks() const;
+  void publish_after_frame(
+    const PendingImage & pending,
+    const CameraPose & camera,
+    const FrameProcessResult & frame);
+  void publish_reset_outputs(Timestamp stamp);
+
+  VmtNodeParams params_;
+  DetectionReportingConfig detection_cfg_;
+  VisualizationConfig viz_cfg_;
+  CameraPoseQuery pose_query_;
+  VmtProcessor processor_;
+  PendingImageQueue pending_;
+  SplitPositionMatcher split_matcher_;
+
+  CameraCalibration calibration_;
+  bool calibration_ready_ = false;
+  bool calibration_compatible_ = true;
+  bool extrinsics_ready_ = false;
+
+  std::optional<Timestamp> last_any_stamp_;
+  VmtNodeDiagnostics diag_;
+
+  std::shared_ptr<tf2_ros::Buffer> tf_buffer_;
+  std::shared_ptr<tf2_ros::TransformListener> tf_listener_;
+
+  rclcpp::Subscription<sensor_msgs::msg::Imu>::SharedPtr attitude_sub_;
+  rclcpp::Subscription<geometry_msgs::msg::PointStamped>::SharedPtr position_xyz_sub_;
+  rclcpp::Subscription<geometry_msgs::msg::PointStamped>::SharedPtr position_xy_sub_;
+  rclcpp::Subscription<geometry_msgs::msg::PointStamped>::SharedPtr altitude_sub_;
+  rclcpp::Subscription<sensor_msgs::msg::Image>::SharedPtr image_sub_;
+  rclcpp::Subscription<sensor_msgs::msg::CameraInfo>::SharedPtr camera_info_sub_;
+
+  rclcpp::Publisher<vision_msgs::msg::Detection3DArray>::SharedPtr detections_pub_;
+  rclcpp::Publisher<sensor_msgs::msg::Image>::SharedPtr image_tracks_pub_;
+  rclcpp::Publisher<visualization_msgs::msg::MarkerArray>::SharedPtr markers_pub_;
+  rclcpp::Publisher<std_msgs::msg::String>::SharedPtr frame_diagnostics_pub_;
+
+  rclcpp::TimerBase::SharedPtr status_timer_;
+  rclcpp::TimerBase::SharedPtr extrinsics_timer_;
+};
+
+}  // namespace vmt
+
+#endif  // VMT_NODE_HPP

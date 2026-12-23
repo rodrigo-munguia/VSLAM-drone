@@ -1,0 +1,50 @@
+#VRML_SIM R2023a utf8
+# Reusable metric ArUco marker for VMT benchmark worlds.
+#
+# Marker-local frame A (matches VMT-DESIGN-001):
+#   Origin = centre of the printed marker surface (front face at local z = 0).
+#   +Z = outward normal of the visible face.
+#   Object points for side length L (outer black boundary, excluding white margin):
+#     P0 = (-L/2, +L/2, 0), P1 = (+L/2, +L/2, 0),
+#     P2 = (+L/2, -L/2, 0), P3 = (-L/2, -L/2, 0).
+#
+# Geometry:
+#   planeSize = (Lx, Ly) must equal L*(1+2*marginFraction) on both axes.
+#   L and marginFraction are recorded in markers_gt.json (not PROTO fields).
+#   Textured Plane lies in local XY at z = 0 and faces +Z.
+#
+# Texture:
+#   PNG is OpenCV-canonical (cv2.aruco.drawMarker orientation, row 0 = marker +Y).
+#   Do not pre-flip for Plane UV — the ENU Plane + payload optical chain already
+#   yields a detectable pattern. filtering 0; no repeat.
+#   Use classic Appearance+ImageTexture (not PBR) so Camera samples high-contrast
+#   blacks without washout — matches earth_aerial marker23 practice.
+
+PROTO ArucoMarker [
+  field SFVec3f    translation 0 0 0
+  field SFRotation rotation    0 0 1 0
+  field SFVec2f    planeSize   1.25 1.25
+  field MFString   textureUrl  []
+  field SFString   name        "aruco_marker"
+] {
+  Solid {
+    translation IS translation
+    rotation IS rotation
+    name IS name
+    children [
+      Shape {
+        appearance Appearance {
+          texture ImageTexture {
+            url IS textureUrl
+            filtering 0
+            repeatS FALSE
+            repeatT FALSE
+          }
+        }
+        geometry Plane {
+          size IS planeSize
+        }
+      }
+    ]
+  }
+}

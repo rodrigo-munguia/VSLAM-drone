@@ -29,9 +29,12 @@ def make_plan(mission, site):
 def test_exact_registered_paths():
     earth_path, earth = multirotor_site.resolve_site("earth_aerial.wbt")
     path, zaca = multirotor_site.resolve_site("zaca/zaca_aerial.wbt")
+    vmt_path, vmt = multirotor_site.resolve_site("vmt_benchmark/vmt_oval.wbt")
     assert multirotor_site.resolve_site(str(path)) == (path, zaca)
     assert multirotor_site.resolve_site(str(earth_path)) == (earth_path, earth)
+    assert multirotor_site.resolve_site(str(vmt_path)) == (vmt_path, vmt)
     assert earth != zaca and zaca.registration == "zaca-entrance"
+    assert vmt.registration == "vmt-benchmark" and vmt.cruise_z_m == (10.0, 20.0)
     for name in ("mars.wbt", "zaca_aerial.wbt", "/tmp/zaca_aerial.wbt", "zaca/../earth_aerial.wbt"):
         with pytest.raises(ValueError, match="only the audited"):
             multirotor_site.resolve_site(name)

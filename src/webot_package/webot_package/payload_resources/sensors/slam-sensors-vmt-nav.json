@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "id": "slam-sensors-vmt-nav",
+  "camera": {
+    "enabled": true,
+    "sampling_period_ms": 32,
+    "width": 640,
+    "height": 360,
+    "horizontal_fov_rad": 1.5707963267948966,
+    "near_m": 0.2,
+    "far_m": 500.0
+  },
+  "ahrs": {
+    "enabled": true,
+    "sampling_period_ms": 8
+  },
+  "imu": {
+    "enabled": true,
+    "sampling_period_ms": 8
+  },
+  "laser": {
+    "enabled": false,
+    "sampling_period_ms": 40
+  },
+  "navigation": {
+    "enabled": true,
+    "sampling_period_ms": 32,
+    "seed": 7,
+    "sigma_xy_m": 0.5,
+    "sigma_z_m": 0.05,
+    "reference": "payload_ahrs",
+    "frame_id": "odom"
+  }
+}

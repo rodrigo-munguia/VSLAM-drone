@@ -1,0 +1,73 @@
+# VMT Webots benchmark overlay (VMT-IMPL-A8a3).
+# Extends development defaults for vmt_benchmark / markers_gt.json.
+# Marker side length MUST match catalog side_length_m (1.5 m).
+# Do not change generic vmt_dev_params.yaml for this benchmark.
+
+/**:
+  ros__parameters:
+
+    attitude_topic: "/payload/imu"
+    position_input_mode: "split_xy_z"
+    position_xyz_topic: "/payload/external_position_xyz"
+    position_xy_topic: "/payload/external_position_xy"
+    altitude_topic: "/payload/navigation_altitude"
+    image_topic: "/payload/image"
+    camera_info_topic: "/payload/camera_info"
+
+    map_frame_id: "odom"
+    body_frame_id: "payload_ahrs"
+    optical_frame_id: "payload_camera_optical"
+    empty_frame_policy: "allow"
+    tf_body_frame: "payload_ahrs"
+    tf_optical_frame: "payload_camera_optical"
+
+    extrinsics_source: "tf_static"
+    extrinsics_p_bc_x: 0.1
+    extrinsics_p_bc_y: 0.0
+    extrinsics_p_bc_z: 0.0
+    extrinsics_q_bc_w: 0.0
+    extrinsics_q_bc_x: 0.7071067811865476
+    extrinsics_q_bc_y: -0.7071067811865476
+    extrinsics_q_bc_z: 0.0
+
+    nav_reference_origin_policy: "consistent_enu_world"
+    vertical_reference_offset_m: 0.0
+
+    nav_buffer_max_samples: 256
+    nav_max_interval_ns: 0
+    pending_image_max: 32
+    pending_image_max_wait_ns: 200000000
+    split_match_max_pending: 64
+    split_match_max_stamp_delta_ns: 0
+
+    sensor_qos_depth: 64
+    status_log_period_ms: 5000
+
+    # Authoritative catalog side_length_m = 1.5 (DICT_4X4_50).
+    marker_side_length_m: 1.5
+    aruco_dictionary_id: 0
+    enable_nis_gate: true
+    nis_threshold: 16.812
+
+    detections_enable: true
+    detections_topic: "/vmt/detections"
+    detections_include_tentative: true
+    detections_frame_id: "odom"
+    detections_bbox_thickness_m: 0.0
+    detections_class_id_4x4_50: "aruco_4x4_50"
+
+    image_tracks_enable: true
+    image_tracks_topic: "/vmt/image_tracks"
+    image_tracks_require_subscriber: false
+
+    markers_enable: true
+    markers_topic: "/vmt/markers"
+    markers_require_subscriber: false
+    # Benchmark visualization scale k=2 (2σ marginal axes; not a 95% joint region).
+    markers_covariance_sigma_scale: 2.0
+    markers_draw_covariance: true
+    markers_draw_orientation_uncertainty: true
+    markers_orientation_uncertainty_max_rad: 0.7853981633974483  # viz clip π/4
+
+    frame_diagnostics_enable: true
+    frame_diagnostics_topic: "/vmt/frame_diagnostics"

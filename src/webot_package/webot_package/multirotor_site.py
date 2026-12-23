@@ -9,7 +9,11 @@ import re
 PROJECT = Path(__file__).resolve().parents[1]
 WORLDS = PROJECT / "worlds"
 CONFIG = PROJECT / "resource" / "mission_environments"
-REGISTERED = {"earth_aerial.wbt": "earth", "zaca/zaca_aerial.wbt": "zaca"}
+REGISTERED = {
+    "earth_aerial.wbt": "earth",
+    "zaca/zaca_aerial.wbt": "zaca",
+    "vmt_benchmark/vmt_oval.wbt": "vmt_benchmark",
+}
 
 
 @dataclass(frozen=True)

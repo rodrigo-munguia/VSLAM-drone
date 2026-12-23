@@ -1,0 +1,160 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+  - Class: rviz_common/Views
+    Name: Views
+  - Class: rviz_common/Selection
+    Name: Selection
+  - Class: rviz_common/Tool Properties
+    Name: Tool Properties
+  - Class: rviz_common/Time
+    Name: Time
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Enabled: true
+      Name: Grid
+      Cell Size: 5
+      Line Style:
+        Line Width: 0.03
+        Value: Lines
+      Color: 160; 160; 160
+      Plane Cell Count: 40
+      Reference Frame: <Fixed Frame>
+    - Alpha: 1
+      Buffer Length: 1
+      Class: rviz_default_plugins/Path
+      Color: 80; 160; 255
+      Enabled: true
+      Line Style: Lines
+      Line Width: 0.06
+      Name: Reference Trajectory
+      Pose Style: None
+      Topic:
+        Depth: 5
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+        Value: /vmt_benchmark/reference_path
+    - Alpha: 1
+      Buffer Length: 1
+      Class: rviz_default_plugins/Path
+      Color: 40; 220; 80
+      Enabled: true
+      Line Style: Lines
+      Line Width: 0.05
+      Name: Truth Trajectory
+      Pose Style: None
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        Reliability Policy: Reliable
+        Value: /vmt_benchmark/truth_path
+    - Alpha: 1
+      Buffer Length: 1
+      Class: rviz_default_plugins/Path
+      Color: 255; 180; 40
+      Enabled: true
+      Line Style: Lines
+      Line Width: 0.04
+      Name: Navigation Trajectory
+      Pose Style: None
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        Reliability Policy: Reliable
+        Value: /vmt_benchmark/navigation_path
+    - Class: rviz_default_plugins/MarkerArray
+      Enabled: true
+      Name: Ground Truth Markers
+      Namespaces:
+        {}
+      Topic:
+        Depth: 5
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+        Value: /vmt_benchmark/ground_truth
+    - Class: rviz_default_plugins/MarkerArray
+      Enabled: true
+      Name: Estimated Markers
+      Namespaces:
+        {}
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        Reliability Policy: Reliable
+        Value: /vmt_benchmark/estimated_markers
+    - Class: rviz_default_plugins/MarkerArray
+      Enabled: true
+      Name: Position Covariance
+      Namespaces:
+        {}
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        Reliability Policy: Reliable
+        Value: /vmt_benchmark/position_covariance
+    - Class: rviz_default_plugins/MarkerArray
+      Enabled: true
+      Name: Orientation Uncertainty
+      Namespaces:
+        {}
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        Reliability Policy: Reliable
+        Value: /vmt_benchmark/orientation_uncertainty
+    - Class: rviz_default_plugins/MarkerArray
+      Enabled: true
+      Name: Marker Errors
+      Namespaces:
+        {}
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        Reliability Policy: Reliable
+        Value: /vmt_benchmark/errors
+    - Class: rviz_default_plugins/Image
+      Enabled: true
+      Name: Annotated Camera
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        Reliability Policy: Reliable
+        Value: /vmt/image_tracks
+      Max Value: 1
+      Median window: 5
+      Min Value: 0
+      Normalize Range: false
+  Enabled: true
+  Global Options:
+    Background Color: 48; 48; 48
+    Fixed Frame: odom
+    Frame Rate: 30
+  Name: root
+  Tools:
+    - Class: rviz_default_plugins/Interact
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/Select
+    - Class: rviz_default_plugins/FocusCamera
+    - Class: rviz_default_plugins/Measure
+  Value: true
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Distance: 95
+      Focal Point:
+        X: 0
+        Y: 0
+        Z: 4
+      Focal Shape Fixed Size: true
+      Focal Shape Size: 0.05
+      Name: Current View
+      Near Clip Distance: 0.01
+      Pitch: 0.85
+      Yaw: 0.7
+Window Geometry:
+  Height: 900
+  Width: 1400
+  Image:
+    collapsed: false

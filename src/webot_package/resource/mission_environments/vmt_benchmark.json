@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "world": "vmt_benchmark/vmt_oval.wbt",
+  "registration": "vmt-benchmark",
+  "axes": "ENU",
+  "altitude": "world_up",
+  "step_ms": 8,
+  "footprint_m": [-80, -80, 80, 80],
+  "margin_m": 25,
+  "cruise_z_m": [10, 20],
+  "spawn_m": [0, 0, 0.2],
+  "pad_xy_m": [0, 0],
+  "pad_surface_z_m": 0.0,
+  "touchdown_z_m": 0.07
+}

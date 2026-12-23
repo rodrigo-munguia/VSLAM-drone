@@ -1,0 +1,130 @@
+{
+  "schema_version": 1,
+  "id": "vmt-camera-smoke",
+  "frame": {
+    "registration": "vmt-benchmark",
+    "altitude": "world_up"
+  },
+  "items": [
+    {
+      "id": "lift",
+      "type": "vertical_takeoff",
+      "from": [
+        0,
+        0,
+        0.07
+      ],
+      "to": [
+        0,
+        0,
+        10.0
+      ]
+    },
+    {
+      "id": "to-m7",
+      "type": "line",
+      "from": [
+        0,
+        0,
+        10.0
+      ],
+      "to": [
+        -8,
+        -19,
+        10.0
+      ]
+    },
+    {
+      "id": "over-m7",
+      "type": "waypoint",
+      "enu": [
+        -8,
+        -19,
+        10.0
+      ],
+      "arrival": "stop"
+    },
+    {
+      "id": "inspect-m7",
+      "type": "hover",
+      "at": [
+        -8,
+        -19,
+        10.0
+      ],
+      "seconds": 2
+    },
+    {
+      "id": "to-m23",
+      "type": "line",
+      "from": [
+        -8,
+        -19,
+        10.0
+      ],
+      "to": [
+        16,
+        10.5,
+        10.0
+      ]
+    },
+    {
+      "id": "over-m23",
+      "type": "waypoint",
+      "enu": [
+        16,
+        10.5,
+        10.0
+      ],
+      "arrival": "stop"
+    },
+    {
+      "id": "inspect-m23",
+      "type": "hover",
+      "at": [
+        16,
+        10.5,
+        10.0
+      ],
+      "seconds": 2
+    },
+    {
+      "id": "to-pad",
+      "type": "line",
+      "from": [
+        16,
+        10.5,
+        10.0
+      ],
+      "to": [
+        0,
+        0,
+        10.0
+      ]
+    },
+    {
+      "id": "pad-approach",
+      "type": "waypoint",
+      "enu": [
+        0,
+        0,
+        10.0
+      ],
+      "arrival": "stop"
+    },
+    {
+      "id": "land",
+      "type": "vertical_land",
+      "from": [
+        0,
+        0,
+        10.0
+      ],
+      "to": [
+        0,
+        0,
+        0.07
+      ]
+    }
+  ]
+}

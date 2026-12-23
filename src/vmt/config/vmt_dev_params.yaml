@@ -1,0 +1,84 @@
+# VMT development parameters (VMT-IMPL-A7a).
+# Target: unified payload stack with navigation-enabled sensor profile
+# (e.g. slam-sensors-nav / slam-sensors-nav-zero) publishing:
+#   /payload/imu (AHRS orientation-only Imu)
+#   /payload/external_position_xy + /payload/navigation_altitude
+#   /payload/image + /payload/camera_info
+#   /tf_static (payload → payload_ahrs / payload_camera_optical)
+# Use use_sim_time:=true for Webots.
+#
+# PROVISIONAL — marker_side_length_m, nis_threshold, and several buffer
+# capacities are uncalibrated operational starting values.
+
+/**:
+  ros__parameters:
+
+    # --- Topics (semantic names; /payload/imu is AHRS orientation, not raw IMU) ---
+    attitude_topic: "/payload/imu"
+    position_input_mode: "split_xy_z"   # split_xy_z | complete_xyz
+    position_xyz_topic: "/payload/external_position_xyz"
+    position_xy_topic: "/payload/external_position_xy"
+    altitude_topic: "/payload/navigation_altitude"
+    image_topic: "/payload/image"
+    camera_info_topic: "/payload/camera_info"
+
+    # --- Frames ---
+    map_frame_id: "odom"
+    body_frame_id: "payload_ahrs"
+    optical_frame_id: "payload_camera_optical"
+    empty_frame_policy: "allow"         # allow | reject
+    tf_body_frame: "payload_ahrs"
+    tf_optical_frame: "payload_camera_optical"
+
+    # --- Camera extrinsics T_BC (optical → body FLU) ---
+    # Prefer TF. Configured values match slam-default assembly (camera vs AHRS).
+    extrinsics_source: "tf_static"      # tf_static | configured
+    extrinsics_p_bc_x: 0.1
+    extrinsics_p_bc_y: 0.0
+    extrinsics_p_bc_z: 0.0
+    extrinsics_q_bc_w: 0.0
+    extrinsics_q_bc_x: 0.7071067811865476
+    extrinsics_q_bc_y: -0.7071067811865476
+    extrinsics_q_bc_z: 0.0
+
+    # --- Navigation reference origin ---
+    # Verified: payload XY is world-ENU AHRS position; altitude is absolute ENU Z;
+    # both share acquisition stamps and frame_id=odom (Webots ENU / odom origin).
+    # No vertical offset required. Do not latch first altitude as origin.
+    nav_reference_origin_policy: "consistent_enu_world"
+    vertical_reference_offset_m: 0.0
+
+    # --- Navigation buffers / pending sync (PROVISIONAL) ---
+    nav_buffer_max_samples: 256
+    nav_max_interval_ns: 0              # 0 = disabled
+    pending_image_max: 32
+    pending_image_max_wait_ns: 200000000   # 200 ms acquisition-time wait
+    split_match_max_pending: 64
+    split_match_max_stamp_delta_ns: 0      # exact stamp match (payload contract)
+
+    sensor_qos_depth: 64                # reliable KeepLast — matches payload
+    status_log_period_ms: 5000
+
+    # --- Marker / processor (PROVISIONAL — uncalibrated) ---
+    marker_side_length_m: 1.0
+    aruco_dictionary_id: 0              # DICT_4X4_50
+    enable_nis_gate: true
+    nis_threshold: 16.812               # chi2_6 99% provisional
+
+    # --- Detection reporting / diagnostics (VMT-IMPL-A7b) ---
+    detections_enable: true
+    detections_topic: "/vmt/detections"
+    detections_include_tentative: false
+    detections_frame_id: "odom"         # consistent ENU world (A7a)
+    detections_bbox_thickness_m: 0.0    # planar; not part of EKF model
+    detections_class_id_4x4_50: "aruco_4x4_50"  # provisional; not marker_id
+
+    image_tracks_enable: true
+    image_tracks_topic: "/vmt/image_tracks"
+    image_tracks_require_subscriber: true
+
+    markers_enable: true
+    markers_topic: "/vmt/markers"
+    markers_require_subscriber: true
+    markers_covariance_sigma_scale: 1.0   # 1σ position ellipsoid
+    markers_draw_covariance: true
