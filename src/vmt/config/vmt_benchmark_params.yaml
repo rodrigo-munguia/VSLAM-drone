@@ -43,6 +43,13 @@
     sensor_qos_depth: 64
     status_log_period_ms: 5000
 
+    # --- Processing control (VMT-IMPL-A7c) ---
+    # true: process images from startup. false: wait for a goal on the
+    # /vmt/track_markers action. Canceling a goal stops processing either way.
+    auto_start: true
+    # Republication of retained estimates while stopped (PROVISIONAL).
+    idle_detection_publish_rate_hz: 2.0
+
     # Authoritative catalog side_length_m = 1.5 (DICT_4X4_50).
     marker_side_length_m: 1.5
     aruco_dictionary_id: 0
@@ -54,6 +61,14 @@
     aruco_adaptive_window_max: 5
     enable_nis_gate: true
     nis_threshold: 16.812
+
+    # --- Additional position measurement uncertainty (VMT-IMPL-A8c2) ---
+    # Standard deviations in metres (horizontal is per axis), added to the
+    # visual map-frame position variance. Zero = visual-only covariance, for
+    # accurate navigation. Set to the expected navigation position error;
+    # bias, drift and attitude error are not modelled.
+    additional_position_noise_xy_m: 0.0
+    additional_position_noise_z_m: 0.0
 
     # --- Confirmation (VMT-IMPL-A8b5b1; PROVISIONAL) ---
     # Evidence for the current pose hypothesis; restarts on init and recovery.

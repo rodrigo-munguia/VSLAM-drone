@@ -549,8 +549,16 @@ class VmtBenchmarkViz(Node):
         now_ns = int(now.nanoseconds)
         # Prefer latest diagnostics stamp domain when available.
         ref = self._last_diag_stamp_ns if self._last_diag_stamp_ns is not None else now_ns
+        # No recent frames (VMT processing stopped): expire on simulation time.
+        # Without sim time the two clocks may be unrelated.
+        idle = (self.get_clock().ros_time_is_active
+                and now_ns > ref + int(self.activity_duration_s * 1e9))
+        if idle:
+            ref = now_ns
         prune_expired(self._activities, ref)
         self._publish_activity_markers(now_ns=ref)
+        if idle and self.publish_observation_links and self._known_link_ids:
+            self._publish_observation_links(stamp_ns=ref)
 
     def _publish_activity_markers(
         self, *, now_ns: int, force_clear: bool = False

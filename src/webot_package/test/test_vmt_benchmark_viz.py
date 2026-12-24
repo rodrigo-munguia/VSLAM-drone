@@ -6,6 +6,7 @@ import math
 import os
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -13,6 +14,7 @@ import yaml
 
 from webot_package.mission_contract import load_mission
 from webot_package.mission_geometry import compile_mission
+from webot_package.vmt_benchmark_activity import MarkerActivity
 from webot_package.vmt_benchmark_catalog import (
     EXPECTED_IDS,
     ORIGINAL_IDS,
@@ -178,6 +180,20 @@ def test_maintained_configs_select_evidence_confirmation(name):
     }
 
 
+def test_additional_position_noise_is_zero_except_in_the_overlay():
+    config = VMT_PARAMS.parent
+    load = lambda n: yaml.safe_load((config / n).read_text())["/**"]["ros__parameters"]
+    for name in ("vmt_dev_params.yaml", "vmt_benchmark_params.yaml"):
+        assert load(name)["additional_position_noise_xy_m"] == 0.0
+        assert load(name)["additional_position_noise_z_m"] == 0.0
+    # The overlay may change nothing else.
+    assert load("vmt_noisy_nav_overlay.yaml") == {
+        "additional_position_noise_xy_m": 0.5,
+        "additional_position_noise_z_m": 0.0,
+    }
+    assert "--vmt-overlay" in LAUNCHER.read_text()
+
+
 def test_parse_marker_id_and_unmatched_handling():
     assert parse_marker_id("aruco_4x4_50/7") == 7
     assert parse_marker_id("7") == 7
@@ -326,3 +342,30 @@ def test_gt_uav_off_by_default():
 
     sig = inspect.signature(VmtBenchmarkViz.__init__)
     assert sig.parameters["publish_gt_uav"].default is False
+
+
+@pytest.mark.parametrize("name", ["vmt_dev_params.yaml", "vmt_benchmark_params.yaml"])
+def test_processing_control_defaults(name):
+    params = yaml.safe_load((ROOT / "src/vmt/config" / name).read_text())
+    params = next(iter(params.values()))["ros__parameters"]
+    assert params["auto_start"] is True
+    assert params["idle_detection_publish_rate_hz"] == 2.0
+
+
+@pytest.mark.parametrize("sim_time, expired", [(True, True), (False, False)])
+def test_activity_expires_while_frames_are_stopped(sim_time, expired):
+    from webot_package.vmt_benchmark_viz import VmtBenchmarkViz
+
+    links = []
+    viz = SimpleNamespace(
+        _last_diag_stamp_ns=10_000_000_000, activity_duration_s=0.75,
+        _activities={7: MarkerActivity("accepted", 10_000_000_000, 10_750_000_000)},
+        publish_observation_links=True, _known_link_ids={7},
+        get_clock=lambda: SimpleNamespace(
+            now=lambda: SimpleNamespace(nanoseconds=12_000_000_000),
+            ros_time_is_active=sim_time),
+        _publish_activity_markers=lambda now_ns: None,
+        _publish_observation_links=lambda stamp_ns: links.append(stamp_ns))
+    VmtBenchmarkViz._tick_activity(viz)
+    assert (not viz._activities) is expired
+    assert bool(links) is expired

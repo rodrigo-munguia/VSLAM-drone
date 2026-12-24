@@ -5,7 +5,9 @@
 | [`../README.md`](../README.md) | **Start here** — build, launch, operator controls |
 | [`contracts/localslam_timing.md`](contracts/localslam_timing.md) | Production LocalSLAM timestamp-driven EKF cycle |
 | [NAM-DESIGN-001](design/navigation-aided-mapper.md) | Navigation-Aided Mapper living technical design (v0.48) under [ADR-ATP-001](adr/aerial-target-perception.md) |
-| [VMT-DESIGN-001](design/visual-marker-tracking.md) | Visual Marker Tracking living technical design (v1.8; formerly ARUCO-DESIGN-001); geometric core through Detection3D reporting (A7b), Webots benchmark env/mission (A8a1–A8a2), marker board Z-fight fix (A8a2b); package `vmt`; related [ADR-ATP-001](adr/aerial-target-perception.md); independent of NAM/LS/GS |
+| [VMT-DESIGN-001](design/visual-marker-tracking.md) | Visual Marker Tracking living technical design (v3.3; formerly ARUCO-DESIGN-001); package `vmt`; related [ADR-ATP-001](adr/aerial-target-perception.md); independent of NAM/LS/GS |
+| [`guides/vmt-usage.md`](guides/vmt-usage.md) | VMT operator guide: build, ROS interfaces, parameters, oval benchmark, start/stop action |
+| [`milestones/vmt-m1.md`](milestones/vmt-m1.md) | VMT-M1 milestone: accepted scope, simulation results, limitations |
 | [`fixtures/`](fixtures/) | Tracked mission / profile / payload JSON retained for tests and operator guides |
 | [`evidence/`](evidence/) | Local-only experimental evidence (gitignored): `nam-*`, `vslam-*` slice trees (reports, plots, recordings) |
 | [`../artifacts/`](../artifacts/) | Local-only generated workspaces (gitignored): experiments, datasets, runtime, tmp |

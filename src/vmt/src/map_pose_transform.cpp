@@ -99,6 +99,21 @@ void clear_measurement(MapMarkerMeasurement & out)
 
 }  // namespace
 
+bool validate_additional_position_noise(
+  const AdditionalPositionNoise & noise, std::string * message)
+{
+  if (std::isfinite(noise.xy_m) && noise.xy_m >= 0.0 &&
+    std::isfinite(noise.z_m) && noise.z_m >= 0.0)
+  {
+    return true;
+  }
+  if (message != nullptr) {
+    *message =
+      "additional_position_noise: xy_m and z_m must be finite and >= 0";
+  }
+  return false;
+}
+
 bool MapPoseTransformer::build_transform_jacobian(
   const Vec3d & rvec_CA,
   const Quatd & q_MC,
@@ -304,6 +319,22 @@ MapTransformStatus MapPoseTransformer::transform(
   }
   // Soft diagnostic — do not invalidate solely on radial null residual.
   (void)radial_null_ok(R_M, q_MA, kRadialNullTol);
+
+  // Added after the visual covariance has passed its own checks, so it cannot
+  // hide an invalid one. A nonnegative diagonal keeps R_M symmetric and PSD.
+  if (!validate_additional_position_noise(noise_)) {
+    out.covariance_valid = false;
+    out.message = "pose ok; additional position noise invalid";
+    return MapTransformStatus::Ok;
+  }
+  R_M(0, 0) += noise_.xy_m * noise_.xy_m;
+  R_M(1, 1) += noise_.xy_m * noise_.xy_m;
+  R_M(2, 2) += noise_.z_m * noise_.z_m;
+  if (!mat77_finite(R_M)) {
+    out.covariance_valid = false;
+    out.message = "pose ok; map covariance nonfinite";
+    return MapTransformStatus::Ok;
+  }
 
   out.covariance = R_M;
   out.covariance_valid = true;

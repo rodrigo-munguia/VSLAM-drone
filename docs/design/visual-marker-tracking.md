@@ -5,9 +5,9 @@
 **Intended production environment:** UAV Accelerator  
 **Module:** Visual Marker Tracking (VMT)  
 **ROS 2 package:** `vmt` (`src/vmt/`)  
-**Version:** 3.0  
-**Date:** 2026-12-23  
-**Status:** Living technical design — VMT Webots twelve-marker benchmark with Tentative expiration (A8b5a), adaptive corner refinement (A8b5b0a/b), evidence-based confirmation (A8b5b1), A8b5 diagnostics, and RViz refinements; noisy-nav remains A8c
+**Version:** 3.3  
+**Date:** 2026-12-24  
+**Status:** Living technical design — VMT Webots twelve-marker benchmark with Tentative expiration (A8b5a), adaptive corner refinement (A8b5b0a/b), evidence-based confirmation (A8b5b1), A8b5 diagnostics, and RViz refinements; horizontal navigation sensitivity characterized (A8c1); configurable additional position measurement uncertainty (A8c2); minimal ROS 2 processing control action (A7c)
 
 **Document identity:** Formerly **ARUCO-DESIGN-001** (v0.1–v0.2). Renamed to **VMT-DESIGN-001** at v0.3 to reflect the generic Visual Marker Tracking module. Historical **ARUCO-DESIGN** / **ARUCO-DEMO** identifiers remain valid for completed design revisions and investigations.
 
@@ -27,7 +27,7 @@ Unlike an accepted architecture decision record, this document is intentionally 
 
 Changes should be motivated by demonstrated requirements, identified limitations or measurable improvements rather than speculative complexity.
 
-**Implementation status:** **VMT-IMPL-A1**–**A6c** complete in `vmt_core`. **A7a** sensor ingest + **A7b** Detection3DArray / annotated image / RViz markers on `vmt_node`. Mission-facing ROS action remains deferred (**A7c+**).
+**Implementation status:** **VMT-IMPL-A1**–**A6c** complete in `vmt_core`. **A7a** sensor ingest, **A7b** Detection3DArray / annotated image / RViz markers, and **A7c** minimal processing-control action (`/vmt/track_markers`, `vmt/action/TrackMarkers`) complete on `vmt_node`. This is a generic VMT control interface, independent of any future UAV Accelerator or `DetectObjects` action contract.
 
 Decision status language used throughout:
 
@@ -51,7 +51,7 @@ Principal objectives:
 - Express marker poses in a common navigation / map frame using external vehicle pose.
 - Maintain independent, temporally smoothed pose estimates per marker identity.
 - Retain previously observed static markers when they leave the field of view.
-- Expose a session-oriented ROS 2 action interface for start/stop and accumulated results.
+- Expose a ROS 2 action to start and stop processing; report accumulated results on a continuous topic.
 - Remain transferable between VSLAM-drone and UAV Accelerator without redesigning the detector or estimator core.
 
 The UAV navigation solution is an **external input**. The module does **not** estimate the UAV pose jointly with target poses.
@@ -101,7 +101,7 @@ The module shall support:
 - Smoothing marker pose estimates over successive observations via a direct-state EKF bank.
 - Maintaining internal state covariance estimates (\(7 \times 7\) per track).
 - Retaining previously detected static markers when they leave the camera field of view.
-- Starting and stopping detection sessions through a ROS 2 action.
+- Starting and stopping processing through a ROS 2 action.
 - Reporting accumulated marker detections.
 
 ### 4.2 Extensibility objectives (Candidate / future)
@@ -190,7 +190,7 @@ Future production attitude topic name: `/slam/attitude` (remap). **Do not** subs
 - **Confidence:** placeholder `score=1.0` (confirmed) / `0.5` (tentative if enabled) — **not** calibrated probability.
 - **Timestamps:** array header = reporting snapshot (processed image stamp); each `Detection3D.header` = `last_accepted_stamp` (observation freshness). EKF not advanced solely to publish.
 - **Diagnostics:** annotated image (observations vs predicted projections); RViz outline/axes/text/1σ position ellipsoid; DELETEALL + empty detections on clock reset.
-- Action / session lifecycle: deferred (**A7c+**).
+- Processing control action: **Established (A7c)**; see §6.6.
 
 ---
 
@@ -389,17 +389,15 @@ The estimator shall support:
 - **Frame results:** `FrameProcessResult` separates current-frame detections/diagnostics from accumulated tracks exposed via `tracks()`.
 - **Revisit projection:** `project_marker_pose` / `project_track` using object points and calibrated `projectPoints`; FOV / behind-camera flags; occlusion not modelled; projections do not restrict detection.
 - Diagnostic drawing (`draw_marker_projection`) remains separate from processing.
-- ROS subscriptions / measurement-time sync: **Established (A7a)**. Detection reporting / diagnostics: **Established (A7b)**. Actions: deferred (**A7c+**).
+- ROS subscriptions / measurement-time sync: **Established (A7a)**. Detection reporting / diagnostics: **Established (A7b)**. Minimal processing-control action (`/vmt/track_markers`): **Established (A7c)** — generic start/stop control only, independent of UAV Accelerator / `DetectObjects`.
 
-### 6.6 Detection session management
+### 6.6 Processing control (Established — VMT-IMPL-A7c)
 
-Responsibilities:
-
-- Start and stop detection processing.
-- Manage detection session state.
-- Apply requested class selection.
-- Provide accumulated detection results.
-- Handle cancellation and error reporting.
+- `/vmt/track_markers` (`vmt/action/TrackMarkers`) starts processing when a goal is accepted and stops it on cancellation. It is a generic VMT interface, not the production `DetectObjects` contract.
+- States are STOPPED and RUNNING. One goal at a time; further goals are rejected.
+- The action carries no detections or class selection; accumulated estimates stay on `/vmt/detections`.
+- Stopping keeps the filter bank and clears pending images. A restart uses only images acquired after it.
+- A clock reset or shutdown aborts the active goal.
 
 **Established principle:** The session interface shall not contain the geometric localization or target estimation algorithms.
 
@@ -667,9 +665,10 @@ where \(J\) is the \(8 \times 6\) image-projection Jacobian w.r.t. the pose para
 1. Constant configurable covariance for debugging and baseline comparisons.
 2. Geometry-dependent covariance from the PnP projection Jacobian (**implemented**, VMT-IMPL-A3b).
 3. Map-frame transform \(R_M=G\Sigma_{\mathrm{PnP}}G^\top\) conditional on deterministic \(T_{MC}\) (**implemented**, VMT-IMPL-A4b).
-4. Geometry-dependent covariance augmented by external navigation and extrinsic uncertainty (**deferred**).
+4. Configurable additional map-frame position uncertainty, \(R_M=G\Sigma_{\mathrm{PnP}}G^\top+\operatorname{diag}(\sigma_{xy}^2,\sigma_{xy}^2,\sigma_z^2,0,0,0,0)\) (**implemented**, VMT-IMPL-A8c2; zero by default; see §13e).
+5. Covariance propagated from external navigation and extrinsic uncertainty (**possible future enhancement**, not a current requirement).
 
-Exact operational \(\sigma_u\) defaults, covariance floors/regularization and navigation-uncertainty propagation: **Open** (D9 remainder).
+Exact operational \(\sigma_u\) defaults, covariance floors/regularization and navigation-uncertainty propagation: **Open** (D9 remainder). A8c1 (§13e) shows that an unmodelled horizontal error of a few centimetres dominates; A8c2 covers it with an operator-set additive term.
 
 **Established interpretation caution:** Independent target filters are **conditional on the external navigation solution**. Shared navigation errors can correlate different target estimates and successive measurements. Filter covariance shall **not** automatically be interpreted as a fully consistent global target-pose uncertainty.
 
@@ -752,7 +751,7 @@ Observation accounting: one image observation with two IPPE candidates counts as
 
 ### 9.3 Retention policy (Established for static markers)
 
-Static marker estimates should remain available throughout the detection session, even when markers are no longer visible. **Established (v1.1):** confirmed tracks are not auto-expired by default; removal/reset is explicit. Cross-session persistence and ROS session reset: **Open** (A7).
+Static marker estimates should remain available throughout the detection session, even when markers are no longer visible. **Established (v1.1):** confirmed tracks are not auto-expired by default; removal/reset is explicit. Tracks persist across stop and start of processing (A7c). Persistence across node restarts: **Open**.
 
 ### 9.4 Open lifecycle decisions
 
@@ -760,8 +759,7 @@ Static marker estimates should remain available throughout the detection session
 - Outlier rejection / innovation gating (position and orientation).
 - Dynamic target expiration.
 - Reinitialization after prolonged absence or geometry failure (including recovery from incorrect planar pose initialization).
-- Session reset policy.
-- Persistence across separate detection sessions.
+- Persistence across node restarts.
 - Handling of repeated physical marker IDs.
 - When to fall back to position-only updates.
 
@@ -809,7 +807,7 @@ Provisional implementation sequence (slice granularity may be refined according 
 | **VMT-IMPL-A6c** | Complete image-to-track pipeline and revisit prediction |
 | **VMT-IMPL-A7a** | ROS sensor integration / measurement-time sync (`vmt_node`) |
 | **VMT-IMPL-A7b** | Detection reporting and diagnostic visualization (**done**) |
-| **VMT-IMPL-A7c** | Mission-facing ROS action / session (as needed) |
+| **VMT-IMPL-A7c** | Minimal ROS 2 processing-control action (`/vmt/track_markers`, `vmt/action/TrackMarkers`) — **Complete (v3.3)**; generic VMT control, independent of UAV Accelerator |
 | **VMT-IMPL-A8** | Independent simulation validation |
 | **VMT-IMPL-A9** | UAV Accelerator integration |
 
@@ -826,15 +824,15 @@ Unresolved design decisions shall be consolidated progressively during implement
 | D1 | Exact production ROS 2 action definition | Open |
 | D2 | Exact production output frame identifier | Open (candidate: ENU @ `/flight/reference_point`) |
 | D3 | Navigation input messages and adaptation strategy | **Partially resolved (v1.4)** — `/payload/imu` orientation-only + XYZ/`split_xy_z` PointStamped adapters; verified `odom` ENU origin; PX4 VLP adapter still **Open** |
-| D4 | Image and pose synchronization / buffering | **Partially resolved (v1.4)** — pending-image queue + measurement-time `CameraPoseQuery`; no extrapolation; action/session sync still **Open** |
+| D4 | Image and pose synchronization / buffering | **Partially resolved (v1.4)** — pending-image queue + measurement-time `CameraPoseQuery`; no extrapolation; restart acquisition boundary (A7c) |
 | D5 | Camera calibration and extrinsic representation | **Partially resolved (v1.4)** — CameraInfo→`CameraCalibration`; TF/configured \(T_{BC}\); gimbal / dynamic extrinsics still **Open** |
 | D6 | PnP solver selection and ambiguity handling | **Partially resolved (v1.2)** — IPPE Square + retention (v0.5); temporal ranking / gating / tentative recovery implemented (A6b); operational threshold calibration and multi-hypothesis banks still **Open** |
 | D7 | Filter state representation | **Resolved (baseline)** — 7-D direct state \([p^\top,\; q^\top]^\top\); velocities deferred; error-state not baseline. Static nominal process with configurable RW noise (**Established**) |
 | D8 | Process noise formulation | **Partially resolved (v0.9)** — \(Q(\Delta t)=\Delta t\, G(q)\operatorname{blockdiag}(s_p I_3, s_\theta I_3)G(q)^\top\) implemented in `DirectPoseEkf`; default operational \(s_p\), \(s_\theta\) still **Open** |
-| D9 | Measurement covariance formulation | **Partially resolved (v0.8)** — stages 2–3a: \(\Sigma_{\mathrm{PnP}}\) + map-frame \(R_M=G\Sigma G^\top\) conditional on deterministic \(T_{MC}\); operational \(\sigma_u\) / floors / nav–extrinsic uncertainty still **Open** |
+| D9 | Measurement covariance formulation | **Partially resolved (v0.8)** — stages 2–3a: \(\Sigma_{\mathrm{PnP}}\) + map-frame \(R_M=G\Sigma G^\top\) conditional on deterministic \(T_{MC}\); additive position uncertainty implemented (v3.2 / A8c2); operational \(\sigma_u\) / floors / full nav–extrinsic propagation still **Open** |
 | D10 | Track initialization and confirmation | **Partially resolved (v1.2)** — lowest-RMSE init + optional ambiguous \(P_0\) inflation; confirmation = hypothesis-local evidence (v3.0 / A8b5b1), replacing accepted-count + disambiguation; tentative recovery provisional; field-calibrated defaults still **Open** |
 | D11 | Innovation gating and outlier rejection | **Partially resolved (v1.2)** — NIS gate + three ranking modes; provisional \(\chi^2_6\) 99% = 16.812 for experiments; operational calibration still **Open** |
-| D12 | Session and track persistence | **Partially resolved (v1.1)** — in-session confirmed retention + explicit remove/clear; cross-session / ROS reset still **Open** (A7) |
+| D12 | Session and track persistence | **Partially resolved (v1.1)** — in-session confirmed retention + explicit remove/clear; kept across stop/start, cleared on clock reset (A7c); persistence across node restarts still **Open** |
 | D13 | Detection reporting and confidence semantics | **Partially resolved (v1.5)** — Detection3DArray accumulated confirmed; placeholder score; calibrated confidence / production class still **Open** |
 | D14 | Visibility prediction strategy beyond diagnostics | Open |
 | D15 | Quantitative validation criteria | Open |
@@ -973,7 +971,7 @@ Unresolved design decisions shall be consolidated progressively during implement
 - Duplicate physical IDs in one frame rejected before any fusion.
 - Lazy track prediction; confirmed retention across gaps; no auto-expiration.
 - Diagnostic revisit projection only; full-image detection remains baseline.
-- ROS sensor integration: **Established** (**A7a**). Detection reporting / diagnostics: **Established** (**A7b**). Action: **Open** (**A7c+**).
+- ROS sensor integration: **Established** (**A7a**). Detection reporting / diagnostics: **Established** (**A7b**). Processing control action: **Established** (**A7c**).
 
 ### Accepted ROS sensor-integration decisions (v1.4 / VMT-IMPL-A7a)
 
@@ -1088,6 +1086,8 @@ Evaluation/visualization only — no estimator, detector, candidate-selection, o
 ./launch/stacks/webots_vmt_benchmark.sh                  # oval, ideal nav, realtime+render+RViz
 ./launch/stacks/webots_vmt_benchmark.sh --smoke --no-rviz # camera-smoke bounded validation
 ./launch/stacks/webots_vmt_benchmark.sh --nav noisy       # σ_xy=0.5, σ_z=0.05
+# imperfect navigation: also load the additional measurement uncertainty (not automatic)
+./launch/stacks/webots_vmt_benchmark.sh --nav noisy --vmt-overlay src/vmt/config/vmt_noisy_nav_overlay.yaml
 ```
 
 Ideal nav default: `slam-sensors-vmt-nav-zero`. Noisy: `slam-sensors-vmt-nav`. Artifacts under `artifacts/runtime/`.
@@ -1142,6 +1142,27 @@ Evidence: `docs/evidence/vmt-impl-a8b5b0/`.
 
 **All thresholds remain provisional pending broader navigation and real-camera validation.** Expiration, recovery triggers and the estimator equations are unchanged. Evidence: `docs/evidence/vmt-impl-a8b5b1/`, `docs/evidence/vmt-impl-a8b5b0b/`.
 
+**Horizontal navigation sensitivity (Verified — A8c1; no estimator change):** independent zero-mean XY noise was added to the navigation position, with ideal altitude and attitude, on the recorded oval (21 noise seeds) and in one live XY-50 oval.
+
+- *Result:* at \(\sigma=0.10\), \(0.25\) and \(0.50\) m per axis the estimator does not build a map. With seed 7 no marker is Confirmed and no track remains at landing; over 21 seeds XY-10 ends with 0.24 of 12 Confirmed on average. The limit lies between 0.02 m (12/12 Confirmed) and 0.05 m (2.9/12).
+- *Mechanism:* \(R_M\) contains only PnP uncertainty, so position innovations fail the NIS gate (71–91 % of observations; in at least 99.9 % of failures the position part alone is out of range). Two rejects restart a Tentative track, so hypotheses rarely reach the 0.5 s needed for confirmation, and unconfirmed tracks expire after each pass.
+- *Accuracy:* filtered position RMSE equals single-measurement RMSE at these levels (0.20, 0.37, 0.71 m), so there is no averaging benefit. Orientation is almost unaffected.
+- *Diagnostic counterfactual:* adding \(\mathrm{diag}(\sigma^2,\sigma^2,0)\) to the position block of the recorded \(S\) lets 98 % of observations pass the unchanged gate. This is not a closed-loop result.
+- *Covariance:* reported position covariance is already optimistic with ideal navigation (31 % of errors inside the 95 % ellipsoid; process noise is zero by default), so a navigation term alone will not make it consistent.
+
+Confirmation, recovery, gating and noise parameters are unchanged. Evidence: `docs/evidence/vmt-impl-a8c1/`.
+
+**Additional position measurement uncertainty (Established — A8c2):** `MapPoseTransformer` adds \(\operatorname{diag}(\sigma_{xy}^2,\sigma_{xy}^2,\sigma_z^2)\) to the position block of every candidate's valid visual \(R_M\). Initialization, ranking, gating, correction and recovery use the same \(R_M\). EKF and all policies are unchanged.
+
+- *Parameters:* `additional_position_noise_xy_m` (per axis) and `additional_position_noise_z_m`, standard deviations in metres, finite and ≥ 0. Zero is the core, ROS and ideal-navigation default and reproduces earlier results exactly.
+- *Imperfect navigation:* `src/vmt/config/vmt_noisy_nav_overlay.yaml` sets 0.50 / 0.0 and is loaded only on request. Set `xy` to the expected horizontal navigation error per axis and `z` to the expected altitude error. The values are simulation settings, not hardware recommendations.
+- *Result with XY-50 noise:* EKF corrections rise from 9.4 % to 98.7 % of observations; 12/12 markers Confirmed and kept with five noise seeds and in the live oval; final errors at most 0.147 m and 0.5° in flight. 0.25 m rejects about 17 %; 0.75 m is no more accurate.
+- *Cost:* with ideal navigation the 0.50 m setting raises the median final error from 0.006 to 0.085 m, so accurate navigation should use zero.
+- *Confirmation:* policy G does not test position accuracy. Under this noise 6 of 12 markers were 0.17–0.38 m off when first Confirmed.
+- *Limitations:* no attitude uncertainty, no compensation of navigation bias, no model of time-correlated error, and no claim of calibrated covariance. The vertical term is unit tested only.
+
+Evidence: `docs/evidence/vmt-impl-a8c2/`.
+
 ### Timestamp architecture (Established — A8b1)
 
 | Concept | Role |
@@ -1162,7 +1183,7 @@ Evidence: `docs/evidence/vmt-impl-a8b5b0/`.
 
 1. **VMT-IMPL-A8b5b1** — done (v3.0). Remaining from it: a recorded hover, before relying on the stationary branch.
 2. **VMT-IMPL-A8b5c–e** (optional) — Confirmed recovery/demotion; init quality gates; soft decode-quad sanity (no GT whitelist).
-3. **VMT-IMPL-A8c** — noisy-navigation ablations on the A8b3 twelve-marker ideal-nav baseline (RViz-enabled).
+3. **VMT-IMPL-A8c** — A8c1 (horizontal navigation noise) and A8c2 (additional position uncertainty) done. A7c (processing control action) done, closing milestone [VMT-M1](../milestones/vmt-m1.md). Full navigation covariance propagation, and vertical, attitude, bias or correlated-noise studies, remain optional.
 4. Propose operational default \(s_p\), \(s_\theta\), \(\sigma_u\), NIS thresholds and confirmation criteria (D8–D9–D10–D11 remainder).
 5. Plan PX4 VehicleLocalPosition / `/flight/reference_point` production adapter without changing `vmt_core`.
 
@@ -1202,5 +1223,8 @@ Evidence: `docs/evidence/vmt-impl-a8b5b0/`.
 | 2.8 | 2026-12-23 | **VMT-IMPL-A8b5b0a** adaptive subpixel corner refinement in `ArucoDetector`, enabled in the VMT benchmark configuration; fixed 5 px mode kept as default; ID 3 corrected; ID 9 wrong-orientation confirmation recorded as open; GO for A8b5b0b. |
 | 2.9 | 2026-12-23 | **VMT-IMPL-A8b5b0b** adaptive corner refinement promoted to production default (core, ROS, generic config); ID 9 57° orientation error verified; confirmation policy with hypothesis-local fit margin **proposed, not implemented**; GO for A8b5b1. |
 | 3.0 | 2026-12-23 | **VMT-IMPL-A8b5b1** evidence-based confirmation implemented as the default: hypothesis-local accepts, duration, fit margin and viewpoint; recovery starts fresh evidence; old rule kept as `LegacyCount`. Exact parity with the experimental policy; full three-lap oval with RViz: 12/12 Confirmed and ID 9 corrected. All thresholds provisional pending broader navigation and real-camera validation. GO for A8c (noisy navigation). |
+| 3.1 | 2026-12-24 | **VMT-IMPL-A8c1** horizontal navigation noise characterized (replay with 21 seeds, live XY-50 oval with RViz): no usable map at 0.10 m per axis or above; cause traced to the missing navigation term in the measurement covariance. No estimator change. Navigation covariance propagation prioritized over vertical-noise characterization. |
+| 3.2 | 2026-12-24 | **VMT-IMPL-A8c2** configurable additional map-frame position measurement uncertainty (`additional_position_noise_{xy,z}_m`, zero by default) and a separate imperfect-navigation overlay (0.50 m horizontal). Tracking restored under XY-50 noise in replay (five seeds) and a live oval with RViz. EKF and policies unchanged. |
+| 3.3 | 2026-12-24 | **VMT-IMPL-A7c** minimal ROS 2 processing-control action (`/vmt/track_markers`, `vmt/action/TrackMarkers`) with `STOPPED`/`RUNNING` states, `auto_start: true` default (`vmt_action_control_overlay.yaml` for `false`), single active goal, pending-image clearing, restart acquisition boundary, retained `/vmt/detections` publication while stopped (`idle_detection_publish_rate_hz: 2.0`), clock-reset/shutdown abort, reusable client `track_markers_client`, and RViz activity expiration while stopped. Validated on the canonical oval with RViz. Generic VMT control interface, independent of UAV Accelerator / `DetectObjects`. |
 
 This document shall evolve alongside implementation and validation while preserving independence from LocalSLAM, GlobalSLAM and NAM estimator execution.

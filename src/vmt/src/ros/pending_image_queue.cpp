@@ -18,6 +18,7 @@ const char * to_string(PendingDropReason reason)
     case PendingDropReason::MissingExtrinsics: return "missing_extrinsics";
     case PendingDropReason::NavigationFailure: return "navigation_failure";
     case PendingDropReason::ClockReset: return "clock_reset";
+    case PendingDropReason::ProcessingStopped: return "processing_stopped";
     case PendingDropReason::ProcessRejected: return "process_rejected";
   }
   return "unknown";
@@ -43,6 +44,8 @@ void PendingImageQueue::note_drop(PendingDropReason reason)
     case PendingDropReason::NavigationFailure:
       ++diag_.dropped_navigation; break;
     case PendingDropReason::ClockReset: ++diag_.dropped_clock_reset; break;
+    case PendingDropReason::ProcessingStopped:
+      ++diag_.dropped_processing_stopped; break;
     case PendingDropReason::ProcessRejected:
       ++diag_.dropped_process_rejected; break;
     case PendingDropReason::None: break;

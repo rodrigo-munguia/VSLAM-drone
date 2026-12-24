@@ -30,6 +30,7 @@ struct VmtProcessorConfig
   double marker_side_length = 1.0;  // metres; common size baseline
   SquareMarkerPnpOptions pnp;
   ImageNoiseModel image_noise;
+  AdditionalPositionNoise additional_position_noise;
   TrackManagerConfig track_manager;
 
   // Lazy prediction: tracks advance at process_observation / explicit query.

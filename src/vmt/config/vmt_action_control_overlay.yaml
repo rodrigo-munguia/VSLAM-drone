@@ -1,0 +1,5 @@
+# VMT overlay: start stopped and wait for a /vmt/track_markers goal (A7c).
+# Load after a complete VMT parameter file.
+/**:
+  ros__parameters:
+    auto_start: false

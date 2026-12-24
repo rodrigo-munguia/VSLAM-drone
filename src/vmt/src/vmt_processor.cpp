@@ -41,6 +41,7 @@ VmtProcessor::VmtProcessor(const VmtProcessorConfig & config)
 : config_(config),
   detector_(config.detector),
   pnp_(config.pnp),
+  xform_(config.additional_position_noise),
   tracks_(config.track_manager)
 {
 }
@@ -55,6 +56,7 @@ void VmtProcessor::rebuild_components()
 {
   detector_.set_config(config_.detector);
   pnp_.set_options(config_.pnp);
+  xform_ = MapPoseTransformer(config_.additional_position_noise);
   tracks_.set_config(config_.track_manager);
 }
 
@@ -90,6 +92,16 @@ FrameStatus VmtProcessor::process_frame(
   {
     result_out.status = FrameStatus::InvalidConfig;
     result_out.message = confirmation_msg;
+    set_msg(message, result_out.message.c_str());
+    return result_out.status;
+  }
+
+  std::string noise_msg;
+  if (!validate_additional_position_noise(
+      config_.additional_position_noise, &noise_msg))
+  {
+    result_out.status = FrameStatus::InvalidConfig;
+    result_out.message = noise_msg;
     set_msg(message, result_out.message.c_str());
     return result_out.status;
   }

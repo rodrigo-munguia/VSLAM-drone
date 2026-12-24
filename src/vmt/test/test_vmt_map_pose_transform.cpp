@@ -737,6 +737,98 @@ TEST(VmtMapPoseTransform, I_InvalidInputs)
 }
 
 // ---------------------------------------------------------------------------
+// Additional map-frame position measurement uncertainty (A8c2)
+// ---------------------------------------------------------------------------
+TEST(VmtMapPoseTransform, AdditionalPositionNoiseCovariance)
+{
+  const Timestamp stamp = seconds_to_timestamp(8.0);
+  // Tilted camera: map X/Y/Z mix the camera axes, so a term added in the wrong
+  // frame would show up off the map diagonal.
+  const CameraPose cam = make_camera(
+    stamp, Vec3d(1, -2, 12), quat_from_axis_angle(Vec3d(1, 0.4, -0.2), 2.6));
+  const PoseCandidate cand =
+    make_candidate(Vec3d(0.3, -0.2, 0.5), Vec3d(0.4, -0.3, 9.0));
+  const PnpCovarianceResult cov = make_valid_cov(make_spd_sigma_with_cross());
+  MapMarkerMeasurement ref;
+  MapPoseTransformer().transform(1, stamp, cand, cam, &cov, ref);
+  ASSERT_TRUE(ref.covariance_valid);
+  double cross = 0.0;
+  for (int i = 0; i < 3; ++i) {
+    for (int j = 3; j < 7; ++j) {cross += std::abs(ref.covariance(i, j));}
+  }
+  ASSERT_GT(cross, 1e-6);
+
+  for (const AdditionalPositionNoise n : {
+      AdditionalPositionNoise{0.0, 0.0}, AdditionalPositionNoise{0.5, 0.0},
+      AdditionalPositionNoise{0.0, 0.3}, AdditionalPositionNoise{0.5, 0.3}})
+  {
+    MapMarkerMeasurement m;
+    ASSERT_EQ(
+      MapPoseTransformer(n).transform(1, stamp, cand, cam, &cov, m),
+      MapTransformStatus::Ok);
+    ASSERT_TRUE(m.covariance_valid);
+    EXPECT_EQ(m.p_MA, ref.p_MA);
+    EXPECT_EQ(m.q_MA, ref.q_MA);
+    const double add[7] = {n.xy_m * n.xy_m, n.xy_m * n.xy_m, n.z_m * n.z_m};
+    for (int i = 0; i < 7; ++i) {
+      for (int j = 0; j < 7; ++j) {
+        // Exact: untouched entries must be bit-identical.
+        EXPECT_EQ(
+          m.covariance(i, j), ref.covariance(i, j) + (i == j ? add[i] : 0.0))
+          << i << "," << j;
+        EXPECT_EQ(m.covariance(i, j), m.covariance(j, i));
+      }
+    }
+    EXPECT_TRUE(mat77_psd(m.covariance, 1e-9));
+    EXPECT_LT(radial_null_norm(m.covariance, m.q_MA), 1e-8);
+  }
+}
+
+TEST(VmtMapPoseTransform, AdditionalPositionNoiseInvalid)
+{
+  const Timestamp stamp = seconds_to_timestamp(8.0);
+  const CameraPose cam = make_camera(stamp, Vec3d(0, 0, 0), quat_identity());
+  const PoseCandidate cand = make_candidate(Vec3d(0, 0, 0.1), Vec3d(0, 0, 2));
+  const PnpCovarianceResult good = make_valid_cov(make_spd_sigma_with_cross());
+  MapMarkerMeasurement m;
+
+  EXPECT_TRUE(validate_additional_position_noise({0.0, 0.0}));
+  EXPECT_TRUE(validate_additional_position_noise({0.5, 0.1}));
+  const double nan = std::nan("");
+  for (const AdditionalPositionNoise n : {
+      AdditionalPositionNoise{-0.1, 0}, AdditionalPositionNoise{0, -0.1},
+      AdditionalPositionNoise{nan, 0}, AdditionalPositionNoise{0, nan},
+      AdditionalPositionNoise{HUGE_VAL, 0}, AdditionalPositionNoise{0, HUGE_VAL}})
+  {
+    std::string msg;
+    EXPECT_FALSE(validate_additional_position_noise(n, &msg));
+    EXPECT_FALSE(msg.empty());
+    MapPoseTransformer(n).transform(1, stamp, cand, cam, &good, m);
+    EXPECT_TRUE(m.pose_valid);
+    EXPECT_FALSE(m.covariance_valid);
+  }
+
+  // Invalid visual covariance stays invalid: flagged, missing, and indefinite
+  // in a direction the added variance would otherwise cover.
+  const MapPoseTransformer noisy({0.5, 0.5});
+  PnpCovarianceResult flagged = good;
+  flagged.covariance_valid = false;
+  PnpCovarianceResult indefinite = good;
+  indefinite.covariance(3, 3) = -0.01;
+  for (const PnpCovarianceResult * bad :
+    {static_cast<const PnpCovarianceResult *>(nullptr),
+      static_cast<const PnpCovarianceResult *>(&flagged),
+      static_cast<const PnpCovarianceResult *>(&indefinite)})
+  {
+    ASSERT_EQ(
+      noisy.transform(1, stamp, cand, cam, bad, m), MapTransformStatus::Ok);
+    EXPECT_TRUE(m.pose_valid);
+    EXPECT_FALSE(m.covariance_valid);
+    EXPECT_EQ(cv::norm(m.covariance), 0.0);
+  }
+}
+
+// ---------------------------------------------------------------------------
 // J. End-to-end geometric pipeline
 // ---------------------------------------------------------------------------
 TEST(VmtMapPoseTransform, J_EndToEndGeometricPipeline)

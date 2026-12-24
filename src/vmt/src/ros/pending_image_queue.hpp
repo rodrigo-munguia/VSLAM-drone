@@ -40,6 +40,7 @@ enum class PendingDropReason
   MissingExtrinsics,
   NavigationFailure,
   ClockReset,
+  ProcessingStopped,
   ProcessRejected,
 };
 
@@ -71,6 +72,7 @@ struct PendingImageDiagnostics
   std::uint64_t dropped_missing_extrinsics = 0;
   std::uint64_t dropped_navigation = 0;
   std::uint64_t dropped_clock_reset = 0;
+  std::uint64_t dropped_processing_stopped = 0;
   std::uint64_t dropped_process_rejected = 0;
 };
 

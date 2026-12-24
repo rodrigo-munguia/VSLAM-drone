@@ -125,7 +125,8 @@ def test_rigid_payload_reuses_slam_default_assembly():
 def test_vmt_sensor_profiles_camera_and_navigation():
     for name, sigma_xy, sigma_z in (
             ("slam-sensors-vmt-nav-zero", 0.0, 0.0),
-            ("slam-sensors-vmt-nav", 0.5, 0.05)):
+            ("slam-sensors-vmt-nav", 0.5, 0.05),
+            ("slam-sensors-vmt-nav-xy50", 0.5, 0.0)):
         meta, _ = resolve_sensors(name, None, None, render=True)
         cam = meta["configuration"]["camera"]
         nav = meta["configuration"]["navigation"]

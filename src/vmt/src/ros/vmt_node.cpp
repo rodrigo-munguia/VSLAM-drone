@@ -6,6 +6,7 @@
 
 #include <chrono>
 #include <cmath>
+#include <utility>
 
 namespace vmt
 {
@@ -20,10 +21,19 @@ rclcpp::QoS payload_sensor_qos(int depth)
     .durability_volatile();
 }
 
+constexpr char kTrackMarkersAction[] = "/vmt/track_markers";
+
+// With use_sim_time, rclcpp would run /clock (and so the reset callback) on its
+// own thread, racing with image processing. Keep it on the node's executor.
+rclcpp::NodeOptions single_threaded_clock(rclcpp::NodeOptions options)
+{
+  return options.use_clock_thread(false);
+}
+
 }  // namespace
 
 VmtNode::VmtNode(const rclcpp::NodeOptions & options)
-: Node("vmt_node", options),
+: Node("vmt_node", single_threaded_clock(options)),
   params_(declare_and_load_params(*this)),
   detection_cfg_(detection_config_from_params(params_)),
   viz_cfg_(visualization_config_from_params(params_)),
@@ -131,7 +141,7 @@ VmtNode::VmtNode(const rclcpp::NodeOptions & options)
     get_logger(),
     "vmt_node ready: attitude=%s position_mode=%s image=%s body=%s optical=%s "
     "extrinsics=%s nav_origin=%s detections=%s image_tracks=%s markers=%s "
-    "sim_reset=ros_clock_jump",
+    "additional_position_noise_xy=%.3f m z=%.3f m sim_reset=ros_clock_jump",
     params_.attitude_topic.c_str(),
     to_string(params_.position_input_mode),
     params_.image_topic.c_str(),
@@ -141,7 +151,203 @@ VmtNode::VmtNode(const rclcpp::NodeOptions & options)
     to_string(params_.nav_reference_origin_policy),
     params_.detections_enable ? params_.detections_topic.c_str() : "off",
     params_.image_tracks_enable ? params_.image_tracks_topic.c_str() : "off",
-    params_.markers_enable ? params_.markers_topic.c_str() : "off");
+    params_.markers_enable ? params_.markers_topic.c_str() : "off",
+    params_.additional_position_noise.xy_m,
+    params_.additional_position_noise.z_m);
+
+  idle_publish_timer_ = create_wall_timer(
+    std::chrono::duration<double>(1.0 / params_.idle_detection_publish_rate_hz),
+    [this]() { idle_publish_callback(); });
+  cancel_timer_ = create_wall_timer(
+    std::chrono::milliseconds(1), [this]() { finish_cancel(); });
+  cancel_timer_->cancel();
+
+  if (params_.auto_start) {
+    running_ = true;  // no restart boundary: historical continuous operation
+    RCLCPP_INFO(get_logger(), "processing RUNNING: automatic startup");
+  } else {
+    RCLCPP_INFO(
+      get_logger(), "processing STOPPED: waiting for a goal on %s",
+      kTrackMarkersAction);
+  }
+  action_server_ = rclcpp_action::create_server<TrackMarkers>(
+    this, kTrackMarkersAction,
+    [this](const rclcpp_action::GoalUUID &, TrackMarkers::Goal::ConstSharedPtr) {
+      return handle_goal();
+    },
+    [this](const std::shared_ptr<GoalHandle>) { return handle_cancel(); },
+    [this](const std::shared_ptr<GoalHandle> goal) { handle_accepted(goal); });
+  // Runs before the context closes, so the client still receives the result.
+  pre_shutdown_handle_ =
+    get_node_base_interface()->get_context()->add_pre_shutdown_callback(
+    [this]() { abort_goal("node shutdown"); });
+}
+
+VmtNode::~VmtNode()
+{
+  get_node_base_interface()->get_context()->remove_pre_shutdown_callback(
+    *pre_shutdown_handle_);
+  abort_goal("node shutdown");
+}
+
+// ---------------------------------------------------------------------------
+// Processing control (A7c)
+// ---------------------------------------------------------------------------
+void VmtNode::start_processing(const char * reason)
+{
+  restart_boundary_ns_ = restart_boundary();
+  newest_ignored_image_ns_.reset();
+  running_ = true;
+  RCLCPP_INFO(
+    get_logger(),
+    "processing RUNNING: %s; tracks=%zu images_after=%.3f s processed=%lu",
+    reason, processor_.tracks().size(),
+    static_cast<double>(*restart_boundary_ns_) * 1e-9,
+    static_cast<unsigned long>(pending_.diagnostics().processed));
+}
+
+void VmtNode::stop_processing(const char * reason, PendingDropReason drop)
+{
+  if (!running_) {
+    return;
+  }
+  running_ = false;
+  const std::size_t dropped = pending_.size();
+  pending_.clear(drop);
+  RCLCPP_INFO(
+    get_logger(),
+    "processing STOPPED: %s; at=%.3f s tracks=%zu pending_dropped=%zu "
+    "processed=%lu",
+    reason, static_cast<double>(get_clock()->now().nanoseconds()) * 1e-9,
+    processor_.tracks().size(), dropped,
+    static_cast<unsigned long>(pending_.diagnostics().processed));
+}
+
+// Latest known time at the moment of restarting. ROS time normally decides; the
+// newest sensor stamps cover a /clock that lags them.
+Timestamp VmtNode::restart_boundary() const
+{
+  const Timestamp now =
+    static_cast<Timestamp>(get_clock()->now().nanoseconds());
+  std::optional<Timestamp> sensor = newest_nav_stamp();
+  if (newest_ignored_image_ns_ &&
+    (!sensor || *newest_ignored_image_ns_ > *sensor))
+  {
+    sensor = newest_ignored_image_ns_;
+  }
+  if (!sensor) {
+    return now;
+  }
+  // Sensors on an unrelated clock (e.g. use_sim_time not set): comparing with
+  // ROS time would reject every future image.
+  constexpr Timestamp kUnrelatedClockNs = 3600LL * 1000000000LL;
+  if (now - *sensor > kUnrelatedClockNs) {
+    RCLCPP_WARN(
+      get_logger(),
+      "sensor stamps are far behind ROS time; using them as restart boundary "
+      "(check use_sim_time)");
+    return *sensor;
+  }
+  return std::max(now, *sensor);
+}
+
+rclcpp_action::GoalResponse VmtNode::handle_goal()
+{
+  if (has_goal()) {
+    RCLCPP_WARN(get_logger(), "goal rejected: another goal is active");
+    return rclcpp_action::GoalResponse::REJECT;
+  }
+  return rclcpp_action::GoalResponse::ACCEPT_AND_EXECUTE;
+}
+
+void VmtNode::handle_accepted(const std::shared_ptr<GoalHandle> & goal)
+{
+  {
+    std::lock_guard<std::mutex> lock(goal_mutex_);
+    active_goal_ = goal;
+  }
+  if (running_) {
+    RCLCPP_INFO(
+      get_logger(),
+      "goal accepted: acquired control of running processing; tracks=%zu",
+      processor_.tracks().size());
+  } else {
+    start_processing("goal accepted");
+  }
+}
+
+rclcpp_action::CancelResponse VmtNode::handle_cancel()
+{
+  stop_processing("goal cancellation", PendingDropReason::ProcessingStopped);
+  // The goal enters CANCELING only after this callback returns, so the
+  // terminal state is sent from a one-shot timer.
+  cancel_timer_->reset();
+  return rclcpp_action::CancelResponse::ACCEPT;
+}
+
+void VmtNode::finish_cancel()
+{
+  {
+    std::lock_guard<std::mutex> lock(goal_mutex_);
+    if (active_goal_ && active_goal_->is_active() &&
+      !active_goal_->is_canceling())
+    {
+      return;  // transition not visible yet; try again on the next tick
+    }
+  }
+  cancel_timer_->cancel();
+  const auto goal = take_goal();
+  if (!goal) {
+    return;
+  }
+  auto result = std::make_shared<TrackMarkers::Result>();
+  result->success = true;
+  try {
+    goal->canceled(result);
+    RCLCPP_INFO(get_logger(), "goal canceled");
+  } catch (const std::exception & e) {
+    RCLCPP_ERROR(get_logger(), "goal cancel failed: %s", e.what());
+  }
+}
+
+std::shared_ptr<VmtNode::GoalHandle> VmtNode::take_goal()
+{
+  std::lock_guard<std::mutex> lock(goal_mutex_);
+  return std::exchange(active_goal_, nullptr);
+}
+
+bool VmtNode::has_goal() const
+{
+  std::lock_guard<std::mutex> lock(goal_mutex_);
+  return active_goal_ != nullptr;
+}
+
+void VmtNode::abort_goal(const char * reason)
+{
+  const auto goal = take_goal();
+  if (!goal) {
+    return;
+  }
+  auto result = std::make_shared<TrackMarkers::Result>();
+  result->success = false;
+  try {
+    goal->abort(result);
+    RCLCPP_WARN(get_logger(), "goal aborted: %s", reason);
+  } catch (const std::exception & e) {
+    RCLCPP_ERROR(get_logger(), "goal abort failed: %s", e.what());
+  }
+}
+
+void VmtNode::idle_publish_callback()
+{
+  if (running_ || !detections_pub_) {
+    return;  // frame-driven publication applies while running
+  }
+  detections_pub_->publish(
+    tracks_to_detection_array(
+      collect_tracks(), detection_cfg_,
+      static_cast<Timestamp>(get_clock()->now().nanoseconds())));
+  ++diag_.detections_published;
 }
 
 void VmtNode::handle_attitude_for_test(const sensor_msgs::msg::Imu & msg)
@@ -366,7 +572,16 @@ void VmtNode::perform_simulation_reset(std::int64_t delta_ns)
   pose_query_.navigation().attitudes().clear();
   processor_.reset();
   split_matcher_.clear();
+  // Boundaries from the previous epoch no longer apply.
+  restart_boundary_ns_.reset();
+  newest_ignored_image_ns_.reset();
   publish_reset_outputs(now_ns);
+  // A goal owns tracking that no longer exists: stop and abort it. Without a
+  // goal the current state is kept (automatic operation continues).
+  if (has_goal()) {
+    stop_processing("simulation-clock reset", PendingDropReason::ClockReset);
+    abort_goal("simulation-clock reset");
+  }
 }
 
 bool VmtNode::accept_measurement_stamp(Timestamp stamp)
@@ -536,6 +751,16 @@ void VmtNode::camera_info_callback(
 void VmtNode::image_callback(const sensor_msgs::msg::Image::SharedPtr msg)
 {
   ++diag_.images_received;
+  if (!running_) {
+    ++diag_.images_ignored_stopped;
+    const auto ignored = stamp_from_ros(msg->header.stamp);
+    if (ignored && accept_measurement_stamp(*ignored) &&
+      (!newest_ignored_image_ns_ || *ignored > *newest_ignored_image_ns_))
+    {
+      newest_ignored_image_ns_ = *ignored;
+    }
+    return;
+  }
   cv::Mat image;
   Timestamp stamp = 0;
   const auto r = image_from_msg(*msg, params_.frames, image, stamp);
@@ -547,6 +772,10 @@ void VmtNode::image_callback(const sensor_msgs::msg::Image::SharedPtr msg)
     return;
   }
   if (!accept_measurement_stamp(stamp)) {
+    return;
+  }
+  if (restart_boundary_ns_ && stamp <= *restart_boundary_ns_) {
+    ++diag_.images_before_restart;
     return;
   }
   if (calibration_ready_ && calibration_.image_width > 0 &&
@@ -568,6 +797,9 @@ void VmtNode::image_callback(const sensor_msgs::msg::Image::SharedPtr msg)
 
 void VmtNode::drain_pending()
 {
+  if (!running_) {
+    return;
+  }
   pending_.drain(
     pose_query_,
     extrinsics_ready_,
@@ -612,9 +844,14 @@ void VmtNode::status_timer_callback()
   RCLCPP_INFO_THROTTLE(
     get_logger(), *get_clock(),
     static_cast<uint64_t>(std::max(500, params_.status_log_period_ms)),
-    "vmt_node status: img=%lu calib=%lu att=%lu/%lu pos=%lu pending=%zu "
+    "vmt_node status: processing=%s goal=%s ignored=%lu before_restart=%lu "
+    "img=%lu calib=%lu att=%lu/%lu pos=%lu pending=%zu "
     "proc=%lu drop(dup/ovf/to/nav)=%lu/%lu/%lu/%lu decoded=%lu tracks_peak=%lu "
     "det_pub=%lu img_pub=%lu mk_pub=%lu ext=%s clock_resets=%lu stale_rej=%lu",
+    running_ ? "RUNNING" : "STOPPED",
+    has_goal() ? "active" : "none",
+    static_cast<unsigned long>(diag_.images_ignored_stopped),
+    static_cast<unsigned long>(diag_.images_before_restart),
     static_cast<unsigned long>(diag_.images_received),
     static_cast<unsigned long>(diag_.calibration_valid),
     static_cast<unsigned long>(diag_.attitude_inserted),

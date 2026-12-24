@@ -19,6 +19,7 @@
 #include <cmath>
 #include <fstream>
 #include <map>
+#include <random>
 #include <string>
 #include <vector>
 
@@ -809,4 +810,142 @@ TEST(VmtProcessor, ConfirmationSemanticsRegression)
   ASSERT_TRUE(r1.ambiguity.materially_ambiguous);
   EXPECT_FALSE(mgr.track(id_of(1))->has_disambiguating_accept);
   EXPECT_EQ(mgr.track(id_of(1))->lifecycle, TrackLifecycle::Tentative);
+}
+
+namespace
+{
+
+// One image of an oblique marker, processed with the given supplied camera
+// position error. The rendered view itself is always the true one.
+struct NoiseRig
+{
+  CameraCalibration calib = make_calib(640, 480, 500);
+  Vec3d p_MA{0.1, 0.05, 4.0};
+  // Facing the camera (half turn about X), then tilted.
+  Quatd q_MA = quat_multiply(
+    quat_from_axis_angle(Vec3d(1, 0.4, 0.1), 0.6),
+    quat_from_axis_angle(Vec3d(1, 0, 0), CV_PI));
+
+  VmtProcessorConfig config(double xy, double z) const
+  {
+    VmtProcessorConfig cfg = make_provisional_processor_config();
+    // The drawn 1.0 m patch has a 50 px quiet zone around a 200 px marker.
+    cfg.marker_side_length = 2.0 / 3.0;
+    cfg.additional_position_noise = {xy, z};
+    return cfg;
+  }
+
+  FrameProcessResult step(
+    VmtProcessor & proc, int k, const Vec3d & nav_error = Vec3d(0, 0, 0)) const
+  {
+    CameraPose cam = make_cam_identity(seconds_to_timestamp(1.0 + 0.032 * k));
+    cv::Mat img(calib.image_height, calib.image_width, CV_8UC1, cv::Scalar(255));
+    EXPECT_TRUE(render_marker(img, 7, p_MA, q_MA, 1.0, cam, calib));
+    cam.p_MC += nav_error;
+    FrameProcessResult fr;
+    EXPECT_EQ(proc.process_frame(img, cam.stamp, calib, cam, fr), FrameStatus::Ok);
+    EXPECT_EQ(fr.observations.size(), 1u);
+    return fr;
+  }
+};
+
+}  // namespace
+
+TEST(VmtProcessor, AdditionalPositionNoiseReachesEveryStageOnce)
+{
+  const NoiseRig rig;
+  const double add[3] = {0.25, 0.25, 0.09};
+  VmtProcessor ref(rig.config(0, 0));
+  VmtProcessor ctor(rig.config(0.5, 0.3));
+  VmtProcessor setter;
+  setter.set_config(rig.config(0.5, 0.3));
+
+  // Initialization: P0 grows by the added variance, orientation is unchanged.
+  rig.step(ref, 0);
+  ASSERT_TRUE(ref.tracks().has_track(id_of(7)));
+  for (VmtProcessor * proc : {&ctor, &setter}) {
+    rig.step(*proc, 0);
+    const auto & P = proc->tracks().track(id_of(7))->ekf.state().P;
+    const auto & P0 = ref.tracks().track(id_of(7))->ekf.state().P;
+    for (int i = 0; i < 7; ++i) {
+      for (int j = 0; j < 7; ++j) {
+        EXPECT_NEAR(P(i, j) - P0(i, j), i == j && i < 3 ? add[i] : 0.0, 1e-12);
+      }
+    }
+  }
+  const auto P0 = ctor.tracks().track(id_of(7))->ekf.state().P;
+
+  // Evaluation: S = P + R for every candidate, so the term appears once from
+  // the prior and once from the new measurement.
+  const FrameProcessResult a = rig.step(ref, 1);
+  const FrameProcessResult b = rig.step(ctor, 1);
+  const auto & ra = a.observations[0].track_result.ranked;
+  const auto & rb = b.observations[0].track_result.ranked;
+  ASSERT_EQ(ra.size(), 2u);
+  ASSERT_EQ(rb.size(), 2u);
+  for (std::size_t c = 0; c < 2; ++c) {
+    ASSERT_TRUE(ra[c].evaluated && rb[c].evaluated);
+    for (int i = 0; i < 6; ++i) {
+      for (int j = 0; j < 6; ++j) {
+        EXPECT_NEAR(
+          rb[c].evaluation.S(i, j) - ra[c].evaluation.S(i, j),
+          i == j && i < 3 ? 2 * add[i] : 0.0, 1e-9);
+      }
+    }
+  }
+
+  // Correction: two equally uncertain measurements halve the variance.
+  const auto & P1 = ctor.tracks().track(id_of(7))->ekf.state().P;
+  for (int i = 0; i < 3; ++i) {
+    EXPECT_NEAR(P1(i, i) / P0(i, i), 0.5, 0.02);
+  }
+}
+
+TEST(VmtProcessor, AdditionalPositionNoiseInvalidConfigRejected)
+{
+  const NoiseRig rig;
+  VmtProcessor proc(rig.config(-0.1, 0));
+  cv::Mat img(480, 640, CV_8UC1, cv::Scalar(255));
+  const CameraPose cam = make_cam_identity(seconds_to_timestamp(1.0));
+  FrameProcessResult fr;
+  EXPECT_EQ(
+    proc.process_frame(img, cam.stamp, rig.calib, cam, fr),
+    FrameStatus::InvalidConfig);
+}
+
+TEST(VmtProcessor, AdditionalPositionNoiseAllowsRecursionUnderNavigationError)
+{
+  const NoiseRig rig;
+  const int kFrames = 60;
+  struct Outcome {int corrections = 0; int recoveries = 0; double error = 0;};
+  const auto run = [&](double xy) {
+      VmtProcessor proc(rig.config(xy, 0));
+      EXPECT_DOUBLE_EQ(
+        proc.config().track_manager.candidate_selection.nis_threshold,
+        vmt::kChi2_6_p99);
+      std::mt19937 rng(7);
+      std::normal_distribution<double> n(0.0, 0.5);
+      Outcome o;
+      for (int k = 0; k < kFrames; ++k) {
+        const double ex = n(rng), ey = n(rng);
+        const auto fr = rig.step(proc, k, Vec3d(ex, ey, 0));
+        o.corrections += fr.accepted_correction_count - fr.initialized_count -
+          fr.recovery_count;
+        o.recoveries += fr.recovery_count;
+      }
+      if (!proc.tracks().has_track(id_of(7))) {
+        ADD_FAILURE() << "marker not tracked";
+        return o;
+      }
+      o.error = cv::norm(proc.tracks().track(id_of(7))->ekf.state().p - rig.p_MA);
+      return o;
+    };
+  const Outcome without = run(0.0);
+  const Outcome with = run(0.5);
+  EXPECT_LT(without.corrections, kFrames / 3);
+  EXPECT_GT(without.recoveries, kFrames / 4);
+  EXPECT_GE(with.corrections, kFrames - 4);
+  EXPECT_EQ(with.recoveries, 0);
+  // Independent errors average out: 0.5 * sqrt(2 / 60) = 0.09 m expected.
+  EXPECT_LT(with.error, 0.25);
 }

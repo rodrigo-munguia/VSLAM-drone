@@ -32,6 +32,7 @@ RENDER=1
 RVIZ=1
 SMOKE=0
 OUTPUT_DIR=""
+VMT_OVERLAY=""
 ROS_DOMAIN_ID="${ROS_DOMAIN_ID:-73}"
 EXTRA_MR=()
 
@@ -41,6 +42,11 @@ Usage: $(basename "$0") [options]
 
   --smoke              Camera-smoke mission (bounded visual validation)
   --nav ideal|noisy    Navigation profile (default: ideal / zero-noise)
+  --vmt-overlay FILE   VMT parameter YAML loaded after the benchmark parameters,
+                       e.g. src/vmt/config/vmt_noisy_nav_overlay.yaml (default: none;
+                       --nav noisy does not select one)
+                       vmt_action_control_overlay.yaml starts VMT stopped.
+                       Guide: docs/guides/vmt-usage.md
   --mode realtime|fast Mission runner mode (default: realtime for observation)
   --render / --no-rendering
   --rviz / --no-rviz   Start RViz with vmt_benchmark.rviz (default: on)
@@ -80,6 +86,8 @@ while [[ $# -gt 0 ]]; do
     --no-rendering) RENDER=0; shift ;;
     --rviz) RVIZ=1; shift ;;
     --no-rviz) RVIZ=0; shift ;;
+    --vmt-overlay) VMT_OVERLAY="${2:?}"; shift 2 ;;
+    --vmt-overlay=*) VMT_OVERLAY="${1#--vmt-overlay=}"; shift ;;
     --output-dir) OUTPUT_DIR="${2:?}"; shift 2 ;;
     --output-dir=*) OUTPUT_DIR="${1#--output-dir=}"; shift ;;
     --ros-domain-id) ROS_DOMAIN_ID="${2:?}"; shift 2 ;;
@@ -107,7 +115,7 @@ if [[ -z "$OUTPUT_DIR" ]]; then
 fi
 mkdir -p "$OUTPUT_DIR"
 
-for f in "$MISSION" "$PROFILE" "$VMT_PARAMS_SRC" "$RVIZ_CFG_SRC"; do
+for f in "$MISSION" "$PROFILE" "$VMT_PARAMS_SRC" "$RVIZ_CFG_SRC" ${VMT_OVERLAY:+"$VMT_OVERLAY"}; do
   if [[ ! -f "$f" ]]; then
     echo "error: missing required file: $f" >&2
     exit 1
@@ -181,6 +189,7 @@ echo "  mission=$MISSION"
 echo "  output=$OUTPUT_DIR"
 echo "  domain=$ROS_DOMAIN_ID"
 echo "  vmt_params=$VMT_PARAMS"
+echo "  vmt_overlay=${VMT_OVERLAY:-none}"
 
 PIDS=()
 cleanup() {
@@ -203,6 +212,7 @@ trap cleanup EXIT INT TERM
 
 ros2 launch vmt vmt_benchmark.launch.py \
   params_file:="$VMT_PARAMS" \
+  overlay_params_file:="${VMT_OVERLAY:-$VMT_PARAMS}" \
   use_sim_time:=true \
   >"${OUTPUT_DIR}/vmt_node.log" 2>&1 &
 PIDS+=($!)

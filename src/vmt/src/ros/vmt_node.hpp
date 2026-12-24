@@ -1,9 +1,15 @@
 #ifndef VMT_NODE_HPP
 #define VMT_NODE_HPP
 
-// Operational ROS 2 VMT node (VMT-IMPL-A7a / A7b).
+// Operational ROS 2 VMT node (VMT-IMPL-A7a / A7b / A7c).
 // Sensor ingest + Detection3DArray / diagnostic visualization.
-// Algorithms remain in vmt_core. No DetectObjects action.
+// Algorithms remain in vmt_core. The TrackMarkers action only starts and stops
+// image processing; detections are reported on the detection topic.
+//
+// Threading: everything that touches estimator or processing state, including
+// the /clock jump callback, runs in the node's default (mutually exclusive)
+// callback group. Only abort_goal() may run on another thread
+// (context shutdown); goal_mutex_ protects the goal for that case.
 
 #include "ros/detection_reporting.hpp"
 #include "ros/pending_image_queue.hpp"
@@ -14,8 +20,11 @@
 #include "camera_pose_query.hpp"
 #include "vmt_processor.hpp"
 
+#include <vmt/action/track_markers.hpp>
+
 #include <geometry_msgs/msg/point_stamped.hpp>
 #include <rclcpp/rclcpp.hpp>
+#include <rclcpp_action/rclcpp_action.hpp>
 #include <sensor_msgs/msg/camera_info.hpp>
 #include <sensor_msgs/msg/image.hpp>
 #include <sensor_msgs/msg/imu.hpp>
@@ -27,6 +36,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <vector>
@@ -38,6 +48,8 @@ struct VmtNodeDiagnostics
 {
   std::uint64_t images_received = 0;
   std::uint64_t images_rejected_conversion = 0;
+  std::uint64_t images_ignored_stopped = 0;
+  std::uint64_t images_before_restart = 0;
   std::uint64_t camera_info_received = 0;
   std::uint64_t camera_info_rejected = 0;
   std::uint64_t calibration_valid = 0;
@@ -67,7 +79,14 @@ struct VmtNodeDiagnostics
 class VmtNode : public rclcpp::Node
 {
 public:
+  using TrackMarkers = action::TrackMarkers;
+  using GoalHandle = rclcpp_action::ServerGoalHandle<TrackMarkers>;
+
   explicit VmtNode(const rclcpp::NodeOptions & options = rclcpp::NodeOptions());
+  ~VmtNode() override;
+
+  bool is_running() const { return running_; }
+  std::size_t pending_images() const { return pending_.size(); }
 
   const VmtNodeDiagnostics & diagnostics() const { return diag_; }
   const PendingImageDiagnostics & pending_diagnostics() const
@@ -114,6 +133,20 @@ private:
   std::optional<Timestamp> newest_nav_stamp() const;
   void status_timer_callback();
 
+  // Processing control (A7c).
+  void start_processing(const char * reason);
+  void stop_processing(const char * reason, PendingDropReason drop);
+  Timestamp restart_boundary() const;
+  rclcpp_action::GoalResponse handle_goal();
+  rclcpp_action::CancelResponse handle_cancel();
+  void handle_accepted(const std::shared_ptr<GoalHandle> & goal);
+  void finish_cancel();
+  // Ownership of the active goal: whoever takes it sends the terminal state.
+  std::shared_ptr<GoalHandle> take_goal();
+  bool has_goal() const;
+  void abort_goal(const char * reason);
+  void idle_publish_callback();
+
   std::vector<const MarkerTrack *> collect_tracks() const;
   void publish_after_frame(
     const PendingImage & pending,
@@ -135,6 +168,13 @@ private:
   bool extrinsics_ready_ = false;
 
   Timestamp last_reset_report_stamp_ns_ = 0;
+
+  bool running_ = false;
+  // Images acquired at or before this stamp belong to a stopped interval.
+  std::optional<Timestamp> restart_boundary_ns_;
+  std::optional<Timestamp> newest_ignored_image_ns_;
+  mutable std::mutex goal_mutex_;
+  std::shared_ptr<GoalHandle> active_goal_;
   VmtNodeDiagnostics diag_;
 
   rclcpp::JumpHandler::SharedPtr clock_jump_handler_;
@@ -156,6 +196,10 @@ private:
 
   rclcpp::TimerBase::SharedPtr status_timer_;
   rclcpp::TimerBase::SharedPtr extrinsics_timer_;
+  rclcpp::TimerBase::SharedPtr idle_publish_timer_;
+  rclcpp::TimerBase::SharedPtr cancel_timer_;
+  rclcpp_action::Server<TrackMarkers>::SharedPtr action_server_;
+  std::optional<rclcpp::PreShutdownCallbackHandle> pre_shutdown_handle_;
 };
 
 }  // namespace vmt

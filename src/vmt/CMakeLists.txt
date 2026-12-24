@@ -21,6 +21,13 @@ find_package(tf2 REQUIRED)
 find_package(tf2_ros REQUIRED)
 find_package(vision_msgs REQUIRED)
 find_package(visualization_msgs REQUIRED)
+find_package(rclcpp_action REQUIRED)
+find_package(rosidl_default_generators REQUIRED)
+
+# Generic processing-control action (A7c). Used by vmt_ros only.
+rosidl_generate_interfaces(${PROJECT_NAME} "action/TrackMarkers.action")
+rosidl_get_typesupport_target(
+  vmt_action_typesupport ${PROJECT_NAME} "rosidl_typesupport_cpp")
 
 # ---------------------------------------------------------------------------
 # vmt_core — ROS-independent library.
@@ -80,10 +87,11 @@ target_include_directories(vmt_ros
 
 target_compile_features(vmt_ros PUBLIC cxx_std_17)
 
-target_link_libraries(vmt_ros PUBLIC vmt_core)
+target_link_libraries(vmt_ros PUBLIC vmt_core "${vmt_action_typesupport}")
 
 ament_target_dependencies(vmt_ros PUBLIC
   rclcpp
+  rclcpp_action
   sensor_msgs
   geometry_msgs
   std_msgs
@@ -105,6 +113,10 @@ install(TARGETS vmt_core vmt_ros
 
 install(TARGETS vmt_node
   RUNTIME DESTINATION lib/${PROJECT_NAME})
+
+install(PROGRAMS scripts/track_markers_client.py
+  DESTINATION lib/${PROJECT_NAME}
+  RENAME track_markers_client)
 
 install(DIRECTORY config launch
   DESTINATION share/${PROJECT_NAME})
@@ -157,7 +169,8 @@ ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)
 ament_export_include_directories(include)
 ament_export_dependencies(
   rclcpp sensor_msgs geometry_msgs std_msgs builtin_interfaces
-  cv_bridge tf2 tf2_ros vision_msgs visualization_msgs)
+  cv_bridge tf2 tf2_ros vision_msgs visualization_msgs
+  rclcpp_action rosidl_default_runtime)
 
 if(BUILD_TESTING)
   find_package(ament_cmake_gtest QUIET)
@@ -350,10 +363,12 @@ if(BUILD_TESTING)
         "VMT_EVIDENCE_DIR=\"${_vmt_evidence_a7a}\"")
     endif()
 
+    find_package(rosgraph_msgs REQUIRED)
     ament_add_gtest(test_vmt_ros_node
       test/test_vmt_ros_node.cpp TIMEOUT 180)
     if(TARGET test_vmt_ros_node)
       target_link_libraries(test_vmt_ros_node vmt_ros)
+      ament_target_dependencies(test_vmt_ros_node rosgraph_msgs)
       target_include_directories(test_vmt_ros_node PRIVATE src)
       target_compile_definitions(test_vmt_ros_node PRIVATE
         "VMT_EVIDENCE_DIR=\"${_vmt_evidence_a7a}\"")

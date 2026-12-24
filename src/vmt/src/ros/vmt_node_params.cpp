@@ -3,6 +3,7 @@
 #include "quat_math.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <stdexcept>
 
 namespace vmt
@@ -158,6 +159,8 @@ VmtNodeParams declare_and_load_params(rclcpp::Node & node)
 
   decl("sensor_qos_depth", p.sensor_qos_depth);
   decl("status_log_period_ms", p.status_log_period_ms);
+  decl("auto_start", p.auto_start);
+  decl("idle_detection_publish_rate_hz", p.idle_detection_publish_rate_hz);
 
   decl("marker_side_length_m", p.marker_side_length_m);
   decl("aruco_dictionary_id", p.aruco_dictionary_id);
@@ -167,6 +170,8 @@ VmtNodeParams declare_and_load_params(rclcpp::Node & node)
   decl("aruco_adaptive_window_max", p.aruco_adaptive_window_max);
   decl("enable_nis_gate", p.enable_nis_gate);
   decl("nis_threshold", p.nis_threshold);
+  decl("additional_position_noise_xy_m", p.additional_position_noise.xy_m);
+  decl("additional_position_noise_z_m", p.additional_position_noise.z_m);
   decl("confirmation_policy", std::string("evidence"));
   decl("confirmation_min_accepted", p.confirmation.min_accepted);
   decl("confirmation_min_duration_s", p.confirmation.min_duration_s);
@@ -265,6 +270,15 @@ VmtNodeParams declare_and_load_params(rclcpp::Node & node)
 
   node.get_parameter("sensor_qos_depth", p.sensor_qos_depth);
   node.get_parameter("status_log_period_ms", p.status_log_period_ms);
+  node.get_parameter("auto_start", p.auto_start);
+  node.get_parameter(
+    "idle_detection_publish_rate_hz", p.idle_detection_publish_rate_hz);
+  if (!(p.idle_detection_publish_rate_hz >= 0.01 &&
+    p.idle_detection_publish_rate_hz <= 1000.0))
+  {
+    throw std::invalid_argument(
+            "idle_detection_publish_rate_hz must be in [0.01, 1000]");
+  }
   node.get_parameter("marker_side_length_m", p.marker_side_length_m);
   node.get_parameter("aruco_dictionary_id", p.aruco_dictionary_id);
   std::string refine_s;
@@ -281,6 +295,16 @@ VmtNodeParams declare_and_load_params(rclcpp::Node & node)
   }
   node.get_parameter("enable_nis_gate", p.enable_nis_gate);
   node.get_parameter("nis_threshold", p.nis_threshold);
+  node.get_parameter(
+    "additional_position_noise_xy_m", p.additional_position_noise.xy_m);
+  node.get_parameter(
+    "additional_position_noise_z_m", p.additional_position_noise.z_m);
+  std::string noise_error;
+  if (!validate_additional_position_noise(
+      p.additional_position_noise, &noise_error))
+  {
+    throw std::invalid_argument(noise_error);
+  }
   std::string confirmation_s;
   node.get_parameter("confirmation_policy", confirmation_s);
   p.confirmation.policy = parse_confirmation_policy(confirmation_s);
@@ -363,6 +387,7 @@ VmtProcessorConfig processor_config_from_params(const VmtNodeParams & p)
   cfg.detector.adaptive_window_max = p.aruco_adaptive_window_max;
   cfg.track_manager.candidate_selection.enable_nis_gate = p.enable_nis_gate;
   cfg.track_manager.candidate_selection.nis_threshold = p.nis_threshold;
+  cfg.additional_position_noise = p.additional_position_noise;
   cfg.track_manager.confirmation = p.confirmation;
   cfg.track_manager.tentative_expiration_enabled =
     p.tentative_expiration_enabled;

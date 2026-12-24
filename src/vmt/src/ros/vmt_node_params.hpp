@@ -77,6 +77,11 @@ struct VmtNodeParams
   int sensor_qos_depth = 64;
   int status_log_period_ms = 5000;
 
+  // Processing control (A7c). false: wait for a /vmt/track_markers goal.
+  bool auto_start = true;
+  // Republication rate of retained estimates while processing is stopped.
+  double idle_detection_publish_rate_hz = 2.0;
+
   // Processor / marker (PROVISIONAL — uncalibrated operational).
   double marker_side_length_m = 1.0;
   int aruco_dictionary_id = 0;  // cv::aruco::DICT_4X4_50
@@ -87,6 +92,9 @@ struct VmtNodeParams
   int aruco_adaptive_window_max = 5;
   bool enable_nis_gate = true;
   double nis_threshold = 16.812;
+
+  // Additional map-frame position measurement std dev (A8c2). 0 = visual only.
+  AdditionalPositionNoise additional_position_noise;
 
   // Confirmation (A8b5b1). "evidence" (production) or "legacy_count".
   ConfirmationConfig confirmation;

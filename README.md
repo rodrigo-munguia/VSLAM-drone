@@ -48,7 +48,17 @@ vs ground-truth pose, and local map / path.*
 RViz2.
 
 **Also in-tree (not required for the default experiment):** Global SLAM,
-dataset playback.
+dataset playback, and the two independent perception modules below.
+
+| Module | Role |
+|---|---|
+| Local SLAM | Estimates the vehicle pose and a local map from camera and aiding sensors |
+| Global SLAM | Optional keyframe-based global map on top of Local SLAM |
+| NAM (`src/nam/`) | Maps the scene using external navigation ([design](docs/design/navigation-aided-mapper.md)) |
+| VMT (`src/vmt/`) | Tracks ArUco markers using external navigation ([guide](docs/guides/vmt-usage.md)) |
+
+VMT does not depend on Local SLAM, Global SLAM or NAM. To run its Webots benchmark:
+`./launch/stacks/webots_vmt_benchmark.sh`.
 
 ## Dependencies
 
@@ -259,7 +269,7 @@ config/                 system YAML + missions/legacy/ control plans
 launch/stacks/          integrated stack entry points (preferred: webots_quad_laser.sh)
 launch/components/      historical repo-level ROS launch compositions
 src/                    ROS packages + shared common/
-docs/                   index, contracts, design, guides, history/, evidence/
+docs/                   index, contracts, design, guides, milestones, history/, evidence/
 tools/                  smoke/, audit/, analysis/, rosbag_replay/
 artifacts/              ignored experiment/runtime outputs
 figures/                graphics used by this README

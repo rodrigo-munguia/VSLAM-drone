@@ -1,0 +1,13 @@
+# Generic VMT processing control: start and stop continuous marker tracking.
+# Detections are reported on /vmt/detections, never through this action.
+#
+# Goal: start continuous marker tracking. It stays active until canceled and
+# never succeeds on its own.
+---
+# Result
+# CANCELED: true  - processing was stopped as requested.
+# ABORTED:  false - processing control was lost (simulation-clock reset or node
+#                   shutdown).
+bool success
+---
+# Feedback (none)

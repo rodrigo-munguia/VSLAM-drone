@@ -10,9 +10,11 @@
 // Covariance (conditional on deterministic camera pose / extrinsics):
 //   ξ_C = [r; t],  z_M = [p; q]
 //   G = [ 0₃×₃, R_MC ;  G_r, 0₄×₃ ],  G_r = L(q_MC) J_qr
-//   R_M = G Σ_PnP Gᵀ
+//   R_M = G Σ_PnP Gᵀ + diag(σ_xy², σ_xy², σ_z², 0, 0, 0, 0)
 //
-// Camera pose is treated as deterministic in this slice (no nav uncertainty).
+// Camera pose is treated as deterministic. The additive position term
+// (VMT-IMPL-A8c2, zero by default) is an effective measurement uncertainty set
+// by the operator; it does not propagate external navigation covariance.
 
 #include "map_marker_measurement.hpp"
 #include "nav_types.hpp"
@@ -21,14 +23,30 @@
 
 #include <opencv2/core.hpp>
 
+#include <string>
 #include <vector>
 
 namespace vmt
 {
 
+// Additional map-frame position measurement uncertainty: standard deviations
+// in metres, horizontal per axis. Zero gives the visual-only covariance.
+struct AdditionalPositionNoise
+{
+  double xy_m = 0.0;
+  double z_m = 0.0;
+};
+
+// Both values must be finite and nonnegative.
+bool validate_additional_position_noise(
+  const AdditionalPositionNoise & noise, std::string * message = nullptr);
+
 class MapPoseTransformer
 {
 public:
+  explicit MapPoseTransformer(const AdditionalPositionNoise & noise = {})
+  : noise_(noise) {}
+
   // Transform one geometrically valid PnP candidate.
   // If pnp_cov is non-null and valid, also fills R_M; otherwise pose-only.
   MapTransformStatus transform(
@@ -54,6 +72,9 @@ public:
     const cv::Matx33d & R_MC,
     Quatd & q_CA_out,
     cv::Matx<double, 7, 6> & G_out);
+
+private:
+  AdditionalPositionNoise noise_;
 };
 
 // Flip quaternion sign of a measurement and transform covariance with

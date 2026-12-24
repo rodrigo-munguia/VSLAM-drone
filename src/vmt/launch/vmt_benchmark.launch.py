@@ -26,6 +26,11 @@ def generate_launch_description():
             'params_file', default_value=default_params,
             description='VMT benchmark parameter YAML.'),
         DeclareLaunchArgument(
+            'overlay_params_file',
+            default_value=LaunchConfiguration('params_file'),
+            description='Optional YAML loaded after params_file, e.g. '
+                        'vmt_noisy_nav_overlay.yaml (default: no change).'),
+        DeclareLaunchArgument(
             'use_sim_time', default_value='true',
             description='Use /clock (Webots).'),
         DeclareLaunchArgument(
@@ -39,6 +44,7 @@ def generate_launch_description():
         output='screen',
         parameters=[
             LaunchConfiguration('params_file'),
+            LaunchConfiguration('overlay_params_file'),
             {'use_sim_time': LaunchConfiguration('use_sim_time')},
         ],
         arguments=['--ros-args', '--log-level',

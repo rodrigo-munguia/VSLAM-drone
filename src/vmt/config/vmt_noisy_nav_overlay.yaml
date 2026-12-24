@@ -1,0 +1,16 @@
+# VMT overlay for imperfect external navigation (VMT-IMPL-A8c2).
+# Load after a complete VMT parameter file; it changes only these two values.
+#
+#   launch/stacks/webots_vmt_benchmark.sh --vmt-overlay src/vmt/config/vmt_noisy_nav_overlay.yaml
+#   ros2 launch vmt vmt_benchmark.launch.py overlay_params_file:=<this file>
+#
+# Standard deviations in metres. Set xy to the expected horizontal navigation
+# error per axis, and z to the expected altitude error.
+# Validated only in simulation with independent 0.50 m per-axis noise and ideal
+# altitude and attitude. NOT a recommendation for real hardware. An effective
+# measurement uncertainty, not a calibrated noise model: navigation bias, drift
+# and attitude error are not covered.
+/**:
+  ros__parameters:
+    additional_position_noise_xy_m: 0.50
+    additional_position_noise_z_m: 0.0
