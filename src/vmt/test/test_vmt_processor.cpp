@@ -321,6 +321,7 @@ TEST(VmtProcessor, C_RepeatedObservationsLifecycle)
 
   VmtProcessorConfig cfg = make_provisional_processor_config();
   cfg.marker_side_length = side;
+  cfg.track_manager.confirmation.policy = vmt::ConfirmationPolicy::LegacyCount;
   cfg.track_manager.confirmation_accepted_count = 2;
   cfg.track_manager.candidate_selection.confirmation_accepted_count = 2;
   cfg.track_manager.candidate_selection.require_disambiguation_if_init_ambiguous =
@@ -410,6 +411,7 @@ TEST(VmtProcessor, E_ObservationGapAndRevisit)
   cfg.track_manager.candidate_selection.require_disambiguation_if_init_ambiguous =
     false;
   cfg.track_manager.candidate_selection.enable_nis_gate = false;
+  cfg.track_manager.confirmation.policy = vmt::ConfirmationPolicy::LegacyCount;
   cfg.track_manager.confirmation_accepted_count = 1;
   cfg.track_manager.candidate_selection.confirmation_accepted_count = 1;
   VmtProcessor proc(cfg);
@@ -670,6 +672,7 @@ TEST(VmtProcessor, EndToEndSyntheticSequence)
   cfg.marker_side_length = side;
   cfg.track_manager.candidate_selection.require_disambiguation_if_init_ambiguous =
     false;
+  cfg.track_manager.confirmation.policy = vmt::ConfirmationPolicy::LegacyCount;
   cfg.track_manager.confirmation_accepted_count = 2;
   cfg.track_manager.candidate_selection.confirmation_accepted_count = 2;
   VmtProcessor proc(cfg);
@@ -771,6 +774,7 @@ TEST(VmtProcessor, ConfirmationSemanticsRegression)
   };
 
   TrackManagerConfig cfg;
+  cfg.confirmation.policy = vmt::ConfirmationPolicy::LegacyCount;
   cfg.confirmation_accepted_count = 2;
   cfg.candidate_selection.confirmation_accepted_count = 2;
   cfg.candidate_selection.require_disambiguation_if_init_ambiguous = true;

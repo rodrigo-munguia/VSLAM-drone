@@ -50,13 +50,13 @@ Visualization Manager:
         Durability Policy: Volatile
         Reliability Policy: Reliable
         Value: /vmt_benchmark/truth_path
-    - Alpha: 1
+    - Alpha: 0.55
       Buffer Length: 1
       Class: rviz_default_plugins/Path
-      Color: 255; 180; 40
+      Color: 180; 120; 40
       Enabled: true
       Line Style: Lines
-      Line Width: 0.04
+      Line Width: 0.035
       Name: Navigation Trajectory
       Pose Style: None
       Topic:
@@ -64,6 +64,20 @@ Visualization Manager:
         Durability Policy: Volatile
         Reliability Policy: Reliable
         Value: /vmt_benchmark/navigation_path
+    - Alpha: 1
+      Buffer Length: 1
+      Class: rviz_default_plugins/Path
+      Color: 0; 255; 255
+      Enabled: true
+      Line Style: Lines
+      Line Width: 0.12
+      Name: Recent Navigation Path
+      Pose Style: None
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        Reliability Policy: Reliable
+        Value: /vmt_benchmark/recent_path
     - Class: rviz_default_plugins/MarkerArray
       Enabled: true
       Name: Ground Truth Markers
@@ -84,6 +98,36 @@ Visualization Manager:
         Durability Policy: Volatile
         Reliability Policy: Reliable
         Value: /vmt_benchmark/estimated_markers
+    - Class: rviz_default_plugins/MarkerArray
+      Enabled: true
+      Name: Active Marker Highlighting
+      Namespaces:
+        {}
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        Reliability Policy: Reliable
+        Value: /vmt_benchmark/active_markers
+    - Class: rviz_default_plugins/MarkerArray
+      Enabled: true
+      Name: Current UAV
+      Namespaces:
+        {}
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        Reliability Policy: Reliable
+        Value: /vmt_benchmark/uav
+    - Class: rviz_default_plugins/MarkerArray
+      Enabled: true
+      Name: Observation Links
+      Namespaces:
+        {}
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        Reliability Policy: Reliable
+        Value: /vmt_benchmark/observation_links
     - Class: rviz_default_plugins/MarkerArray
       Enabled: true
       Name: Position Covariance

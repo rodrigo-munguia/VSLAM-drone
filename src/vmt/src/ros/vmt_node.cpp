@@ -115,10 +115,23 @@ VmtNode::VmtNode(const rclcpp::NodeOptions & options)
     std::chrono::milliseconds(std::max(500, params_.status_log_period_ms)),
     [this]() { status_timer_callback(); });
 
+  // Genuine simulation rewind only (ROS /clock). Sensor acquisition stamps must
+  // not share a global watermark — delayed images vs faster AHRS caused A8b's
+  // false estimator resets (from_stamp % 8ms AHRS, to_stamp % 32ms camera).
+  rcl_jump_threshold_t jump_threshold{};
+  jump_threshold.on_clock_change = false;
+  jump_threshold.min_forward.nanoseconds = 0;       // disabled
+  jump_threshold.min_backward.nanoseconds = -1;     // any backward /clock jump
+  clock_jump_handler_ = get_clock()->create_jump_callback(
+    nullptr,
+    [this](const rcl_time_jump_t & jump) { on_ros_clock_jump(jump); },
+    jump_threshold);
+
   RCLCPP_INFO(
     get_logger(),
     "vmt_node ready: attitude=%s position_mode=%s image=%s body=%s optical=%s "
-    "extrinsics=%s nav_origin=%s detections=%s image_tracks=%s markers=%s",
+    "extrinsics=%s nav_origin=%s detections=%s image_tracks=%s markers=%s "
+    "sim_reset=ros_clock_jump",
     params_.attitude_topic.c_str(),
     to_string(params_.position_input_mode),
     params_.image_topic.c_str(),
@@ -194,7 +207,15 @@ visualization_msgs::msg::MarkerArray VmtNode::build_markers_for_test(
 
 void VmtNode::publish_reset_outputs_for_test()
 {
-  publish_reset_outputs(last_any_stamp_.value_or(0));
+  publish_reset_outputs(last_reset_report_stamp_ns_);
+}
+
+void VmtNode::handle_clock_jump_for_test(std::int64_t delta_ns)
+{
+  rcl_time_jump_t jump{};
+  jump.clock_change = RCL_ROS_TIME_NO_CHANGE;
+  jump.delta.nanoseconds = delta_ns;
+  on_ros_clock_jump(jump);
 }
 
 std::vector<const MarkerTrack *> VmtNode::collect_tracks() const
@@ -262,6 +283,16 @@ void VmtNode::publish_after_frame(
       !params_.markers_require_subscriber ||
       markers_pub_->get_subscription_count() > 0;
     if (want) {
+      if (!frame.expired_tracks.empty()) {
+        std::vector<MarkerIdentity> expired_ids;
+        expired_ids.reserve(frame.expired_tracks.size());
+        for (const ExpiredTrackInfo & e : frame.expired_tracks) {
+          expired_ids.push_back(e.identity);
+        }
+        markers_pub_->publish(
+          tracks_to_marker_deletes(expired_ids, viz_cfg_, pending.stamp));
+        ++diag_.markers_published;
+      }
       markers_pub_->publish(
         tracks_to_marker_array(tracks, viz_cfg_, pending.stamp));
       ++diag_.markers_published;
@@ -270,7 +301,8 @@ void VmtNode::publish_after_frame(
 
   if (frame_diagnostics_pub_) {
     std_msgs::msg::String msg;
-    msg.data = build_frame_diagnostics_json(frame, diag_.clock_resets);
+    msg.data = build_frame_diagnostics_json(
+      frame, diag_.clock_resets, &processor_.tracks());
     frame_diagnostics_pub_->publish(msg);
     ++diag_.frame_diagnostics_published;
   }
@@ -309,34 +341,50 @@ void VmtNode::try_resolve_extrinsics()
   }
 }
 
-void VmtNode::maybe_handle_clock_jump(Timestamp stamp)
+void VmtNode::on_ros_clock_jump(const rcl_time_jump_t & jump)
 {
-  // Independent attitude/position/image rates routinely arrive out of order by
-  // tens of milliseconds. Treat only large backward jumps as simulation resets
-  // (e.g. /clock rewind), not cross-topic reordering.
-  constexpr Timestamp kResetBackwardNs = 1000000000LL;  // 1 s
-  if (!last_any_stamp_.has_value()) {
-    last_any_stamp_ = stamp;
+  if (jump.delta.nanoseconds >= 0) {
     return;
   }
-  if (stamp + kResetBackwardNs < *last_any_stamp_) {
-    ++diag_.clock_resets;
-    RCLCPP_WARN(
-      get_logger(),
-      "Backward clock jump detected (%ld → %ld ns); clearing nav/pending/tracks",
-      static_cast<long>(*last_any_stamp_), static_cast<long>(stamp));
-    pending_.clear(PendingDropReason::ClockReset);
-    pose_query_.navigation().positions().clear();
-    pose_query_.navigation().attitudes().clear();
-    processor_.reset();
-    split_matcher_.clear();
-    publish_reset_outputs(stamp);
-    last_any_stamp_ = stamp;
-    return;
+  perform_simulation_reset(jump.delta.nanoseconds);
+}
+
+void VmtNode::perform_simulation_reset(std::int64_t delta_ns)
+{
+  ++diag_.clock_resets;
+  const Timestamp now_ns = static_cast<Timestamp>(get_clock()->now().nanoseconds());
+  last_reset_report_stamp_ns_ = now_ns;
+
+  RCLCPP_WARN(
+    get_logger(),
+    "ROS simulation-clock backward jump (delta=%.3f s); clearing nav/pending/"
+    "tracks",
+    static_cast<double>(delta_ns) * 1e-9);
+
+  pending_.clear(PendingDropReason::ClockReset);
+  pose_query_.navigation().positions().clear();
+  pose_query_.navigation().attitudes().clear();
+  processor_.reset();
+  split_matcher_.clear();
+  publish_reset_outputs(now_ns);
+}
+
+bool VmtNode::accept_measurement_stamp(Timestamp stamp)
+{
+  // Only after a genuine /clock rewind: delayed previous-epoch leftovers still
+  // carry large acquisition stamps (≫ post-jump ROS time). Ordinary delayed
+  // images are behind ROS time and are always accepted (no sensor watermark).
+  if (diag_.clock_resets == 0) {
+    return true;
   }
-  if (stamp > *last_any_stamp_) {
-    last_any_stamp_ = stamp;
+  const Timestamp now_ns =
+    static_cast<Timestamp>(get_clock()->now().nanoseconds());
+  constexpr Timestamp kMaxFutureSkewNs = 2000000000LL;  // 2 s
+  if (stamp > now_ns + kMaxFutureSkewNs) {
+    ++diag_.stale_pre_reset_rejected;
+    return false;
   }
+  return true;
 }
 
 std::optional<Timestamp> VmtNode::newest_nav_stamp() const
@@ -351,7 +399,9 @@ std::optional<Timestamp> VmtNode::newest_nav_stamp() const
 
 void VmtNode::insert_attitude(const TimestampedAttitude & a)
 {
-  maybe_handle_clock_jump(a.stamp);
+  if (!accept_measurement_stamp(a.stamp)) {
+    return;
+  }
   pose_query_.navigation().insert_attitude(a);
   ++diag_.attitude_inserted;
   drain_pending();
@@ -359,7 +409,9 @@ void VmtNode::insert_attitude(const TimestampedAttitude & a)
 
 void VmtNode::insert_position(const TimestampedPosition & p)
 {
-  maybe_handle_clock_jump(p.stamp);
+  if (!accept_measurement_stamp(p.stamp)) {
+    return;
+  }
   pose_query_.navigation().insert_position(p);
   ++diag_.position_inserted;
   drain_pending();
@@ -454,7 +506,9 @@ void VmtNode::camera_info_callback(
       "Rejected CameraInfo: %s", to_string(r.status));
     return;
   }
-  maybe_handle_clock_jump(stamp);
+  if (!accept_measurement_stamp(stamp)) {
+    return;
+  }
   if (calibration_ready_) {
     if (!calibrations_compatible(calibration_, calib)) {
       calibration_compatible_ = false;
@@ -492,7 +546,9 @@ void VmtNode::image_callback(const sensor_msgs::msg::Image::SharedPtr msg)
       "Rejected image: %s", to_string(r.status));
     return;
   }
-  maybe_handle_clock_jump(stamp);
+  if (!accept_measurement_stamp(stamp)) {
+    return;
+  }
   if (calibration_ready_ && calibration_.image_width > 0 &&
     (image.cols != calibration_.image_width ||
      image.rows != calibration_.image_height))
@@ -558,7 +614,7 @@ void VmtNode::status_timer_callback()
     static_cast<uint64_t>(std::max(500, params_.status_log_period_ms)),
     "vmt_node status: img=%lu calib=%lu att=%lu/%lu pos=%lu pending=%zu "
     "proc=%lu drop(dup/ovf/to/nav)=%lu/%lu/%lu/%lu decoded=%lu tracks_peak=%lu "
-    "det_pub=%lu img_pub=%lu mk_pub=%lu ext=%s clock_resets=%lu",
+    "det_pub=%lu img_pub=%lu mk_pub=%lu ext=%s clock_resets=%lu stale_rej=%lu",
     static_cast<unsigned long>(diag_.images_received),
     static_cast<unsigned long>(diag_.calibration_valid),
     static_cast<unsigned long>(diag_.attitude_inserted),
@@ -576,7 +632,8 @@ void VmtNode::status_timer_callback()
     static_cast<unsigned long>(diag_.image_tracks_published),
     static_cast<unsigned long>(diag_.markers_published),
     extrinsics_ready_ ? "ok" : "waiting",
-    static_cast<unsigned long>(diag_.clock_resets));
+    static_cast<unsigned long>(diag_.clock_resets),
+    static_cast<unsigned long>(diag_.stale_pre_reset_rejected));
 }
 
 }  // namespace vmt

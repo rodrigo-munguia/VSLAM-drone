@@ -37,6 +37,10 @@ struct PoseCandidateSet
   MarkerIdentity identity;
   Timestamp stamp = 0;
   std::vector<PoseCandidateItem> candidates;
+  // Measurement-time camera position (map ENU). Without it an observation adds
+  // no viewpoint evidence.
+  bool has_camera_position = false;
+  Vec3d camera_position = Vec3d(0, 0, 0);
 };
 
 struct AmbiguityDiagnostics
@@ -78,7 +82,7 @@ struct CandidateSelectionConfig
   double init_inflation_s_p = 1.0e-2;      // m² (via G position block)
   double init_inflation_s_theta = 5.0e-2;  // rad² (via G_q)
 
-  // Confirmation (beyond raw count).
+  // ConfirmationPolicy::LegacyCount only; ignored by the Evidence policy.
   int confirmation_accepted_count = 3;
   bool require_disambiguation_if_init_ambiguous = true;
 
@@ -100,6 +104,12 @@ struct RankedCandidate
   double ranking_score = 0.0;
   double log_det_S = 0.0;
   bool log_det_valid = false;
+  // Diagnostic snapshot of the map-frame measurement (A8b5; unused by ranking).
+  bool has_pose = false;
+  Vec3d p_MA = Vec3d(0, 0, 0);
+  Quatd q_MA = Quatd(1, 0, 0, 0);  // wxyz
+  double reprojection_rmse = 0.0;
+  double projected_size_px = 0.0;
 };
 
 enum class ObservationProcessStatus

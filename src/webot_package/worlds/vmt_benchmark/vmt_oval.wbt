@@ -46,7 +46,7 @@ Solid {
   children [
     Shape {
       appearance PBRAppearance {
-        baseColor 0.55 0.58 0.52
+        baseColor 0.27 0.29 0.3
         roughness 1
         metalness 0
       }
@@ -80,6 +80,36 @@ Solid {
 }
 
 ArucoMarker {
+  translation -17 -11 0.05
+  rotation 0 0 1 0.78539816
+  planeSize 1.875 1.875
+  textureUrl [ "textures/aruco_4x4_50_id03.png" ]
+  name "aruco_3"
+}
+Solid {
+  translation -17 -11 0.05
+  rotation 0 0 1 0.78539816
+  name "aruco_3_board"
+  children [
+    Pose {
+      translation 0 0 -0.018
+      children [
+        Shape {
+          appearance PBRAppearance {
+            baseColor 0.92 0.92 0.92
+            roughness 0.8
+            metalness 0
+          }
+          geometry Box {
+            size 1.875 1.875 0.02
+          }
+        }
+      ]
+    }
+  ]
+}
+
+ArucoMarker {
   translation -8 -19 0.05
   rotation 0 0 1 0
   planeSize 1.875 1.875
@@ -105,6 +135,53 @@ Solid {
           }
         }
       ]
+    }
+  ]
+}
+
+ArucoMarker {
+  translation 5 -20 0.8
+  rotation 0.16837142 -0.62837069 -0.75947439 0.67834966
+  planeSize 1.875 1.875
+  textureUrl [ "textures/aruco_4x4_50_id09.png" ]
+  name "aruco_9"
+}
+Solid {
+  translation 5 -20 0.8
+  rotation 0.16837142 -0.62837069 -0.75947439 0.67834966
+  name "aruco_9_board"
+  children [
+    Pose {
+      translation 0 0 -0.018
+      children [
+        Shape {
+          appearance PBRAppearance {
+            baseColor 0.92 0.92 0.92
+            roughness 0.8
+            metalness 0
+          }
+          geometry Box {
+            size 1.875 1.875 0.02
+          }
+        }
+      ]
+    }
+  ]
+}
+Solid {
+  translation 5 -20 0.4
+  name "aruco_9_support"
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.45 0.45 0.48
+        roughness 0.7
+        metalness 0.1
+      }
+      geometry Cylinder {
+        height 0.8
+        radius 0.05
+      }
     }
   ]
 }
@@ -150,6 +227,53 @@ Solid {
       }
       geometry Cylinder {
         height 0.5
+        radius 0.05
+      }
+    }
+  ]
+}
+
+ArucoMarker {
+  translation 30 -9 1.5
+  rotation -0.3648701 0.27997467 0.88796621 1.4252918
+  planeSize 1.875 1.875
+  textureUrl [ "textures/aruco_4x4_50_id15.png" ]
+  name "aruco_15"
+}
+Solid {
+  translation 30 -9 1.5
+  rotation -0.3648701 0.27997467 0.88796621 1.4252918
+  name "aruco_15_board"
+  children [
+    Pose {
+      translation 0 0 -0.018
+      children [
+        Shape {
+          appearance PBRAppearance {
+            baseColor 0.92 0.92 0.92
+            roughness 0.8
+            metalness 0
+          }
+          geometry Box {
+            size 1.875 1.875 0.02
+          }
+        }
+      ]
+    }
+  ]
+}
+Solid {
+  translation 30 -9 0.75
+  name "aruco_15_support"
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.45 0.45 0.48
+        roughness 0.7
+        metalness 0.1
+      }
+      geometry Cylinder {
+        height 1.5
         radius 0.05
       }
     }
@@ -251,6 +375,53 @@ Solid {
 }
 
 ArucoMarker {
+  translation 31 10 2
+  rotation 0.31897599 -0.55248261 -0.77007615 1.2866584
+  planeSize 1.875 1.875
+  textureUrl [ "textures/aruco_4x4_50_id25.png" ]
+  name "aruco_25"
+}
+Solid {
+  translation 31 10 2
+  rotation 0.31897599 -0.55248261 -0.77007615 1.2866584
+  name "aruco_25_board"
+  children [
+    Pose {
+      translation 0 0 -0.018
+      children [
+        Shape {
+          appearance PBRAppearance {
+            baseColor 0.92 0.92 0.92
+            roughness 0.8
+            metalness 0
+          }
+          geometry Box {
+            size 1.875 1.875 0.02
+          }
+        }
+      ]
+    }
+  ]
+}
+Solid {
+  translation 31 10 1
+  name "aruco_25_support"
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.45 0.45 0.48
+        roughness 0.7
+        metalness 0.1
+      }
+      geometry Cylinder {
+        height 2
+        radius 0.05
+      }
+    }
+  ]
+}
+
+ArucoMarker {
   translation -12 20.5 1.5
   rotation 0.38662389 0.16014486 -0.90822662 0.85577806
   planeSize 1.875 1.875
@@ -298,6 +469,53 @@ Solid {
 }
 
 ArucoMarker {
+  translation 1 19 0.5
+  rotation 0.034953017 -0.13044644 0.99083905 2.6225772
+  planeSize 1.875 1.875
+  textureUrl [ "textures/aruco_4x4_50_id35.png" ]
+  name "aruco_35"
+}
+Solid {
+  translation 1 19 0.5
+  rotation 0.034953017 -0.13044644 0.99083905 2.6225772
+  name "aruco_35_board"
+  children [
+    Pose {
+      translation 0 0 -0.018
+      children [
+        Shape {
+          appearance PBRAppearance {
+            baseColor 0.92 0.92 0.92
+            roughness 0.8
+            metalness 0
+          }
+          geometry Box {
+            size 1.875 1.875 0.02
+          }
+        }
+      ]
+    }
+  ]
+}
+Solid {
+  translation 1 19 0.25
+  name "aruco_35_support"
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.45 0.45 0.48
+        roughness 0.7
+        metalness 0.1
+      }
+      geometry Cylinder {
+        height 0.5
+        radius 0.05
+      }
+    }
+  ]
+}
+
+ArucoMarker {
   translation -28.3 3.7 0.8
   rotation 0.2962739 0.17105382 0.93966077 2.1474383
   planeSize 1.875 1.875
@@ -338,6 +556,53 @@ Solid {
       }
       geometry Cylinder {
         height 0.8
+        radius 0.05
+      }
+    }
+  ]
+}
+
+ArucoMarker {
+  translation -34 -9 1.2
+  rotation -0.25056281 0.25056281 -0.93511313 1.6378338
+  planeSize 1.875 1.875
+  textureUrl [ "textures/aruco_4x4_50_id47.png" ]
+  name "aruco_47"
+}
+Solid {
+  translation -34 -9 1.2
+  rotation -0.25056281 0.25056281 -0.93511313 1.6378338
+  name "aruco_47_board"
+  children [
+    Pose {
+      translation 0 0 -0.018
+      children [
+        Shape {
+          appearance PBRAppearance {
+            baseColor 0.92 0.92 0.92
+            roughness 0.8
+            metalness 0
+          }
+          geometry Box {
+            size 1.875 1.875 0.02
+          }
+        }
+      ]
+    }
+  ]
+}
+Solid {
+  translation -34 -9 0.6
+  name "aruco_47_support"
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.45 0.45 0.48
+        roughness 0.7
+        metalness 0.1
+      }
+      geometry Cylinder {
+        height 1.2
         radius 0.05
       }
     }

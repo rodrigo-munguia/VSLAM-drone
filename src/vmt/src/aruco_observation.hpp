@@ -15,12 +15,23 @@
 namespace vmt
 {
 
+// Outcome of the detector-side adaptive refinement. Decode failures never
+// produce an observation, so FellBack always means "decoded, not refined".
+enum class CornerRefinement
+{
+  NotApplied = 0,  // mode is None or an OpenCV-internal method
+  Refined,
+  FellBack,        // corners are the original decoded corners
+};
+
 struct MarkerObservation
 {
   int id = -1;
   // Image coordinates in the processed input image (pixels, float).
   // Index 0..3 = OpenCV clockwise corner order for the decoded marker.
   std::array<cv::Point2f, 4> corners{};
+  CornerRefinement refinement = CornerRefinement::NotApplied;
+  int refinement_window_px = 0;  // half-window; 0 unless Refined
 };
 
 using MarkerObservationList = std::vector<MarkerObservation>;

@@ -15,6 +15,63 @@
   },
   "markers": [
     {
+      "id": 3,
+      "dictionary": "DICT_4X4_50",
+      "side_length_m": 1.5,
+      "margin_fraction": 0.125,
+      "position_enu_m": [
+        -17.0,
+        -11.0,
+        0.05
+      ],
+      "quaternion_wxyz": [
+        0.9238795325112867,
+        0.0,
+        0.0,
+        0.3826834323650897
+      ],
+      "rotation_matrix_row_major": [
+        0.7071067811865476,
+        -0.7071067811865475,
+        0.0,
+        0.7071067811865475,
+        0.7071067811865476,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "webots_axis_angle": [
+        0.0,
+        0.0,
+        1.0,
+        0.7853981633974484
+      ],
+      "construction": {
+        "yaw_deg": 45.0,
+        "tilt_deg_magnitude": 0.0,
+        "tilt_deg_signed": 0.0,
+        "tilt_axis_name": "none",
+        "tilt_axis_enu": [
+          1.0,
+          0.0,
+          0.0
+        ]
+      },
+      "face_normal_enu": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "texture": "textures/aruco_4x4_50_id03.png",
+      "support": {
+        "enabled": false,
+        "height_m": 0.0,
+        "radius_m": 0.05,
+        "note": "World-up cylinder from ground z=0 to z=support.height; not rotated with marker face"
+      }
+    },
+    {
       "id": 7,
       "dictionary": "DICT_4X4_50",
       "side_length_m": 1.5,
@@ -72,6 +129,63 @@
       }
     },
     {
+      "id": 9,
+      "dictionary": "DICT_4X4_50",
+      "side_length_m": 1.5,
+      "margin_fraction": 0.125,
+      "position_enu_m": [
+        5.0,
+        -20.0,
+        0.8
+      ],
+      "quaternion_wxyz": [
+        0.9430295273800398,
+        0.05601869420181802,
+        -0.20906461293484896,
+        -0.2526840003001849
+      ],
+      "rotation_matrix_row_major": [
+        0.7848855672213958,
+        0.4531538935183249,
+        -0.42261826174069944,
+        -0.49999999999999994,
+        0.8660254037844387,
+        0.0,
+        0.36599815077066683,
+        0.2113091308703497,
+        0.9063077870366499
+      ],
+      "webots_axis_angle": [
+        0.168371418126083,
+        -0.6283706869889653,
+        -0.7594743875149624,
+        0.6783496641927652
+      ],
+      "construction": {
+        "yaw_deg": -30.0,
+        "tilt_deg_magnitude": 25.0,
+        "tilt_deg_signed": -25.0,
+        "tilt_axis_name": "north",
+        "tilt_axis_enu": [
+          0.0,
+          1.0,
+          0.0
+        ]
+      },
+      "face_normal_enu": [
+        -0.42261826174069944,
+        0.0,
+        0.9063077870366499
+      ],
+      "texture": "textures/aruco_4x4_50_id09.png",
+      "support": {
+        "enabled": true,
+        "height_m": 0.8,
+        "radius_m": 0.05,
+        "note": "World-up cylinder from ground z=0 to z=support.height; not rotated with marker face"
+      }
+    },
+    {
       "id": 12,
       "dictionary": "DICT_4X4_50",
       "side_length_m": 1.5,
@@ -124,6 +238,63 @@
       "support": {
         "enabled": true,
         "height_m": 0.5,
+        "radius_m": 0.05,
+        "note": "World-up cylinder from ground z=0 to z=support.height; not rotated with marker face"
+      }
+    },
+    {
+      "id": 15,
+      "dictionary": "DICT_4X4_50",
+      "side_length_m": 1.5,
+      "margin_fraction": 0.125,
+      "position_enu_m": [
+        30.0,
+        -9.0,
+        1.5
+      ],
+      "quaternion_wxyz": [
+        0.7566345285684772,
+        -0.2385659504816615,
+        0.18305809221743113,
+        0.5805860938073303
+      ],
+      "rotation_matrix_row_major": [
+        0.25881904510252074,
+        -0.9659258262890683,
+        0.0,
+        0.7912401152362238,
+        0.21201214989665462,
+        0.573576436351046,
+        -0.5540322932223234,
+        -0.1484525055496845,
+        0.8191520442889918
+      ],
+      "webots_axis_angle": [
+        -0.3648700958934505,
+        0.2799746716855159,
+        0.8879662135111289,
+        1.425291824153641
+      ],
+      "construction": {
+        "yaw_deg": 75.0,
+        "tilt_deg_magnitude": 35.0,
+        "tilt_deg_signed": -35.0,
+        "tilt_axis_name": "east",
+        "tilt_axis_enu": [
+          1.0,
+          0.0,
+          0.0
+        ]
+      },
+      "face_normal_enu": [
+        0.0,
+        0.573576436351046,
+        0.8191520442889918
+      ],
+      "texture": "textures/aruco_4x4_50_id15.png",
+      "support": {
+        "enabled": true,
+        "height_m": 1.5,
         "radius_m": 0.05,
         "note": "World-up cylinder from ground z=0 to z=support.height; not rotated with marker face"
       }
@@ -243,6 +414,63 @@
       }
     },
     {
+      "id": 25,
+      "dictionary": "DICT_4X4_50",
+      "side_length_m": 1.5,
+      "margin_fraction": 0.125,
+      "position_enu_m": [
+        31.0,
+        10.0,
+        2.0
+      ],
+      "quaternion_wxyz": [
+        0.8001031451912657,
+        0.1913417161825449,
+        -0.3314135740355918,
+        -0.46193976625564337
+      ],
+      "rotation_matrix_row_major": [
+        0.35355339059327384,
+        0.6123724356957946,
+        -0.7071067811865475,
+        -0.8660254037844386,
+        0.5000000000000001,
+        0.0,
+        0.3535533905932738,
+        0.6123724356957945,
+        0.7071067811865476
+      ],
+      "webots_axis_angle": [
+        0.31897598637552527,
+        -0.5524826147968077,
+        -0.7700761523791286,
+        1.2866583608681754
+      ],
+      "construction": {
+        "yaw_deg": -60.0,
+        "tilt_deg_magnitude": 45.0,
+        "tilt_deg_signed": -45.0,
+        "tilt_axis_name": "north",
+        "tilt_axis_enu": [
+          0.0,
+          1.0,
+          0.0
+        ]
+      },
+      "face_normal_enu": [
+        -0.7071067811865475,
+        0.0,
+        0.7071067811865476
+      ],
+      "texture": "textures/aruco_4x4_50_id25.png",
+      "support": {
+        "enabled": true,
+        "height_m": 2.0,
+        "radius_m": 0.05,
+        "note": "World-up cylinder from ground z=0 to z=support.height; not rotated with marker face"
+      }
+    },
+    {
       "id": 31,
       "dictionary": "DICT_4X4_50",
       "side_length_m": 1.5,
@@ -295,6 +523,63 @@
       "support": {
         "enabled": true,
         "height_m": 1.5,
+        "radius_m": 0.05,
+        "note": "World-up cylinder from ground z=0 to z=support.height; not rotated with marker face"
+      }
+    },
+    {
+      "id": 35,
+      "dictionary": "DICT_4X4_50",
+      "side_length_m": 1.5,
+      "margin_fraction": 0.125,
+      "position_enu_m": [
+        1.0,
+        19.0,
+        0.5
+      ],
+      "quaternion_wxyz": [
+        0.25660481229257065,
+        0.033782664431261815,
+        -0.12607862007251908,
+        0.9576621969425486
+      ],
+      "rotation_matrix_row_major": [
+        -0.8660254037844387,
+        -0.49999999999999994,
+        0.0,
+        0.4829629131445341,
+        -0.8365163037378079,
+        -0.25881904510252074,
+        0.12940952255126034,
+        -0.2241438680420134,
+        0.9659258262890683
+      ],
+      "webots_axis_angle": [
+        0.03495301692822776,
+        -0.1304464350539611,
+        0.9908390455514597,
+        2.622577159808948
+      ],
+      "construction": {
+        "yaw_deg": 150.0,
+        "tilt_deg_magnitude": 15.0,
+        "tilt_deg_signed": 15.0,
+        "tilt_axis_name": "east",
+        "tilt_axis_enu": [
+          1.0,
+          0.0,
+          0.0
+        ]
+      },
+      "face_normal_enu": [
+        0.0,
+        -0.25881904510252074,
+        0.9659258262890683
+      ],
+      "texture": "textures/aruco_4x4_50_id35.png",
+      "support": {
+        "enabled": true,
+        "height_m": 0.5,
         "radius_m": 0.05,
         "note": "World-up cylinder from ground z=0 to z=support.height; not rotated with marker face"
       }
@@ -355,9 +640,66 @@
         "radius_m": 0.05,
         "note": "World-up cylinder from ground z=0 to z=support.height; not rotated with marker face"
       }
+    },
+    {
+      "id": 47,
+      "dictionary": "DICT_4X4_50",
+      "side_length_m": 1.5,
+      "margin_fraction": 0.125,
+      "position_enu_m": [
+        -34.0,
+        -9.0,
+        1.2
+      ],
+      "quaternion_wxyz": [
+        0.6830127018922194,
+        -0.18301270189221927,
+        0.1830127018922193,
+        -0.6830127018922193
+      ],
+      "rotation_matrix_row_major": [
+        5.3028761936245346e-17,
+        0.8660254037844387,
+        0.49999999999999994,
+        -1.0,
+        6.123233995736766e-17,
+        0.0,
+        -3.0616169978683824e-17,
+        -0.49999999999999994,
+        0.8660254037844387
+      ],
+      "webots_axis_angle": [
+        -0.25056280708573153,
+        0.25056280708573153,
+        -0.9351131265310293,
+        1.6378338249998232
+      ],
+      "construction": {
+        "yaw_deg": -90.0,
+        "tilt_deg_magnitude": 30.0,
+        "tilt_deg_signed": 30.0,
+        "tilt_axis_name": "north",
+        "tilt_axis_enu": [
+          0.0,
+          1.0,
+          0.0
+        ]
+      },
+      "face_normal_enu": [
+        0.49999999999999994,
+        0.0,
+        0.8660254037844387
+      ],
+      "texture": "textures/aruco_4x4_50_id47.png",
+      "support": {
+        "enabled": true,
+        "height_m": 1.2,
+        "radius_m": 0.05,
+        "note": "World-up cylinder from ground z=0 to z=support.height; not rotated with marker face"
+      }
     }
   ],
   "texture_canvas_px": 1024,
   "texture_note": "Power-of-two canvas; black square side = canvas/(1+2*margin_fraction). OpenCV-canonical drawMarker orientation; Appearance+ImageTexture in ArucoMarker PROTO.",
-  "adaptation_note": "A8a2b: Z-fighting between printed Plane (local z=0) and backing Box front face resolved by board centre at -(d/2+\u03b5)n with d=0.02 m, \u03b5=0.008 m (marker-local \u2212Z). L reduced from 3.0 m to 1.5 m \u2014 A8a2 size increase was compensating for rendering flicker, not resolution; L=1.0/1.5/3.0 all decode at 100% in 10 m approach windows after the fix. L=1.5 m retained for ~40 px black side at 12 m cruise / 640\u00d7360."
+  "adaptation_note": "A8a2b: Z-fighting between printed Plane (local z=0) and backing Box front face resolved by board centre at -(d/2+\u03b5)n with d=0.02 m, \u03b5=0.008 m (marker-local \u2212Z). L reduced from 3.0 m to 1.5 m \u2014 A8a2 size increase was compensating for rendering flicker, not resolution; L=1.0/1.5/3.0 all decode at 100% in 10 m approach windows after the fix. L=1.5 m retained for ~40 px black side at 12 m cruise / 640\u00d7360. A8b3: catalog expanded to twelve DICT_4X4_50 markers (added 3,9,15,25,35,47) with proposed ENU placements; original six poses unchanged. Ground baseColor darkened via build_vmt_oval_world.py."
 }

@@ -43,6 +43,31 @@ NavigationReferenceOriginPolicy parse_nav_origin(const std::string & s)
   throw std::invalid_argument("unknown nav_reference_origin_policy: " + s);
 }
 
+ConfirmationPolicy parse_confirmation_policy(const std::string & s)
+{
+  if (s == "evidence") {
+    return ConfirmationPolicy::Evidence;
+  }
+  if (s == "legacy_count") {
+    return ConfirmationPolicy::LegacyCount;
+  }
+  throw std::invalid_argument("unknown confirmation_policy: " + s);
+}
+
+ArucoCornerRefine parse_corner_refine(const std::string & s)
+{
+  if (s == "none") {
+    return ArucoCornerRefine::None;
+  }
+  if (s == "subpix") {
+    return ArucoCornerRefine::Subpix;
+  }
+  if (s == "adaptive_subpix") {
+    return ArucoCornerRefine::AdaptiveSubpix;
+  }
+  throw std::invalid_argument("unknown aruco_corner_refine: " + s);
+}
+
 EmptyFramePolicy parse_empty_frame(const std::string & s)
 {
   if (s == "allow") {
@@ -136,8 +161,21 @@ VmtNodeParams declare_and_load_params(rclcpp::Node & node)
 
   decl("marker_side_length_m", p.marker_side_length_m);
   decl("aruco_dictionary_id", p.aruco_dictionary_id);
+  decl("aruco_corner_refine", std::string("adaptive_subpix"));
+  decl("aruco_adaptive_window_beta", p.aruco_adaptive_window_beta);
+  decl("aruco_adaptive_window_min", p.aruco_adaptive_window_min);
+  decl("aruco_adaptive_window_max", p.aruco_adaptive_window_max);
   decl("enable_nis_gate", p.enable_nis_gate);
   decl("nis_threshold", p.nis_threshold);
+  decl("confirmation_policy", std::string("evidence"));
+  decl("confirmation_min_accepted", p.confirmation.min_accepted);
+  decl("confirmation_min_duration_s", p.confirmation.min_duration_s);
+  decl("confirmation_min_fit_margin_px2", p.confirmation.min_fit_margin_px2);
+  decl("confirmation_strong_fit_margin_px2", p.confirmation.strong_fit_margin_px2);
+  decl("confirmation_min_viewpoint_deg", p.confirmation.min_viewpoint_deg);
+  decl("confirmation_fit_clip_px2", p.confirmation.fit_clip_px2);
+  decl("tentative_expiration_enabled", p.tentative_expiration_enabled);
+  decl("tentative_max_unsupported_age_s", p.tentative_max_unsupported_age_s);
 
   decl("detections_enable", p.detections_enable);
   decl("detections_topic", p.detections_topic);
@@ -156,6 +194,7 @@ VmtNodeParams declare_and_load_params(rclcpp::Node & node)
   decl("markers_draw_orientation_uncertainty", p.markers_draw_orientation_uncertainty);
   decl("markers_orientation_uncertainty_max_rad",
     p.markers_orientation_uncertainty_max_rad);
+  decl("markers_outline_line_width_m", p.markers_outline_line_width_m);
 
   decl("frame_diagnostics_enable", p.frame_diagnostics_enable);
   decl("frame_diagnostics_topic", p.frame_diagnostics_topic);
@@ -228,8 +267,43 @@ VmtNodeParams declare_and_load_params(rclcpp::Node & node)
   node.get_parameter("status_log_period_ms", p.status_log_period_ms);
   node.get_parameter("marker_side_length_m", p.marker_side_length_m);
   node.get_parameter("aruco_dictionary_id", p.aruco_dictionary_id);
+  std::string refine_s;
+  node.get_parameter("aruco_corner_refine", refine_s);
+  p.aruco_corner_refine = parse_corner_refine(refine_s);
+  node.get_parameter("aruco_adaptive_window_beta", p.aruco_adaptive_window_beta);
+  node.get_parameter("aruco_adaptive_window_min", p.aruco_adaptive_window_min);
+  node.get_parameter("aruco_adaptive_window_max", p.aruco_adaptive_window_max);
+  if (!(p.aruco_adaptive_window_beta > 0.0) || p.aruco_adaptive_window_min < 1 ||
+    p.aruco_adaptive_window_max < p.aruco_adaptive_window_min)
+  {
+    throw std::invalid_argument(
+            "aruco_adaptive_window: require beta > 0 and 1 <= min <= max");
+  }
   node.get_parameter("enable_nis_gate", p.enable_nis_gate);
   node.get_parameter("nis_threshold", p.nis_threshold);
+  std::string confirmation_s;
+  node.get_parameter("confirmation_policy", confirmation_s);
+  p.confirmation.policy = parse_confirmation_policy(confirmation_s);
+  node.get_parameter(
+    "confirmation_min_accepted", p.confirmation.min_accepted);
+  node.get_parameter(
+    "confirmation_min_duration_s", p.confirmation.min_duration_s);
+  node.get_parameter(
+    "confirmation_min_fit_margin_px2", p.confirmation.min_fit_margin_px2);
+  node.get_parameter(
+    "confirmation_strong_fit_margin_px2", p.confirmation.strong_fit_margin_px2);
+  node.get_parameter(
+    "confirmation_min_viewpoint_deg", p.confirmation.min_viewpoint_deg);
+  node.get_parameter(
+    "confirmation_fit_clip_px2", p.confirmation.fit_clip_px2);
+  std::string confirmation_error;
+  if (!validate_confirmation_config(p.confirmation, &confirmation_error)) {
+    throw std::invalid_argument(confirmation_error);
+  }
+  node.get_parameter(
+    "tentative_expiration_enabled", p.tentative_expiration_enabled);
+  node.get_parameter(
+    "tentative_max_unsupported_age_s", p.tentative_max_unsupported_age_s);
 
   node.get_parameter("detections_enable", p.detections_enable);
   node.get_parameter("detections_topic", p.detections_topic);
@@ -252,6 +326,8 @@ VmtNodeParams declare_and_load_params(rclcpp::Node & node)
   node.get_parameter(
     "markers_orientation_uncertainty_max_rad",
     p.markers_orientation_uncertainty_max_rad);
+  node.get_parameter(
+    "markers_outline_line_width_m", p.markers_outline_line_width_m);
 
   node.get_parameter("frame_diagnostics_enable", p.frame_diagnostics_enable);
   node.get_parameter("frame_diagnostics_topic", p.frame_diagnostics_topic);
@@ -281,8 +357,17 @@ VmtProcessorConfig processor_config_from_params(const VmtNodeParams & p)
   VmtProcessorConfig cfg = make_provisional_processor_config();
   cfg.marker_side_length = p.marker_side_length_m;
   cfg.detector.dictionary_id = p.aruco_dictionary_id;
+  cfg.detector.corner_refine = p.aruco_corner_refine;
+  cfg.detector.adaptive_window_beta = p.aruco_adaptive_window_beta;
+  cfg.detector.adaptive_window_min = p.aruco_adaptive_window_min;
+  cfg.detector.adaptive_window_max = p.aruco_adaptive_window_max;
   cfg.track_manager.candidate_selection.enable_nis_gate = p.enable_nis_gate;
   cfg.track_manager.candidate_selection.nis_threshold = p.nis_threshold;
+  cfg.track_manager.confirmation = p.confirmation;
+  cfg.track_manager.tentative_expiration_enabled =
+    p.tentative_expiration_enabled;
+  cfg.track_manager.tentative_max_unsupported_age_s =
+    p.tentative_max_unsupported_age_s;
   return cfg;
 }
 
@@ -307,6 +392,7 @@ VisualizationConfig visualization_config_from_params(const VmtNodeParams & p)
   c.draw_covariance_ellipsoid = p.markers_draw_covariance;
   c.draw_orientation_uncertainty = p.markers_draw_orientation_uncertainty;
   c.orientation_uncertainty_max_rad = p.markers_orientation_uncertainty_max_rad;
+  c.outline_line_width_m = p.markers_outline_line_width_m;
   c.draw_predicted_tracks = true;
   return c;
 }

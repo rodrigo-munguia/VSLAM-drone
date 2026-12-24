@@ -46,8 +46,33 @@
     # Authoritative catalog side_length_m = 1.5 (DICT_4X4_50).
     marker_side_length_m: 1.5
     aruco_dictionary_id: 0
+    # Production default (A8b5b0b), stated explicitly. "subpix" restores the
+    # historical fixed 5 px half-window.
+    aruco_corner_refine: "adaptive_subpix"
+    aruco_adaptive_window_beta: 0.40
+    aruco_adaptive_window_min: 2
+    aruco_adaptive_window_max: 5
     enable_nis_gate: true
     nis_threshold: 16.812
+
+    # --- Confirmation (VMT-IMPL-A8b5b1; PROVISIONAL) ---
+    # Evidence for the current pose hypothesis; restarts on init and recovery.
+    # Confirm when: accepted >= min_accepted, span >= min_duration_s, mean fit
+    # margin >= min_fit_margin_px2, and (margin >= strong_fit_margin_px2 or
+    # viewpoint change >= min_viewpoint_deg). "legacy_count" is the historical
+    # rule (3 lifetime accepts + RMSE-spread latch), kept as regression control.
+    confirmation_policy: "evidence"
+    confirmation_min_accepted: 3
+    confirmation_min_duration_s: 0.5
+    confirmation_min_fit_margin_px2: 0.0
+    confirmation_strong_fit_margin_px2: 0.25
+    confirmation_min_viewpoint_deg: 10.0
+    confirmation_fit_clip_px2: 1.0
+
+    # Tentative unsupported-age expiration (A8b5a). Provisional benchmark
+    # timeout — not a calibrated production default. Confirmed tracks exempt.
+    tentative_expiration_enabled: true
+    tentative_max_unsupported_age_s: 5.0
 
     detections_enable: true
     detections_topic: "/vmt/detections"
@@ -68,6 +93,8 @@
     markers_draw_covariance: true
     markers_draw_orientation_uncertainty: true
     markers_orientation_uncertainty_max_rad: 0.7853981633974483  # viz clip π/4
+    # Estimated outline LINE_STRIP width (m); GT overlays use 0.025 m in viz node.
+    markers_outline_line_width_m: 0.08
 
     frame_diagnostics_enable: true
     frame_diagnostics_topic: "/vmt/frame_diagnostics"

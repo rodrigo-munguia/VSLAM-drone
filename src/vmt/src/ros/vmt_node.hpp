@@ -57,6 +57,7 @@ struct VmtNodeDiagnostics
   std::uint64_t decoded_markers = 0;
   std::uint64_t tracks_maintained_peak = 0;
   std::uint64_t clock_resets = 0;
+  std::uint64_t stale_pre_reset_rejected = 0;
   std::uint64_t detections_published = 0;
   std::uint64_t image_tracks_published = 0;
   std::uint64_t markers_published = 0;
@@ -91,6 +92,8 @@ public:
   visualization_msgs::msg::MarkerArray build_markers_for_test(
     Timestamp stamp) const;
   void publish_reset_outputs_for_test();
+  // Test / jump-callback entry: genuine ROS simulation-clock rewind only.
+  void handle_clock_jump_for_test(std::int64_t delta_ns);
 
 private:
   void attitude_callback(const sensor_msgs::msg::Imu::SharedPtr msg);
@@ -103,7 +106,10 @@ private:
   void insert_attitude(const TimestampedAttitude & a);
   void insert_position(const TimestampedPosition & p);
   void try_resolve_extrinsics();
-  void maybe_handle_clock_jump(Timestamp stamp);
+  void on_ros_clock_jump(const rcl_time_jump_t & jump);
+  void perform_simulation_reset(std::int64_t delta_ns);
+  // Reject acquisition stamps from a previous sim epoch after a genuine reset.
+  bool accept_measurement_stamp(Timestamp stamp);
   void drain_pending();
   std::optional<Timestamp> newest_nav_stamp() const;
   void status_timer_callback();
@@ -128,8 +134,10 @@ private:
   bool calibration_compatible_ = true;
   bool extrinsics_ready_ = false;
 
-  std::optional<Timestamp> last_any_stamp_;
+  Timestamp last_reset_report_stamp_ns_ = 0;
   VmtNodeDiagnostics diag_;
+
+  rclcpp::JumpHandler::SharedPtr clock_jump_handler_;
 
   std::shared_ptr<tf2_ros::Buffer> tf_buffer_;
   std::shared_ptr<tf2_ros::TransformListener> tf_listener_;

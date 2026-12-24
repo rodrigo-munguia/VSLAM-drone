@@ -139,6 +139,12 @@ void CandidateSelector::classify_geometry(
       rc.geometric_reject = CandidateGeometricReject::None;
       rc.usable = true;
     }
+    // Read-only diagnostic snapshot (does not affect ranking / gating).
+    rc.has_pose = m.pose_valid;
+    rc.p_MA = m.p_MA;
+    rc.q_MA = m.q_MA;
+    rc.reprojection_rmse = m.reprojection_rmse;
+    rc.projected_size_px = m.projected_size_px;
     ranked_out.push_back(rc);
   }
 }

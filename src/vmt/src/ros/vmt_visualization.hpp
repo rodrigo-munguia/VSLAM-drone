@@ -24,6 +24,9 @@ struct VisualizationConfig
   std::string output_frame_id = "odom";
   std::string optical_frame_id = "payload_camera_optical";
   double marker_side_length_m = 1.0;
+  // LINE_STRIP width for estimated marker outline (physical square side
+  // remains marker_side_length_m). Benchmark default 0.08 m vs GT 0.025 m.
+  double outline_line_width_m = 0.02;
   // Position / orientation uncertainty scale k (semiaxis a_i = k√λ_i).
   // Default 1σ; benchmark overlay uses k=2. Not a joint 95% 3-D region.
   double covariance_sigma_scale = 1.0;
@@ -53,6 +56,13 @@ sensor_msgs::msg::Image annotated_image_to_msg(
 // RViz markers for maintained tracks. IDs derived from MarkerIdentity hash.
 visualization_msgs::msg::MarkerArray tracks_to_marker_array(
   const std::vector<const MarkerTrack *> & tracks,
+  const VisualizationConfig & config,
+  Timestamp stamp_ns);
+
+// Explicit per-identity DELETE markers for expired / removed tracks (A8b5a).
+// Covers outline, axes, text, cov, and orientation-uncertainty namespaces.
+visualization_msgs::msg::MarkerArray tracks_to_marker_deletes(
+  const std::vector<MarkerIdentity> & identities,
   const VisualizationConfig & config,
   Timestamp stamp_ns);
 

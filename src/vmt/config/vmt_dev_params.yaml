@@ -62,8 +62,28 @@
     # --- Marker / processor (PROVISIONAL — uncalibrated) ---
     marker_side_length_m: 1.0
     aruco_dictionary_id: 0              # DICT_4X4_50
+    # Half-window = clamp(floor(beta * shortest_edge_px / modules), min, max).
+    # Alternatives: "subpix" (historical fixed 5 px), "none".
+    aruco_corner_refine: "adaptive_subpix"
+    aruco_adaptive_window_beta: 0.40
+    aruco_adaptive_window_min: 2
+    aruco_adaptive_window_max: 5
     enable_nis_gate: true
     nis_threshold: 16.812               # chi2_6 99% provisional
+
+    # --- Confirmation (VMT-IMPL-A8b5b1; PROVISIONAL) ---
+    # Evidence for the current pose hypothesis; restarts on init and recovery.
+    # Confirm when: accepted >= min_accepted, span >= min_duration_s, mean fit
+    # margin >= min_fit_margin_px2, and (margin >= strong_fit_margin_px2 or
+    # viewpoint change >= min_viewpoint_deg). "legacy_count" is the historical
+    # rule (3 lifetime accepts + RMSE-spread latch), kept as regression control.
+    confirmation_policy: "evidence"
+    confirmation_min_accepted: 3
+    confirmation_min_duration_s: 0.5
+    confirmation_min_fit_margin_px2: 0.0
+    confirmation_strong_fit_margin_px2: 0.25
+    confirmation_min_viewpoint_deg: 10.0
+    confirmation_fit_clip_px2: 1.0
 
     # --- Detection reporting / diagnostics (VMT-IMPL-A7b) ---
     detections_enable: true

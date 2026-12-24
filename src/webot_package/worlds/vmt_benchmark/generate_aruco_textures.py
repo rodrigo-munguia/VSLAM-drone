@@ -26,12 +26,20 @@ OUT = HERE / "textures"
 # Power-of-two canvas avoids Webots rescaling. Black square size is derived from
 # margin_fraction so L/(L+2mL) of the texture is the outer black boundary.
 CANVAS_PX = 1024
-IDS = (7, 12, 18, 23, 31, 42)
 
 
-def load_margin() -> float:
-    data = json.loads(CATALOG.read_text())
+def load_catalog() -> dict:
+    return json.loads(CATALOG.read_text())
+
+
+def load_margin(data: dict | None = None) -> float:
+    data = data if data is not None else load_catalog()
     return float(data["margin_fraction"])
+
+
+def catalog_ids(data: dict | None = None) -> list[int]:
+    data = data if data is not None else load_catalog()
+    return [int(m["id"]) for m in data["markers"]]
 
 
 def black_side_px(margin_fraction: float) -> int:
@@ -85,9 +93,11 @@ def main(argv: list[str] | None = None) -> int:
     if not CATALOG.is_file():
         print(f"missing catalog {CATALOG}", file=sys.stderr)
         return 1
-    margin = load_margin()
+    data = load_catalog()
+    margin = load_margin(data)
+    ids = catalog_ids(data)
     OUT.mkdir(parents=True, exist_ok=True)
-    for marker_id in IDS:
+    for marker_id in ids:
         path = generate_one(marker_id, margin)
         verify(path, marker_id, margin)
         print(f"wrote {path.relative_to(HERE)} id={marker_id} ok")

@@ -154,6 +154,40 @@ visualization_msgs::msg::MarkerArray marker_array_delete_all(
   return arr;
 }
 
+visualization_msgs::msg::MarkerArray tracks_to_marker_deletes(
+  const std::vector<MarkerIdentity> & identities,
+  const VisualizationConfig & config,
+  Timestamp stamp_ns)
+{
+  visualization_msgs::msg::MarkerArray arr;
+  const auto stamp = stamp_to_ros(stamp_ns);
+  const char * ns_single[] = {
+    "vmt_outline", "vmt_axes", "vmt_text", "vmt_cov"};
+  for (const MarkerIdentity & id : identities) {
+    const int base = marker_viz_id(id);
+    for (const char * ns : ns_single) {
+      visualization_msgs::msg::Marker m;
+      m.header.stamp = stamp;
+      m.header.frame_id = config.output_frame_id;
+      m.ns = ns;
+      m.id = base;
+      m.action = visualization_msgs::msg::Marker::DELETE;
+      arr.markers.push_back(m);
+    }
+    // Orientation uncertainty uses base*4 + axis index.
+    for (int ai = 0; ai < 3; ++ai) {
+      visualization_msgs::msg::Marker m;
+      m.header.stamp = stamp;
+      m.header.frame_id = config.output_frame_id;
+      m.ns = "vmt_ori_unc";
+      m.id = base * 4 + ai;
+      m.action = visualization_msgs::msg::Marker::DELETE;
+      arr.markers.push_back(m);
+    }
+  }
+  return arr;
+}
+
 visualization_msgs::msg::MarkerArray tracks_to_marker_array(
   const std::vector<const MarkerTrack *> & tracks,
   const VisualizationConfig & config,
@@ -191,7 +225,7 @@ visualization_msgs::msg::MarkerArray tracks_to_marker_array(
     outline.id = base;
     outline.type = visualization_msgs::msg::Marker::LINE_STRIP;
     outline.action = visualization_msgs::msg::Marker::ADD;
-    outline.scale.x = 0.02;
+    outline.scale.x = std::max(1.0e-4, config.outline_line_width_m);
     outline.color = color;
     outline.pose.orientation.w = 1.0;
     for (int i = 0; i < 4; ++i) {

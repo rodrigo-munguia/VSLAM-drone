@@ -5,9 +5,9 @@
 **Intended production environment:** UAV Accelerator  
 **Module:** Visual Marker Tracking (VMT)  
 **ROS 2 package:** `vmt` (`src/vmt/`)  
-**Version:** 2.0  
+**Version:** 3.0  
 **Date:** 2026-12-23  
-**Status:** Living technical design — VMT Webots benchmark with RViz overlays, Tracking-Shot showcase viewpoint, and ideal-nav flight evidence (A8a1–A8b); clock-reset isolation required before noisy-nav continuity claims
+**Status:** Living technical design — VMT Webots twelve-marker benchmark with Tentative expiration (A8b5a), adaptive corner refinement (A8b5b0a/b), evidence-based confirmation (A8b5b1), A8b5 diagnostics, and RViz refinements; noisy-nav remains A8c
 
 **Document identity:** Formerly **ARUCO-DESIGN-001** (v0.1–v0.2). Renamed to **VMT-DESIGN-001** at v0.3 to reflect the generic Visual Marker Tracking module. Historical **ARUCO-DESIGN** / **ARUCO-DEMO** identifiers remain valid for completed design revisions and investigations.
 
@@ -272,7 +272,8 @@ Acquisition timestamps are owned by the subsequent sensor-integration layer; the
 - Supported inputs: `CV_8UC1` grayscale; `CV_8UC3` **BGR** (OpenCV convention) converted to gray. Empty or unsupported types fail explicitly (`EmptyImage` / `UnsupportedFormat`) and are distinct from a valid image with zero markers.
 - Observation: decoded integer ID + four ordered `float` image corners. Dictionary identity is retained on the detector configuration.
 - Corner order: **preserve OpenCV `detectMarkers` order** (clockwise, starting at the corner corresponding to object-point \(P_0\) in §7.2). Do **not** reorder by absolute image position.
-- Default corner refinement: `CORNER_REFINE_SUBPIX` (configurable; other `DetectorParameters` remain OpenCV defaults unless overridden).
+- Corner refinement is configurable: adaptive (default, next item), `CORNER_REFINE_SUBPIX` with a fixed 5 px half-window (historical regression control), or none. Other `DetectorParameters` remain OpenCV defaults unless overridden.
+- **Adaptive refinement (A8b5b0a; production default since A8b5b0b, not calibrated on hardware):** `ArucoCornerRefine::AdaptiveSubpix` decodes without refinement, then applies `cornerSubPix` per marker with half-window \(w=\mathrm{clamp}(\lfloor 0.40\,e_{\min}/N\rfloor,\,2,\,5)\), where \(e_{\min}\) is the shortest quad edge in pixels and \(N\) the modules per side including the border (from the dictionary). If refinement fails, the marker keeps its decoded corners and is marked `FellBack`; it is never dropped. The fixed 5 px window is biased outward when modules are below about 10 px and the white margin is narrow.
 - Multiple observations per image; duplicate decoded IDs are **preserved** (not collapsed). Persistent tracking / unique-ID policy remains deferred to track management.
 - Detection does not modify the caller’s input image. Optional drawing uses OpenCV `drawDetectedMarkers` on a separate canvas; rejected candidates may be exposed optionally for diagnostics. No detection confidence score in A2.
 - Visual detection is separated from calibration and PnP: corners are in the processed image coordinate system for subsequent geometric localization.
@@ -360,7 +361,7 @@ The estimator shall support:
 - `MarkerTrack` wraps one `DirectPoseEkf` plus lifecycle metadata (Tentative/Confirmed), first/last accepted stamps, last decoded stamp, accepted/rejected counts, geometric quality. Metadata separate from mathematical EKF state.
 - `MarkerTrackManager`: `std::map` bank; create/remove/clear; predict / predict_all; evaluate_measurement (non-mutating, stamp-matched); apply_measurement (predict-if-needed then correct).
 - **Init:** caller supplies selected valid `MapMarkerMeasurement`; uses `DirectPoseEkf::initialize` without covariance inflation; existing identity → `TrackExists` (no overwrite).
-- **Confirmation:** provisional accepted-count threshold (default 3); extended by A6b disambiguation policy below.
+- **Confirmation:** provisional; evidence-based since v3.0 (see the confirmation policy in §13e).
 - **Duplicates:** second successful correction at the same acquisition stamp for the same identity → `DuplicateObservation` (no IPPE multi-candidate fusion).
 - **Retention:** confirmed tracks not auto-expired when unobserved; prediction does not alter observation history; explicit remove/clear only.
 - Image-to-track orchestration: deferred (**A6c**).
@@ -373,8 +374,8 @@ The estimator shall support:
 - **Existing-track evaluation:** predict once to acquisition stamp; non-mutating `DirectPoseEkf::evaluate` for all usable candidates against the same predicted state.
 - **Ranking modes (configurable):** (1) reprojection RMSE; (2) minimum NIS; (3) innovation likelihood \(\mathrm{score}=\mathrm{NIS}+\log\det(S)\) with eigenvalue-stable \(\log\det\) (local Gaussian consistency, not a full planar-hypothesis posterior). Deterministic ties: lower `candidate_index`, then set index. No arbitrary weighted blends.
 - **Gating:** independent of ranking; disabled or configurable NIS threshold (provisional \(\chi^2_6\) 99% = 16.812 for experiments — **not** an operationally calibrated default). At most one admissible candidate selected → at most one EKF correction per visual observation; all-reject retains prediction.
-- **Confirmation:** accepted-count threshold **and**, if init was materially ambiguous and `require_disambiguation_if_init_ambiguous`, at least one subsequent accept where alternative hypotheses are **distinguishable by reprojection** (pose-far **and** RMSE spread above threshold). Accepting another still-materially-ambiguous observation does **not** set `has_disambiguating_accept`.
-- **Tentative recovery (provisional):** after ≥`min_observation_rejects_before_recovery` consecutive observation rejects on a Tentative track, reinitialize via `DirectPoseEkf::initialize` to lowest-RMSE usable candidate that differs materially in pose; reset confirmation evidence; preserve lifetime diagnostics; increment `recovery_count`; Confirmed tracks never auto-reinit. Self-reinforcing wrong branch that keeps passing NIS is **not** recovered by this policy (documented limitation).
+- **Confirmation (v3.0 / A8b5b1):** `ConfirmationPolicy::Evidence`, using evidence from the current hypothesis only: accepts, duration, fit margin and viewpoint change. The same rule applies to ambiguous and unambiguous initializations. The earlier rule (accepted count plus `has_disambiguating_accept`) remains as `LegacyCount` for regression comparison only; `confirmation_accepted_count` and `require_disambiguation_if_init_ambiguous` have no effect under the evidence policy.
+- **Tentative recovery (provisional):** after ≥`min_observation_rejects_before_recovery` consecutive observation rejects on a Tentative track, reinitialize via `DirectPoseEkf::initialize` to lowest-RMSE usable candidate that differs materially in pose; start fresh hypothesis evidence with the recovery measurement as its first support (implemented in A8b5b1; before that the accepted count was carried over); preserve lifetime diagnostics and first-observation history; increment `recovery_count`; Confirmed tracks never auto-reinit. Self-reinforcing wrong branch that keeps passing NIS is **not** recovered by this policy (documented limitation).
 - **Duplicates:** covers init stamp, recovery stamp, repeated accepted stamp, and alternative IPPE candidates of the same observation. Ambiguous duplicate physical detections sharing an ID → conservative reject (unique-identity assumption).
 - Production selection / gating / confirmation / recovery **never** access ground truth.
 - Recommended initial operational ranking: **InnovationLikelihood** (default); NIS gate on with provisional 16.812 until field calibration.
@@ -755,7 +756,7 @@ Static marker estimates should remain available throughout the detection session
 
 ### 9.4 Open lifecycle decisions
 
-- Track confirmation criteria.
+- Track confirmation thresholds (the form is implemented in v3.0; the values are provisional).
 - Outlier rejection / innovation gating (position and orientation).
 - Dynamic target expiration.
 - Reinitialization after prolonged absence or geometry failure (including recovery from incorrect planar pose initialization).
@@ -831,7 +832,7 @@ Unresolved design decisions shall be consolidated progressively during implement
 | D7 | Filter state representation | **Resolved (baseline)** — 7-D direct state \([p^\top,\; q^\top]^\top\); velocities deferred; error-state not baseline. Static nominal process with configurable RW noise (**Established**) |
 | D8 | Process noise formulation | **Partially resolved (v0.9)** — \(Q(\Delta t)=\Delta t\, G(q)\operatorname{blockdiag}(s_p I_3, s_\theta I_3)G(q)^\top\) implemented in `DirectPoseEkf`; default operational \(s_p\), \(s_\theta\) still **Open** |
 | D9 | Measurement covariance formulation | **Partially resolved (v0.8)** — stages 2–3a: \(\Sigma_{\mathrm{PnP}}\) + map-frame \(R_M=G\Sigma G^\top\) conditional on deterministic \(T_{MC}\); operational \(\sigma_u\) / floors / nav–extrinsic uncertainty still **Open** |
-| D10 | Track initialization and confirmation | **Partially resolved (v1.2)** — lowest-RMSE init + optional ambiguous \(P_0\) inflation; confirmation = accepted-count + disambiguation-if-ambiguous; tentative recovery provisional; field-calibrated defaults still **Open** |
+| D10 | Track initialization and confirmation | **Partially resolved (v1.2)** — lowest-RMSE init + optional ambiguous \(P_0\) inflation; confirmation = hypothesis-local evidence (v3.0 / A8b5b1), replacing accepted-count + disambiguation; tentative recovery provisional; field-calibrated defaults still **Open** |
 | D11 | Innovation gating and outlier rejection | **Partially resolved (v1.2)** — NIS gate + three ranking modes; provisional \(\chi^2_6\) 99% = 16.812 for experiments; operational calibration still **Open** |
 | D12 | Session and track persistence | **Partially resolved (v1.1)** — in-session confirmed retention + explicit remove/clear; cross-session / ROS reset still **Open** (A7) |
 | D13 | Detection reporting and confidence semantics | **Partially resolved (v1.5)** — Detection3DArray accumulated confirmed; placeholder score; calibrated confidence / production class still **Open** |
@@ -844,7 +845,7 @@ Unresolved design decisions shall be consolidated progressively during implement
 | D18 | Quaternion sign convention and covariance transform on flip | **Resolved (v1.0)** — map + EKF predicted-state alignment with \(D=\mathrm{blockdiag}(I_3,-I_4)\); continuous branch; no forced \(q_w\ge0\) |
 | D19 | PnP-boundary rotation representation | **Resolved (v0.3)** — OpenCV Rodrigues `rvec`/`tvec` native at PnP boundary; estimator retains 7-D quaternion direct state |
 | D20 | Core linear-algebra library (Eigen vs Armadillo) | **Deferred** — A5b uses OpenCV `Matx`/`solve` only; revisit if future numerics require more |
-| D21 | Visual detection API / observation / image formats | **Resolved (v0.4 / VMT-IMPL-A2)** — OpenCV 4.6 contrib `detectMarkers`; `MarkerObservation` = id + 4 corners; `CV_8UC1` / `CV_8UC3` BGR; OpenCV corner order preserved; subpixel refine default; duplicates preserved; no confidence score |
+| D21 | Visual detection API / observation / image formats | **Resolved (v0.4 / VMT-IMPL-A2)** — OpenCV 4.6 contrib `detectMarkers`; `MarkerObservation` = id + 4 corners; `CV_8UC1` / `CV_8UC3` BGR; OpenCV corner order preserved; subpixel refine default (adaptive window since v2.9); duplicates preserved; no confidence score |
 | D22 | Camera-relative PnP interface / validation / RMSE | **Resolved (v0.5 / VMT-IMPL-A3a)** — `SquareMarkerPnp` + `PoseCandidate` (`rvec`/`tvec`); positive-depth + explicit 4-corner RMSE; optional RMSE/size gates; alternate IPPE candidates retained |
 | D23 | Geometry-dependent PnP covariance API | **Resolved (v0.6 / VMT-IMPL-A3b)** — `PnpCovarianceEstimator` / `ImageNoiseModel`; SVD \(\Sigma=\sigma_u^{2}V\operatorname{diag}(1/d_i^{2})V^\top\); diagnostics; no silent zero cov |
 | D24 | Navigation core / camera pose at image time | **Resolved (v0.7 / VMT-IMPL-A4a)** — `NavigationStateProvider`, SLERP/linear interp, `CameraExtrinsics`, `CameraPoseQuery` → \(T_{MC}(t)\); ENU/FLU; ns timestamps |
@@ -852,7 +853,7 @@ Unresolved design decisions shall be consolidated progressively during implement
 | D26 | Direct-state EKF init / prediction | **Resolved (v0.9 / VMT-IMPL-A5a)** — `DirectPoseEkf`: \(x=[p^\top,q^\top]^\top\), \(J_N\) normalize, static \(F=I_7\), \(G(q)\), \(Q(\Delta t)\), timestamp policy |
 | D27 | Direct-state EKF measurement correction | **Resolved (v1.0 / VMT-IMPL-A5b)** — `evaluate`/`correct`; projected \(\nu\); Joseph; NIS; optional gate; Cholesky/LU failure policy |
 | D28 | Multi-marker filter bank / basic lifecycle | **Resolved (v1.1 / VMT-IMPL-A6a)** — `MarkerIdentity`, `MarkerTrack`, `MarkerTrackManager`; Tentative/Confirmed; duplicate-stamp protection; static retention |
-| D29 | Planar candidate selection / gating / tentative recovery | **Resolved (provisional policies, v1.2 / VMT-IMPL-A6b)** — `PoseCandidateSet`, `CandidateSelector`, `process_observation`; ranking modes; NIS gate; confirmation/recovery; no GT in production path |
+| D29 | Planar candidate selection / gating / tentative recovery | **Resolved (provisional policies, v1.2 / VMT-IMPL-A6b)** — `PoseCandidateSet`, `CandidateSelector`, `process_observation`; ranking modes; NIS gate; recovery; confirmation replaced in v3.0 (see D10); no GT in production path |
 | D30 | Image-to-track core processing interface | **Resolved (v1.3 / VMT-IMPL-A6c)** — `VmtProcessor::process_frame`; frame stamp policy; duplicate-ID pre-scan; lazy prediction; `FrameProcessResult`; diagnostic `project_marker_pose` |
 
 ---
@@ -904,7 +905,7 @@ Unresolved design decisions shall be consolidated progressively during implement
 - `MarkerObservation`: decoded ID + four ordered image corners; dictionary on detector config.
 - Supported images: 8-bit gray and 8-bit BGR; invalid input distinguished from “no markers”.
 - OpenCV corner order preserved for IPPE Square compatibility; no image-position reordering.
-- Subpixel corner refinement default; configurable.
+- Subpixel corner refinement default; configurable (adaptive window is the default since A8b5b0b).
 - Duplicate IDs retained at the visual boundary; no tracks / temporal association / confidence.
 - Detection separated from calibration, undistortion and PnP.
 
@@ -952,7 +953,7 @@ Unresolved design decisions shall be consolidated progressively during implement
 ### Accepted filter-bank / lifecycle decisions (v1.1 / VMT-IMPL-A6a)
 
 - `MarkerIdentity`, `MarkerTrack`, `MarkerTrackManager`; one EKF per identity.
-- Tentative → Confirmed via provisional accepted-count threshold; confirmed retained when unobserved.
+- Tentative → Confirmed via provisional accepted-count threshold (superseded in v3.0); confirmed retained when unobserved.
 - Caller-supplied init measurement; duplicate same-stamp correction rejected.
 
 ### Accepted candidate-selection decisions (v1.2 / VMT-IMPL-A6b)
@@ -961,7 +962,7 @@ Unresolved design decisions shall be consolidated progressively during implement
 - Mutually exclusive IPPE hypotheses; at most one correction per visual observation; no multi-EKF bank; no GT in production selection.
 - Ranking: RMSE / min-NIS / \(\mathrm{NIS}+\log\det(S)\); eigenvalue-stable \(\log\det\); default **InnovationLikelihood**.
 - NIS gating independent of ranking; provisional experimental threshold 16.812.
-- Ambiguous init: lowest RMSE + optional \(G\)-mapped inflation; confirmation requires disambiguation evidence when init ambiguous.
+- Ambiguous init: lowest RMSE + optional \(G\)-mapped inflation; confirmation requires disambiguation evidence when init ambiguous (superseded in v3.0).
 - Tentative recovery on persistent gate rejects + material pose difference; Confirmed protected.
 - Self-reinforcing wrong branch that remains NIS-admissible is a documented residual risk (not a multi-hypothesis fix in this slice).
 
@@ -998,7 +999,7 @@ Unresolved design decisions shall be consolidated progressively during implement
 
 ### Remaining mathematical and integration decisions
 
-See §12. Priority: isolate Webots/`vmt_node` clock-reset defect; then **A8c** nav-noise ablations; D8–D9–D10–D11 operational calibration; D1–D2 production contracts; PX4 adapter (A9).
+See §12. Priority: **A8b2** clean three-lap ideal-nav continuity; then **A8c** nav-noise ablations; D8–D9–D10–D11 operational calibration; D1–D2 production contracts; PX4 adapter (A9).
 
 ---
 
@@ -1101,18 +1102,69 @@ Ideal nav default: `slam-sensors-vmt-nav-zero`. Noisy: `slam-sensors-vmt-nav`. A
 
 **Flight procedure:** `./launch/stacks/webots_vmt_benchmark.sh` (ideal nav default) or `docs/evidence/vmt-impl-a8b/run_full_flight.sh` (record + evaluate). Optional `/vmt/frame_diagnostics` JSON (benchmark params).
 
-**Verified (ideal nav, partial/operator-stopped oval):** truth path ≈ 3.05 circuit lengths; all six markers confirmed; aggregate position RMSE ≈ 0.12 m; NIS median ≈ 4.6. Marker 7 orientation RMSE elevated (planar-ambiguity stress under re-init) with still-useful position.
+**A8b (reset-affected, superseded as continuity baseline):** operator-stopped oval; `clock_resets ≈ 137`; `tracks_peak=1`; useful per-sighting accuracy only.
 
-**Unresolved:** `clock_resets ≫ 0` under realtime (median jump ≈ 1.8 s) → track clears; **not** an uninterrupted revisit experiment. Do not establish new estimator defaults from this flight. Evidence: `docs/evidence/vmt-impl-a8b/`.
+**A8b1 correction:** Unexpected resets were **not** genuine `/clock` rewinds. A shared sensor watermark compared delayed camera stamps (32 ms lattice) against AHRS-advanced time (8 ms), clearing all tracks. Reset authority is the ROS simulation-clock jump callback; measurement stamps no longer trigger global clears. Delayed previous-epoch leftovers after a real rewind are rejected when ≫ ROS time. Evidence: `docs/evidence/vmt-impl-a8b1/`.
+
+**Verified (A8b2 — clean ideal-nav three-lap, six markers):** mission completed through verified landing; `clock_resets=0`; all six markers confirmed and **coexist** (`tracks_peak=6`); accepted-stamp aggregate position RMSE ≈ **0.041 m**, orientation RMSE ≈ **0.034 rad**; observation accounting consistent. Evidence: `docs/evidence/vmt-impl-a8b2/`.
+
+**Verified (A8b3 — twelve-marker ideal-nav + RViz):** catalog expanded with IDs 3, 9, 15, 25, 35, 47 (original six poses unchanged); ground `baseColor (0.27, 0.29, 0.30)`; full three-lap with RViz enabled; `clock_resets=0`; all twelve catalog IDs detected and coexist; max simultaneous decoded in-frame = 2; original-six accepted pos RMSE ≈ 0.041 m (matches A8b2). Caveats: spurious decode ID 17; marker 31 remained Tentative despite many accepts; marker 3 high reject / poor pose. Evidence: `docs/evidence/vmt-impl-a8b3/`.
+
+**Operational validation policy (Established — A8b3 / A8b5a-VIS):** subsequent VMT Webots **tracking and estimation** operational flights shall use the maintained **twelve-marker oval** (`vmt-oval-3lap.mission.json`, ideal or noisy nav as specified, realtime + render + RViz). Bounded portions of this oval are acceptable for focused smoke. The triangular **camera-smoke** mission is retained for **camera / sensor integration** tests only — not as the canonical VMT tracking validation scenario. Headless `--no-rviz` is reserved for non-visual automation only when explicitly justified.
+
+**RViz benchmark visualization (Established — A8b4):** GT outline width 0.025 m; estimated outline width 0.08 m (`markers_outline_line_width_m`) with unchanged physical square side. Cyan current-UAV graphic on `/vmt_benchmark/uav` from matched-stamp XY/Z + latest AHRS attitude (identity fallback removed; quaternion hemisphere stabilized); optional GT UAV via `--gt-uav` (off by default); body scale 2.5×. Recent nav path `/vmt_benchmark/recent_path` (5 s sim-time). Observation activity `/vmt_benchmark/active_markers` from `/vmt/frame_diagnostics` (green accepted / red rejected / no halo retained), freshness 0.5 s sim acquisition time — distinct from Tentative/Confirmed. Optional association links `/vmt_benchmark/observation_links` from current nav pose (not historical camera rays). Evidence: `docs/evidence/vmt-impl-a8b4/`.
+
+**Diagnosed (A8b5 — no policy change):** ID **3** locks a wrong Confirmed pose after both-IPPE bad init near FOV edge; subsequent good geometry is continuously decoded but NIS-rejected (median NIS≈242; 0 admissible good candidates); Confirmed tracks have no recovery. Ghost ID **17** is a false decode overlapping real ID 15 (irregular larger quad), real Tentative track with indefinite retention — not a viz artifact. ID **31** stays Tentative because `rmse_spread` never exceeds the 1.0 px disambiguation threshold despite 314 accepts and large orientation separation. Enriched read-only `/vmt/frame_diagnostics`. Evidence: `docs/evidence/vmt-impl-a8b5/`.
+
+**Tentative expiration (Established — A8b5a):** `MarkerTrackManager::expire_tentative_tracks(evaluation_stamp)` removes Tentative tracks when `evaluation_stamp − last_accepted_stamp ≥ tentative_max_unsupported_age_s` (benchmark: enabled, **5.0 s** provisional). Confirmed tracks are exempt and remain across observation gaps. Evaluation uses successfully processed **image acquisition stamps** only (including empty-decode frames); runs **before** admitting observations at that stamp; does not predict EKFs. Support stamp refreshes on init / accepted correction / successful tentative recovery only — not on rejects, decode-only notes, prediction, or republish. Expired identities may reinitialize as fresh Tentative tracks. ROS publishes explicit per-identity Marker `DELETE`s then live ADDs; diagnostics expose `expired_tentative_count` / `expired[]` separately from rejects/recovery/init/resets. Core default keeps expiration **disabled** (historical indefinite Tentative retention). ID 31 may expire during long gaps while still Tentative — confirmation addressed in A8b5b. Evidence: `docs/evidence/vmt-impl-a8b5a/`.
+
+**Confirmation investigation (A8b5b0 — offline; policy PROPOSED, NOT IMPLEMENTED):** an exact replay of the recorded twelve-marker oval (5092/5092 observations reproduced; one independent trajectory) shows:
+
+- *Root cause of ID 3 (revises A8b5):* sub-pixel corner refinement (half-window 5 px) pulls corners into the white border. Median ID 3 PnP error is 0.68 m; with a 3 px window in replay only it is 0.08 m. Production still uses 5 px.
+- *Current rule:* can confirm after 64 ms and < 1° of parallax. `rmse_spread > 1 px` blocks ID 31 and delays ID 35. **Defect:** tentative recovery keeps `accepted_observation_count`, contrary to the "reset confirmation evidence" text in this document (ID 47 confirmed on 2 post-recovery observations).
+- *Proposed rule, per pose hypothesis:* ≥ 3 accepts, ≥ 0.5 s, ≥ 10° viewing angle, and ray-triangulated centre within 1% of range of the estimate; `rmse_spread` no longer required; no stationary-camera exception. All values provisional.
+- *Status:* on recorded corners the proposal confirms 9/12 with none wrong, but withholds IDs 3, 12 and 18. With a 2 or 3 px window it confirms 12/12 on the first lap. **NO-GO for A8b5b1 until corner refinement is addressed.**
+
+Evidence: `docs/evidence/vmt-impl-a8b5b0/`.
+
+**Corner refinement corrected (A8b5b0a — benchmark configuration):** with adaptive refinement (§6.3) and unchanged policies, corner RMSE on the recorded oval falls from 1.61 to 0.52 px, and ID 3 median PnP error from 0.68 to 0.08 m. Live oval: 12/12 Confirmed, 4720 accepts / 372 rejects (fixed 5 px: 2319 / 2773). A 2 px fixed window performs equally on this recording; the adaptive rule is supported by synthetic tests at larger marker sizes. **Open:** ID 9 is Confirmed with a 57° orientation error, because one bad corner in its first frame selects the wrong IPPE candidate and the current rule confirms it after 64 ms. \(\sigma_u=0.5\) px is unchanged and slightly conservative for single images; a common 0.2 px inward bias remains. Evidence: `docs/evidence/vmt-impl-a8b5b0a/`.
+
+**ID 9 orientation verified (A8b5b0b):** the 57.0° error is real. Quaternion and rotation-matrix formulas agree, and the EKF, Detection3D, evaluator and RViz geometry agree to 5e-11. It is a face-normal error (in-plane 0.25°) with a 0.045 m centre error: the mirrored IPPE solution. The current rule treats any large RMSE difference between candidates as disambiguation, even when the *worse*-fitting candidate was accepted.
+
+**Confirmation policy (Established — A8b5b1; proposed in A8b5b0b):** all evidence belongs to the current hypothesis and restarts on initialization, reinitialization and recovery. A Tentative track is Confirmed when there are at least 3 accepts, at least 0.5 s between the first and last accept, the fit margin \(m\ge 0\), and either \(m\ge 0.25\) px² or a viewpoint change of at least 10°.
+
+- *Fit margin:* \(m\) is the mean over accepted two-candidate observations of \(\mathrm{clip}(r_{\mathrm{other}}^2-r_{\mathrm{accepted}}^2,\pm 1\ \mathrm{px}^2)\), with \(r\) the reprojection RMSE. An observation without an alternative adds nothing. With no pairs at all, \(m=0\) in the decision, so only viewpoint can satisfy the last condition; diagnostics report `null`, not zero.
+- *Viewpoint:* the largest angle at the current marker estimate between the first camera position and later ones (counted every 5 cm). Turning the camera on the spot does not count.
+- *Storage:* constant size per track. Lifetime counters are separate and unchanged.
+- *Parameters:* `confirmation_policy`, `confirmation_min_accepted`, `confirmation_min_duration_s`, `confirmation_min_fit_margin_px2`, `confirmation_strong_fit_margin_px2`, `confirmation_min_viewpoint_deg`, `confirmation_fit_clip_px2`. Invalid values stop the node.
+- *Verified:* identical decisions to the experimental policy on every replay. Live three-lap oval: 12/12 Confirmed in 0.51–0.90 s, final errors at most 0.014 m and 0.82°. ID 9 recovers before it confirms and ends at 0.55° (57.0° under the old rule). False ID 17 is never Confirmed and expires.
+- *Limits:* confirmation does not guarantee a correct pose. In synthetic hover 1609 of 2160 trials confirm, one with a wrong orientation and 29 with a range error above 2%; no hover has been flown. IPPE's second solution can be numerically unstable, and a meaningless alternative counts as full support for the accepted pose.
+
+**All thresholds remain provisional pending broader navigation and real-camera validation.** Expiration, recovery triggers and the estimator equations are unchanged. Evidence: `docs/evidence/vmt-impl-a8b5b1/`, `docs/evidence/vmt-impl-a8b5b0b/`.
+
+### Timestamp architecture (Established — A8b1)
+
+| Concept | Role |
+|---|---|
+| Simulation clock (`/clock`) | Genuine rewind / bag-loop detection via `create_jump_callback` |
+| Measurement acquisition stamps | Ordering, nav interpolation, pending eligibility, EKF time |
+| Monotonic host time | Wall timers / latency diagnostics only |
+
+### Observation accounting (Established — A8b2)
+
+- **Authoritative accepts:** per-frame `accepted_correction_count` / observation `accepted` flags on `/vmt/frame_diagnostics`.
+- **Detection3D:** republishes retained tracks each processed frame; per-detection header stamp is `last_accepted_stamp` (freshness), not a new observation.
+- Do not treat Detection3DArray message-header stamps or republish counts as accepted-measurement populations.
 
 ---
 
 ## 14. Recommended next steps
 
-1. Isolate Webots / payload / `vmt_node` **clock-reset** defect (priority before continuity claims).
-2. Re-run clean three-lap ideal-nav with `clock_resets == 0`, then **A8c** (nav-noise ablations).
-3. Propose operational default \(s_p\), \(s_\theta\), \(\sigma_u\), NIS thresholds and confirmation criteria (D8–D9–D10–D11 remainder).
-4. Plan PX4 VehicleLocalPosition / `/flight/reference_point` production adapter without changing `vmt_core`.
+1. **VMT-IMPL-A8b5b1** — done (v3.0). Remaining from it: a recorded hover, before relying on the stationary branch.
+2. **VMT-IMPL-A8b5c–e** (optional) — Confirmed recovery/demotion; init quality gates; soft decode-quad sanity (no GT whitelist).
+3. **VMT-IMPL-A8c** — noisy-navigation ablations on the A8b3 twelve-marker ideal-nav baseline (RViz-enabled).
+4. Propose operational default \(s_p\), \(s_\theta\), \(\sigma_u\), NIS thresholds and confirmation criteria (D8–D9–D10–D11 remainder).
+5. Plan PX4 VehicleLocalPosition / `/flight/reference_point` production adapter without changing `vmt_core`.
 
 ---
 
@@ -1140,5 +1192,15 @@ Ideal nav default: `slam-sensors-vmt-nav-zero`. Noisy: `slam-sensors-vmt-nav`. A
 | 1.8 | 2026-12-23 | **VMT-IMPL-A8a2b** marker/board Z-fighting confirmed and fixed (board centre \(p-(d/2+\varepsilon)n\), \(\varepsilon=8\,\mathrm{mm}\)); \(L\) returned to \(1.5\,\mathrm{m}\) after size ablation showed 1.0/1.5/3.0 all decode once rendering is stable. |
 | 1.9 | 2026-12-23 | **VMT-IMPL-A8a3** RViz benchmark overlays + integrated launcher: `vmt_benchmark_params.yaml`, GT/errors/paths viz node, position+orientation uncertainty graphics (\(k=2\)), `vmt_benchmark.rviz`, `webots_vmt_benchmark.sh`; short smoke (not full 3-lap). |
 | 2.0 | 2026-12-23 | **VMT-IMPL-A8b** Tracking-Shot showcase viewpoint; ideal-nav oval flight metrics (all six markers confirmed, ~0.12 m pos RMSE); `clock_resets ≫ 0` under realtime blocks uninterrupted revisit claim; conditional GO for A8c after clock isolation. |
+| 2.1 | 2026-12-23 | **VMT-IMPL-A8b1** false resets from sensor watermark vs delayed camera stamps; ROS `/clock` jump callback for genuine resets; bounded smoke `clock_resets=0`, `tracks_peak=2`; GO for A8b2. |
+| 2.2 | 2026-12-23 | **VMT-IMPL-A8b2** clean three-lap ideal-nav to landing: `clock_resets=0`, six coexisting confirmed tracks, accepted pos/ori RMSE ≈ 0.041 m / 0.034 rad, consistent observation accounting; GO for A8c. |
+| 2.3 | 2026-12-23 | **VMT-IMPL-A8b3** twelve-marker catalog (added 3/9/15/25/35/47; original six poses frozen), darker ground, RViz-required full three-lap ideal-nav; `clock_resets=0`, multi-marker FOV observations; GO for A8c with noted tentative/spurious caveats. |
+| 2.4 | 2026-12-23 | **VMT-IMPL-A8b4** RViz refinements: thicker estimated outlines (0.08 m), cyan UAV+heading, 5 s recent path, frame-diagnostics activity halos (0.5 s), observation-link association layer; RViz smoke PASS; GO for A8c. |
+| 2.5 | 2026-12-23 | **VMT-IMPL-A8b5** diagnostic investigation: ID 3 Confirmed NIS lock after bad dual-IPPE init; ghost ID 17 false decode near ID 15 + Tentative retention; ID 31 confirmation blocked by unreachable `rmse_spread` threshold; read-only diagnostics enrichment; corrective slices A8b5a–e proposed only. |
+| 2.6 | 2026-12-23 | **VMT-IMPL-A8b5a** Tentative unsupported-age expiration (benchmark 5 s provisional; Confirmed exempt); measurement-time evaluation before observation admit; RViz/detection DELETE cleanup; diagnostics `expired[]`. **A8b5a-VIS:** full three-lap oval operational validation (RViz); oval established as canonical tracking scenario; camera-smoke reserved for sensor integration; GO for A8b5b. |
+| 2.7 | 2026-12-23 | **VMT-IMPL-A8b5b0** offline confirmation investigation: exact replay, corner-refinement bias identified as ID 3 root cause, retained-count recovery defect recorded, viewpoint + ray-agreement confirmation policy **proposed, not implemented**; NO-GO for A8b5b1 until corner refinement is addressed. |
+| 2.8 | 2026-12-23 | **VMT-IMPL-A8b5b0a** adaptive subpixel corner refinement in `ArucoDetector`, enabled in the VMT benchmark configuration; fixed 5 px mode kept as default; ID 3 corrected; ID 9 wrong-orientation confirmation recorded as open; GO for A8b5b0b. |
+| 2.9 | 2026-12-23 | **VMT-IMPL-A8b5b0b** adaptive corner refinement promoted to production default (core, ROS, generic config); ID 9 57° orientation error verified; confirmation policy with hypothesis-local fit margin **proposed, not implemented**; GO for A8b5b1. |
+| 3.0 | 2026-12-23 | **VMT-IMPL-A8b5b1** evidence-based confirmation implemented as the default: hypothesis-local accepts, duration, fit margin and viewpoint; recovery starts fresh evidence; old rule kept as `LegacyCount`. Exact parity with the experimental policy; full three-lap oval with RViz: 12/12 Confirmed and ID 9 corrected. All thresholds provisional pending broader navigation and real-camera validation. GO for A8c (noisy navigation). |
 
 This document shall evolve alongside implementation and validation while preserving independence from LocalSLAM, GlobalSLAM and NAM estimator execution.

@@ -19,6 +19,7 @@
 
 #include <opencv2/core.hpp>
 
+#include <array>
 #include <vector>
 
 namespace vmt
@@ -30,6 +31,24 @@ enum class DetectStatus
   EmptyImage,
   UnsupportedFormat,
 };
+
+// Half-window for AdaptiveSubpix, or 0 if the quad or the config is unusable.
+int adaptive_refinement_window(
+  const std::array<cv::Point2f, 4> & corners, int modules_per_side,
+  const ArucoDetectorConfig & config);
+
+// True if `refined` may replace `original`: finite, inside the image, moved no
+// more than `window` per axis, and still convex with the same winding.
+bool refined_corners_acceptable(
+  const std::array<cv::Point2f, 4> & original,
+  const std::array<cv::Point2f, 4> & refined,
+  int window, const cv::Size & image_size);
+
+// Refine obs.corners in place. On any failure the whole quad keeps its original
+// corners and obs.refinement is FellBack; the observation is never discarded.
+void refine_corners_adaptive(
+  const cv::Mat & gray, int modules_per_side,
+  const ArucoDetectorConfig & config, MarkerObservation & obs);
 
 class ArucoDetector
 {

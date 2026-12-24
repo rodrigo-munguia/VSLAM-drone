@@ -102,9 +102,12 @@ struct FrameProcessResult
   int accepted_correction_count = 0;
   int rejected_observation_count = 0;
   int recovery_count = 0;
+  int expired_tentative_count = 0;
 
   MarkerObservationList detections;
   std::vector<ObservationPipelineResult> observations;
+  // Tentative tracks removed at this frame's acquisition stamp (A8b5a).
+  std::vector<ExpiredTrackInfo> expired_tracks;
 };
 
 class VmtProcessor

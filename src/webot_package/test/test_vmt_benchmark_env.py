@@ -23,7 +23,18 @@ WORLD = WORLD_DIR / "vmt_oval.wbt"
 CATALOG = WORLD_DIR / "markers_gt.json"
 PROTO_SRC = PROJECT / "protos" / "ArucoMarker.proto"
 PROTO_WORLD = WORLD_DIR / "ArucoMarker.proto"
-EXPECTED_IDS = (7, 12, 18, 23, 31, 42)
+from webot_package.vmt_benchmark_catalog import EXPECTED_IDS
+from webot_package.vmt_benchmark_catalog import ORIGINAL_IDS
+
+# Frozen A8b2 poses for the original six (must not change in A8b3+).
+ORIGINAL_POSES_ENU = {
+    7: [-8.0, -19.0, 0.05],
+    12: [12.0, -10.0, 0.5],
+    18: [40.2, -5.6, 1.0],
+    23: [16.0, 10.5, 2.0],
+    31: [-12.0, 20.5, 1.5],
+    42: [-28.3, 3.7, 0.8],
+}
 
 
 @pytest.fixture(scope="module")
@@ -136,10 +147,12 @@ def test_metric_geometry_and_orientations(catalog):
 
 def test_catalog_world_consistency(catalog):
     text = WORLD.read_text()
-    assert len(catalog["markers"]) == 6
-    assert [int(m["id"]) for m in catalog["markers"]] == list(EXPECTED_IDS)
+    ids = [int(m["id"]) for m in catalog["markers"]]
+    assert len(catalog["markers"]) == len(EXPECTED_IDS)
+    assert sorted(ids) == sorted(EXPECTED_IDS)
+    assert len(set(ids)) == len(ids)
     blocks = re.findall(r"ArucoMarker \{([^}]*)\}", text, flags=re.S)
-    assert len(blocks) == 6
+    assert len(blocks) == len(EXPECTED_IDS)
     by_name = {}
     for block in blocks:
         name = re.search(r'name "([^"]+)"', block).group(1)
@@ -158,6 +171,23 @@ def test_catalog_world_consistency(catalog):
         if marker.get("support", {}).get("enabled"):
             assert f'name "aruco_{marker["id"]}_support"' in text
         assert f'name "aruco_{marker["id"]}_board"' in text
+
+
+def test_original_six_poses_preserved(catalog):
+    by_id = {int(m["id"]): m for m in catalog["markers"]}
+    for mid in ORIGINAL_IDS:
+        assert mid in by_id
+        assert by_id[mid]["position_enu_m"] == pytest.approx(
+            ORIGINAL_POSES_ENU[mid], abs=1e-9)
+
+
+def test_ground_dark_matte_grey():
+    text = WORLD.read_text()
+    # Ground baseColor from build_vmt_oval_world.GROUND_BASE_COLOR.
+    assert re.search(
+        r'name "ground".*?baseColor\s+0\.27\s+0\.29\s+0\.3\b',
+        text, flags=re.S)
+    assert "0.55 0.58 0.52" not in text.split("Mavic2Pro")[0]
 
 
 def test_backing_board_separated_behind_printed_plane():

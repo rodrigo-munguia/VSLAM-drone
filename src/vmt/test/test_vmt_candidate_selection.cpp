@@ -417,6 +417,7 @@ TEST(VmtCandidateSelection, K_DuplicateProtectionInit)
 TEST(VmtCandidateSelection, L_TentativeConfirmation)
 {
   TrackManagerConfig cfg;
+  cfg.confirmation.policy = vmt::ConfirmationPolicy::LegacyCount;
   cfg.confirmation_accepted_count = 2;
   cfg.candidate_selection.confirmation_accepted_count = 2;
   cfg.candidate_selection.require_disambiguation_if_init_ambiguous = true;
@@ -488,6 +489,7 @@ TEST(VmtCandidateSelection, M_TentativeRecovery)
   cfg.candidate_selection.recovery_orientation_deg = 20.0;
   cfg.candidate_selection.ranking_mode = CandidateRankingMode::MinimumNis;
   cfg.candidate_selection.require_disambiguation_if_init_ambiguous = true;
+  cfg.confirmation.policy = vmt::ConfirmationPolicy::LegacyCount;
   cfg.confirmation_accepted_count = 5;
   cfg.candidate_selection.confirmation_accepted_count = 5;
   MarkerTrackManager mgr(cfg);
@@ -528,6 +530,7 @@ TEST(VmtCandidateSelection, M_TentativeRecovery)
 TEST(VmtCandidateSelection, N_ConfirmedProtectedFromAutoJump)
 {
   TrackManagerConfig cfg;
+  cfg.confirmation.policy = vmt::ConfirmationPolicy::LegacyCount;
   cfg.confirmation_accepted_count = 1;
   cfg.candidate_selection.confirmation_accepted_count = 1;
   cfg.candidate_selection.require_disambiguation_if_init_ambiguous = false;
@@ -702,6 +705,7 @@ TEST(VmtCandidateSelection, SyntheticRankingComparison)
     cfg.candidate_selection.nis_threshold = kChi2_6_p99;
     cfg.candidate_selection.enable_tentative_recovery = true;
     cfg.candidate_selection.min_observation_rejects_before_recovery = 2;
+    cfg.confirmation.policy = vmt::ConfirmationPolicy::LegacyCount;
     cfg.confirmation_accepted_count = 3;
     cfg.candidate_selection.confirmation_accepted_count = 3;
     MarkerTrackManager mgr(cfg);

@@ -11,7 +11,10 @@ import numpy as np
 
 from webot_package import multirotor_site
 
-EXPECTED_IDS = (7, 12, 18, 23, 31, 42)
+# Original A8a1–A8b2 six-marker identities (poses must remain unchanged).
+ORIGINAL_IDS = (7, 12, 18, 23, 31, 42)
+# A8b3 expanded catalog (original six + six new).
+EXPECTED_IDS = (3, 7, 9, 12, 15, 18, 23, 25, 31, 35, 42, 47)
 
 
 def resolve_markers_gt_path(world_key: str = "vmt_benchmark/vmt_oval.wbt") -> Path:
@@ -46,9 +49,17 @@ def require_side_length(catalog: dict[str, Any], configured_m: float, *, tol: fl
 def marker_records(catalog: dict[str, Any]) -> list[dict[str, Any]]:
     markers = list(catalog["markers"])
     ids = [int(m["id"]) for m in markers]
-    if ids != list(EXPECTED_IDS):
+    if len(ids) != len(set(ids)):
+        raise ValueError(f"duplicate marker IDs in catalog: {ids}")
+    if sorted(ids) != sorted(EXPECTED_IDS):
         raise ValueError(f"unexpected marker IDs {ids}; expected {list(EXPECTED_IDS)}")
+    # Preserve catalog file order for publishers; callers may sort as needed.
     return markers
+
+
+def catalog_ids(catalog: dict[str, Any] | None = None) -> list[int]:
+    data = catalog if catalog is not None else load_catalog()
+    return [int(m["id"]) for m in marker_records(data)]
 
 
 def parse_marker_id(raw: str) -> int | None:

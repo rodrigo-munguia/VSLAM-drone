@@ -3,6 +3,7 @@
 #include "nav_timestamp.hpp"
 
 #include <cmath>
+#include <vector>
 
 namespace vmt
 {
@@ -27,6 +28,9 @@ MarkerTrackManager::MarkerTrackManager(const TrackManagerConfig & config)
 
 void MarkerTrackManager::sync_selector_from_config()
 {
+  // An invalid configuration never confirms; process_frame reports it.
+  confirmation_config_valid_ =
+    validate_confirmation_config(config_.confirmation);
   if (config_.confirmation_accepted_count < 1) {
     config_.confirmation_accepted_count = 1;
   }
@@ -37,6 +41,12 @@ void MarkerTrackManager::sync_selector_from_config()
     config_.candidate_selection.enable_nis_gate;
   config_.measurement_gate.nis_threshold =
     config_.candidate_selection.nis_threshold;
+  // Invalid timeout disables expiration rather than inventing a default age.
+  if (!std::isfinite(config_.tentative_max_unsupported_age_s) ||
+    !(config_.tentative_max_unsupported_age_s > 0.0))
+  {
+    config_.tentative_expiration_enabled = false;
+  }
   selector_.set_config(config_.candidate_selection);
 }
 
@@ -105,6 +115,20 @@ void MarkerTrackManager::maybe_confirm(MarkerTrack & track)
   if (track.lifecycle == TrackLifecycle::Confirmed) {
     return;
   }
+  if (config_.confirmation.policy == ConfirmationPolicy::Evidence) {
+    if (!confirmation_config_valid_) {
+      return;
+    }
+    const ConfirmationCheck check = check_confirmation(
+      track.evidence, track.last_accepted_stamp, config_.confirmation);
+    if (check.eligible) {
+      track.lifecycle = TrackLifecycle::Confirmed;
+      track.confirmed_stamp = track.last_accepted_stamp;
+      track.confirmation_path = check.path();
+    }
+    return;
+  }
+
   const int need = config_.candidate_selection.confirmation_accepted_count;
   if (track.accepted_observation_count < need) {
     return;
@@ -116,6 +140,36 @@ void MarkerTrackManager::maybe_confirm(MarkerTrack & track)
     return;
   }
   track.lifecycle = TrackLifecycle::Confirmed;
+  track.confirmed_stamp = track.last_accepted_stamp;
+  track.confirmation_path = ConfirmationPath::LegacyCount;
+}
+
+void MarkerTrackManager::add_evidence(
+  MarkerTrack & track, Timestamp stamp, const PoseCandidateSet * set,
+  int selected, int usable_count) const
+{
+  ConfirmationEvidence & e = track.evidence;
+  if (e.accepted_count == 0) {
+    e.start_stamp = stamp;
+  }
+  ++e.accepted_count;
+  if (set == nullptr) {
+    return;
+  }
+  if (set->candidates.size() == 2 && usable_count == 2 &&
+    (selected == 0 || selected == 1))
+  {
+    add_fit_pair(
+      e,
+      set->candidates[static_cast<std::size_t>(selected)]
+        .measurement.reprojection_rmse,
+      set->candidates[static_cast<std::size_t>(1 - selected)]
+        .measurement.reprojection_rmse,
+      config_.confirmation.fit_clip_px2);
+  }
+  if (set->has_camera_position) {
+    add_viewpoint(e, track.ekf.state().p, set->camera_position);
+  }
 }
 
 TrackManagerStatus MarkerTrackManager::create_track_internal(
@@ -123,6 +177,7 @@ TrackManagerStatus MarkerTrackManager::create_track_internal(
   const MapMarkerMeasurement & measurement,
   const cv::Matx<double, 7, 7> * P0_override,
   bool init_ambiguous,
+  const PoseCandidateSet * set, int selected, int usable_count,
   std::string * message)
 {
   if (!identity.valid()) {
@@ -171,6 +226,7 @@ TrackManagerStatus MarkerTrackManager::create_track_internal(
   track.init_was_ambiguous = init_ambiguous;
   track.has_disambiguating_accept = !init_ambiguous;
   track.consecutive_observation_rejects = 0;
+  add_evidence(track, measurement.stamp, set, selected, usable_count);
   maybe_confirm(track);
 
   tracks_.emplace(identity, std::move(track));
@@ -183,7 +239,8 @@ TrackManagerStatus MarkerTrackManager::create_track(
   const MapMarkerMeasurement & measurement,
   std::string * message)
 {
-  return create_track_internal(identity, measurement, nullptr, false, message);
+  return create_track_internal(
+    identity, measurement, nullptr, false, nullptr, -1, 0, message);
 }
 
 TrackManagerStatus MarkerTrackManager::remove_track(
@@ -201,6 +258,58 @@ TrackManagerStatus MarkerTrackManager::remove_track(
   tracks_.erase(it);
   set_msg(message, "ok");
   return TrackManagerStatus::Ok;
+}
+
+std::vector<ExpiredTrackInfo> MarkerTrackManager::expire_tentative_tracks(
+  Timestamp evaluation_stamp)
+{
+  std::vector<ExpiredTrackInfo> expired;
+  if (!config_.tentative_expiration_enabled) {
+    return expired;
+  }
+  const double max_age = config_.tentative_max_unsupported_age_s;
+  if (!std::isfinite(max_age) || !(max_age > 0.0)) {
+    return expired;
+  }
+  if (!timestamp_in_domain(evaluation_stamp)) {
+    return expired;
+  }
+
+  std::vector<MarkerIdentity> to_remove;
+  for (const auto & kv : tracks_) {
+    const MarkerTrack & t = kv.second;
+    if (t.lifecycle != TrackLifecycle::Tentative) {
+      continue;
+    }
+    // Init / accepted correction / recovery all set last_accepted_stamp.
+    // Timestamp 0 is a valid acquisition time (do not treat as "unset").
+    if (evaluation_stamp < t.last_accepted_stamp) {
+      // Evaluation before support stamp: skip (out-of-order / rewind path
+      // should not expire via this API; clock reset clears separately).
+      continue;
+    }
+    double age_s = 0.0;
+    if (!timestamp_delta_seconds(
+        evaluation_stamp, t.last_accepted_stamp, age_s))
+    {
+      continue;
+    }
+    if (age_s + 0.0 >= max_age) {
+      ExpiredTrackInfo info;
+      info.identity = kv.first;
+      info.evaluation_stamp = evaluation_stamp;
+      info.last_accepted_stamp = t.last_accepted_stamp;
+      info.unsupported_age_s = age_s;
+      info.reason = "tentative_unsupported_timeout";
+      expired.push_back(info);
+      to_remove.push_back(kv.first);
+    }
+  }
+
+  for (const MarkerIdentity & id : to_remove) {
+    tracks_.erase(id);
+  }
+  return expired;
 }
 
 TrackManagerStatus MarkerTrackManager::note_decoded_observation(
@@ -306,6 +415,22 @@ TrackManagerStatus MarkerTrackManager::apply_measurement(
   MeasurementEvaluation * evaluation_out,
   std::string * message)
 {
+  const TrackManagerStatus st =
+    correct_track(identity, measurement, evaluation_out, message);
+  if (st == TrackManagerStatus::Ok) {
+    MarkerTrack * t = track_mutable(identity);
+    add_evidence(*t, measurement.stamp, nullptr, -1, 0);
+    maybe_confirm(*t);
+  }
+  return st;
+}
+
+TrackManagerStatus MarkerTrackManager::correct_track(
+  const MarkerIdentity & identity,
+  const MapMarkerMeasurement & measurement,
+  MeasurementEvaluation * evaluation_out,
+  std::string * message)
+{
   const TrackManagerStatus id_st =
     ensure_identity_match(identity, measurement, message);
   if (id_st != TrackManagerStatus::Ok) {
@@ -361,7 +486,6 @@ TrackManagerStatus MarkerTrackManager::apply_measurement(
   t->last_correction_stamp = measurement.stamp;
   t->has_correction = true;
   t->consecutive_observation_rejects = 0;
-  maybe_confirm(*t);
   set_msg(message, "ok");
   return TrackManagerStatus::Ok;
 }
@@ -444,7 +568,8 @@ ObservationProcessStatus MarkerTrackManager::process_observation(
     }
 
     const TrackManagerStatus cst = create_track_internal(
-      set.identity, m, &P0, amb, message);
+      set.identity, m, &P0, amb, &set, best,
+      result_out.ambiguity.usable_count, message);
     if (cst != TrackManagerStatus::Ok) {
       result_out.status = ObservationProcessStatus::InitializationFailed;
       result_out.message = message ? *message : "init failed";
@@ -582,6 +707,11 @@ ObservationProcessStatus MarkerTrackManager::process_observation(
             t->init_was_ambiguous = was_amb;
             t->has_disambiguating_accept = false;
             t->consecutive_observation_rejects = 0;
+            // New hypothesis: nothing gathered for the abandoned pose counts.
+            t->evidence = ConfirmationEvidence{};
+            add_evidence(
+              *t, mrec.stamp, &set, rmse_best,
+              result_out.ambiguity.usable_count);
             maybe_confirm(*t);
 
             result_out.selected_set_index = rmse_best;
@@ -615,9 +745,9 @@ ObservationProcessStatus MarkerTrackManager::process_observation(
 
   MeasurementEvaluation ev;
   const TrackManagerStatus ast =
-    apply_measurement(set.identity, msel, &ev, message);
+    correct_track(set.identity, msel, &ev, message);
   if (ast != TrackManagerStatus::Ok) {
-    // apply_measurement already counted reject for failures; avoid double count
+    // correct_track already counted reject for failures; avoid double count
     // for duplicate (shouldn't happen). Mark observation rejected if needed.
     result_out.status = ObservationProcessStatus::AllCandidatesRejected;
     result_out.message = message ? *message : "apply failed";
@@ -625,7 +755,7 @@ ObservationProcessStatus MarkerTrackManager::process_observation(
     return result_out.status;
   }
 
-  // Disambiguation requires that alternative hypotheses became distinguishable
+  // LegacyCount only. Disambiguation requires that alternative hypotheses became distinguishable
   // by reprojection (pose-far AND RMSE spread above threshold). Accepting
   // another still-materially-ambiguous observation is NOT sufficient.
   if (!t->init_was_ambiguous) {
@@ -643,6 +773,8 @@ ObservationProcessStatus MarkerTrackManager::process_observation(
       t->has_disambiguating_accept = true;
     }
   }
+  add_evidence(
+    *t, set.stamp, &set, selected, result_out.ambiguity.usable_count);
   maybe_confirm(*t);
 
   result_out.measurement_applied = true;

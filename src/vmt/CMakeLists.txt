@@ -40,6 +40,7 @@ add_library(vmt_core SHARED
   src/rodrigues_quat.cpp
   src/map_pose_transform.cpp
   src/direct_pose_ekf.cpp
+  src/confirmation_evidence.cpp
   src/marker_track_manager.cpp
   src/candidate_selector.cpp
   src/marker_projection.cpp
@@ -131,6 +132,7 @@ install(FILES
   src/direct_pose_ekf.hpp
   src/marker_identity.hpp
   src/marker_track.hpp
+  src/confirmation_evidence.hpp
   src/marker_track_manager.hpp
   src/pose_candidate_set.hpp
   src/candidate_selector.hpp
@@ -183,6 +185,13 @@ if(BUILD_TESTING)
       target_include_directories(test_vmt_aruco_detect PRIVATE src)
       target_compile_definitions(test_vmt_aruco_detect PRIVATE
         "VMT_EVIDENCE_DIR=\"${_vmt_evidence_a2}\"")
+    endif()
+
+    ament_add_gtest(test_vmt_corner_refinement
+      test/test_vmt_corner_refinement.cpp)
+    if(TARGET test_vmt_corner_refinement)
+      target_link_libraries(test_vmt_corner_refinement vmt_core)
+      target_include_directories(test_vmt_corner_refinement PRIVATE src)
     endif()
 
     set(_vmt_evidence_a3a
@@ -271,6 +280,26 @@ if(BUILD_TESTING)
       target_include_directories(test_vmt_marker_track_manager PRIVATE src)
       target_compile_definitions(test_vmt_marker_track_manager PRIVATE
         "VMT_EVIDENCE_DIR=\"${_vmt_evidence_a6a}\"")
+    endif()
+
+    set(_vmt_evidence_a8b5a
+      "${CMAKE_CURRENT_SOURCE_DIR}/../../docs/evidence/vmt-impl-a8b5a")
+    file(MAKE_DIRECTORY "${_vmt_evidence_a8b5a}")
+
+    ament_add_gtest(test_vmt_confirmation_evidence
+      test/test_vmt_confirmation_evidence.cpp TIMEOUT 120)
+    if(TARGET test_vmt_confirmation_evidence)
+      target_link_libraries(test_vmt_confirmation_evidence vmt_core)
+      target_include_directories(test_vmt_confirmation_evidence PRIVATE src)
+    endif()
+
+    ament_add_gtest(test_vmt_tentative_expiration
+      test/test_vmt_tentative_expiration.cpp TIMEOUT 120)
+    if(TARGET test_vmt_tentative_expiration)
+      target_link_libraries(test_vmt_tentative_expiration vmt_core)
+      target_include_directories(test_vmt_tentative_expiration PRIVATE src)
+      target_compile_definitions(test_vmt_tentative_expiration PRIVATE
+        "VMT_EVIDENCE_DIR=\"${_vmt_evidence_a8b5a}\"")
     endif()
 
     set(_vmt_evidence_a6b

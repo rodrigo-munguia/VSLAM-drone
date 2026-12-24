@@ -80,8 +80,20 @@ struct VmtNodeParams
   // Processor / marker (PROVISIONAL — uncalibrated operational).
   double marker_side_length_m = 1.0;
   int aruco_dictionary_id = 0;  // cv::aruco::DICT_4X4_50
+  // "adaptive_subpix", "subpix" (historical fixed 5 px half-window) or "none".
+  ArucoCornerRefine aruco_corner_refine = ArucoCornerRefine::AdaptiveSubpix;
+  double aruco_adaptive_window_beta = 0.40;
+  int aruco_adaptive_window_min = 2;
+  int aruco_adaptive_window_max = 5;
   bool enable_nis_gate = true;
   double nis_threshold = 16.812;
+
+  // Confirmation (A8b5b1). "evidence" (production) or "legacy_count".
+  ConfirmationConfig confirmation;
+
+  // Tentative unsupported-age expiration (A8b5a). Default off = historical.
+  bool tentative_expiration_enabled = false;
+  double tentative_max_unsupported_age_s = 5.0;
 
   // --- Reporting / diagnostics (A7b) ---
   bool detections_enable = true;
@@ -102,6 +114,7 @@ struct VmtNodeParams
   bool markers_draw_covariance = true;
   bool markers_draw_orientation_uncertainty = false;
   double markers_orientation_uncertainty_max_rad = 0.7853981633974483;
+  double markers_outline_line_width_m = 0.02;
 
   bool frame_diagnostics_enable = false;
   std::string frame_diagnostics_topic = "/vmt/frame_diagnostics";

@@ -4,6 +4,7 @@
 // Single-marker track wrapping DirectPoseEkf + lifecycle metadata
 // (VMT-IMPL-A6a / A6b). Mathematical EKF state remains in DirectPoseEkf.
 
+#include "confirmation_evidence.hpp"
 #include "direct_pose_ekf.hpp"
 #include "marker_identity.hpp"
 #include "nav_types.hpp"
@@ -43,7 +44,14 @@ struct MarkerTrack
   Timestamp last_correction_stamp = 0;
   bool has_correction = false;
 
-  // Ambiguity / confirmation evidence (A6b).
+  // Evidence for the current pose hypothesis only (A8b5b1). The counters above
+  // are lifetime diagnostics and survive recovery.
+  ConfirmationEvidence evidence;
+  Timestamp confirmed_stamp = 0;  // valid when confirmation_path != None
+  ConfirmationPath confirmation_path = ConfirmationPath::None;
+
+  // init_was_ambiguous is sticky across recovery because recovery uses it to
+  // inflate P0. Only ConfirmationPolicy::LegacyCount confirms from these two.
   bool init_was_ambiguous = false;
   bool has_disambiguating_accept = false;
   int consecutive_observation_rejects = 0;

@@ -277,6 +277,7 @@ TEST(VmtMarkerTrackManager, E_ObservationHistory)
 TEST(VmtMarkerTrackManager, F_TentativeConfirmedLifecycle)
 {
   TrackManagerConfig cfg;
+  cfg.confirmation.policy = vmt::ConfirmationPolicy::LegacyCount;
   cfg.confirmation_accepted_count = 3;
   MarkerTrackManager mgr(cfg);
   const Timestamp t0 = seconds_to_timestamp(0.0);
@@ -367,6 +368,7 @@ TEST(VmtMarkerTrackManager, H_DuplicateObservations)
 TEST(VmtMarkerTrackManager, I_RevisitBehavior)
 {
   TrackManagerConfig cfg;
+  cfg.confirmation.policy = vmt::ConfirmationPolicy::LegacyCount;
   cfg.confirmation_accepted_count = 2;
   cfg.process_noise.s_p = kProvisionalSp_m2_per_s;
   cfg.process_noise.s_theta = kProvisionalStheta_rad2_per_s;
@@ -435,6 +437,7 @@ TEST(VmtMarkerTrackManager, J_ResetAndRemoval)
 TEST(VmtMarkerTrackManager, K_MultiMarkerNumericalSequence)
 {
   TrackManagerConfig cfg;
+  cfg.confirmation.policy = vmt::ConfirmationPolicy::LegacyCount;
   cfg.confirmation_accepted_count = 2;
   cfg.process_noise.s_p = kProvisionalSp_m2_per_s;
   cfg.process_noise.s_theta = kProvisionalStheta_rad2_per_s;

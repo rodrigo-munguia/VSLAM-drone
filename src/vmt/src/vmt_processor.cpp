@@ -84,6 +84,16 @@ FrameStatus VmtProcessor::process_frame(
     return result_out.status;
   }
 
+  std::string confirmation_msg;
+  if (!validate_confirmation_config(
+      config_.track_manager.confirmation, &confirmation_msg))
+  {
+    result_out.status = FrameStatus::InvalidConfig;
+    result_out.message = confirmation_msg;
+    set_msg(message, result_out.message.c_str());
+    return result_out.status;
+  }
+
   if (image.empty()) {
     result_out.status = FrameStatus::InvalidImage;
     result_out.message = "empty image";
@@ -148,6 +158,14 @@ FrameStatus VmtProcessor::process_frame(
   result_out.detections = observations;
   result_out.decoded_count = static_cast<int>(observations.size());
 
+  // Tentative expiration at measurement time, before admitting corrections.
+  // Runs on valid frames even when decoded_count == 0. Does not predict EKFs.
+  // Boundary: age >= timeout removes the track first; a same-stamp observation
+  // of that identity may then initialize a fresh Tentative track.
+  result_out.expired_tracks = tracks_.expire_tentative_tracks(image_stamp);
+  result_out.expired_tentative_count =
+    static_cast<int>(result_out.expired_tracks.size());
+
   // Pre-scan duplicate physical identities in this frame.
   std::map<MarkerIdentity, int> id_counts;
   const int dict = config_.detector.dictionary_id;
@@ -185,6 +203,8 @@ FrameStatus VmtProcessor::process_frame(
     PoseCandidateSet set;
     set.identity = op.identity;
     set.stamp = image_stamp;
+    set.has_camera_position = true;
+    set.camera_position = camera.p_MC;
 
     for (std::size_t ci = 0; ci < pose.candidates.size(); ++ci) {
       const PoseCandidate & cand = pose.candidates[ci];

@@ -1,6 +1,7 @@
 // VMT-IMPL-A7b detection reporting / covariance / visualization tests A–N.
 
 #include "ros/detection_reporting.hpp"
+#include "ros/frame_diagnostics_reporting.hpp"
 #include "ros/pose_covariance_ros.hpp"
 #include "ros/vmt_visualization.hpp"
 #include "direct_pose_ekf.hpp"
@@ -52,6 +53,7 @@ using vmt::quat_normalize;
 using vmt::track_to_detection3d;
 using vmt::tracks_to_detection_array;
 using vmt::tracks_to_marker_array;
+using vmt::tracks_to_marker_deletes;
 using vmt::marker_array_delete_all;
 
 MarkerIdentity id7()
@@ -329,6 +331,9 @@ TEST(VmtRosReporting, RvizMarkersAndCleanup)
     if (m.ns == "vmt_outline") {
       saw_outline = true;
       EXPECT_GE(m.points.size(), 5u);
+      EXPECT_DOUBLE_EQ(m.scale.x, cfg.outline_line_width_m);
+      // Physical corner span ≈ L√2 for axis-aligned unit square at origin offset.
+      EXPECT_NEAR(m.points[0].x, 2.0 - 0.5, 1e-6);
     }
     if (m.ns == "vmt_text") {
       saw_text = true;
@@ -339,13 +344,43 @@ TEST(VmtRosReporting, RvizMarkersAndCleanup)
   EXPECT_TRUE(saw_outline);
   EXPECT_TRUE(saw_text);
 
+  cfg.outline_line_width_m = 0.08;
+  auto thick = tracks_to_marker_array(tracks, cfg, 10);
+  bool saw_thick = false;
+  for (const auto & m : thick.markers) {
+    if (m.ns == "vmt_outline") {
+      saw_thick = true;
+      EXPECT_DOUBLE_EQ(m.scale.x, 0.08);
+      EXPECT_GE(m.points.size(), 5u);  // side length unchanged (same corners)
+    }
+  }
+  EXPECT_TRUE(saw_thick);
+
   auto del = marker_array_delete_all("odom", 0);
   ASSERT_EQ(del.markers.size(), 1u);
   EXPECT_EQ(
     del.markers[0].action, visualization_msgs::msg::Marker::DELETEALL);
 
+  // A8b5a-N: per-identity DELETE covers estimate namespaces.
+  auto dels = tracks_to_marker_deletes({id7()}, cfg, 10);
+  ASSERT_FALSE(dels.markers.empty());
+  bool saw_outline_del = false;
+  bool saw_ori_del = false;
+  for (const auto & m : dels.markers) {
+    EXPECT_EQ(m.action, visualization_msgs::msg::Marker::DELETE);
+    if (m.ns == "vmt_outline") {
+      saw_outline_del = true;
+    }
+    if (m.ns == "vmt_ori_unc") {
+      saw_ori_del = true;
+    }
+  }
+  EXPECT_TRUE(saw_outline_del);
+  EXPECT_TRUE(saw_ori_del);
+
   std::ofstream f(evidence_path("marker_array_summary.txt"));
-  f << "markers=" << arr.markers.size() << " deleteall=1\n";
+  f << "markers=" << arr.markers.size() << " deleteall=1 deletes="
+    << dels.markers.size() << "\n";
 }
 
 // A8a3-E: position ellipsoid diameters = 2 k √λ_i (RViz SPHERE scale).
@@ -387,4 +422,32 @@ TEST(VmtRosReporting, PositionCovarianceEllipsoidScale)
   }
   EXPECT_TRUE(saw_cov);
   EXPECT_TRUE(saw_ori);
+}
+
+TEST(VmtRosReporting, FrameDiagnosticsExposeConfirmationEvidence)
+{
+  using namespace vmt;
+  MarkerTrackManager mgr;
+  MapMarkerMeasurement m;
+  m.marker_id = 7;
+  m.stamp = 1000000000LL;
+  m.p_MA = Vec3d(0, 0, 1);
+  m.q_MA = quat_identity();
+  m.pose_valid = m.covariance_valid = true;
+  m.covariance = make_P7();
+  ASSERT_EQ(mgr.create_track({0, 7}, m), TrackManagerStatus::Ok);
+  const auto json = [&] {return build_frame_diagnostics_json({}, 0, &mgr);};
+  const auto has = [](const std::string & s, const std::string & part) {
+      return s.find(part) != std::string::npos;
+    };
+  std::string s = json();
+  EXPECT_TRUE(has(s, "\"confirmation\":{\"policy\":\"evidence\"")) << s;
+  EXPECT_TRUE(has(s, "\"hypothesis_start_ns\":1000000000")) << s;
+  EXPECT_TRUE(has(s, "\"fit_pairs\":0,\"fit_margin_px2\":null")) << s;  // not measured
+  EXPECT_TRUE(has(s, "\"eligible\":false")) << s;
+  EXPECT_TRUE(has(s,
+    "\"unsatisfied\":[\"min_accepted\",\"min_duration\",\"strong_fit_or_viewpoint\"]")) << s;
+  add_fit_pair(mgr.track_mutable({0, 7})->evidence, 0.5, 0.5, 1.0);
+  s = json();
+  EXPECT_TRUE(has(s, "\"fit_pairs\":1,\"fit_margin_px2\":0")) << s;  // measured zero
 }

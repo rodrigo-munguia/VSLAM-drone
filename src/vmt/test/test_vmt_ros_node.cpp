@@ -243,15 +243,55 @@ TEST_F(VmtRosNodeTest, ImageBeforeNavThenProcess)
   EXPECT_GE(node->pending_diagnostics().processed, 1u);
 }
 
-TEST_F(VmtRosNodeTest, BackwardClockJumpClearsState)
+TEST_F(VmtRosNodeTest, DelayedImageDoesNotResetViaSensorWatermark)
+{
+  // A8b1: AHRS advances far ahead of a late camera stamp — must NOT clear tracks.
+  auto node = make_test_node();
+  node->set_extrinsics_for_test(CameraExtrinsics{});
+  node->handle_camera_info_for_test(make_info(0, 640, 480, 800.0));
+
+  const std::int64_t t0 = 10'000'000'000LL;
+  node->handle_attitude_for_test(make_attitude(t0));
+  node->handle_position_xyz_for_test(make_xyz(t0, 0, 0, 1));
+  // Fast AHRS 2 s ahead of the next image acquisition stamp.
+  node->handle_attitude_for_test(make_attitude(t0 + 2'000'000'000LL));
+  node->handle_position_xyz_for_test(make_xyz(t0 + 2'000'000'000LL, 0, 0, 1));
+
+  cv::Mat gray(480, 640, CV_8UC1, cv::Scalar(255));
+  paste_marker(gray, 7, 200, 120, 140);
+  node->handle_image_for_test(mat_to_image(gray, t0 + 32'000'000LL));
+  node->drain_for_test();
+
+  EXPECT_EQ(node->diagnostics().clock_resets, 0u);
+  EXPECT_GE(node->diagnostics().images_received, 1u);
+}
+
+TEST_F(VmtRosNodeTest, RosClockJumpClearsState)
 {
   auto node = make_test_node();
   node->handle_attitude_for_test(make_attitude(5'000'000'000LL));
   node->handle_position_xyz_for_test(make_xyz(5'000'000'000LL, 1, 2, 3));
   EXPECT_GE(node->diagnostics().attitude_inserted, 1u);
 
-  node->handle_attitude_for_test(make_attitude(1'000'000'000LL));  // jump back
+  node->handle_clock_jump_for_test(-4'000'000'000LL);
   EXPECT_GE(node->diagnostics().clock_resets, 1u);
+  EXPECT_EQ(node->processor().tracks().size(), 0u);
+}
+
+TEST_F(VmtRosNodeTest, StalePreResetMeasurementRejected)
+{
+  auto node = make_test_node();
+  node->handle_attitude_for_test(make_attitude(100'000'000LL));
+  node->handle_clock_jump_for_test(-50'000'000LL);
+  EXPECT_GE(node->diagnostics().clock_resets, 1u);
+
+  const auto before = node->diagnostics().attitude_inserted;
+  // Far ahead of ROS time → previous-epoch leftover after rewind.
+  const std::int64_t far_future =
+    node->get_clock()->now().nanoseconds() + 10'000'000'000LL;
+  node->handle_attitude_for_test(make_attitude(far_future));
+  EXPECT_EQ(node->diagnostics().attitude_inserted, before);
+  EXPECT_GE(node->diagnostics().stale_pre_reset_rejected, 1u);
 }
 
 TEST_F(VmtRosNodeTest, RejectsRawImuStyleUnavailableOrientation)
@@ -262,4 +302,70 @@ TEST_F(VmtRosNodeTest, RejectsRawImuStyleUnavailableOrientation)
   node->handle_attitude_for_test(imu);
   EXPECT_EQ(node->diagnostics().attitude_inserted, 0u);
   EXPECT_GE(node->diagnostics().attitude_rejected, 1u);
+}
+
+TEST_F(VmtRosNodeTest, ConfirmationParameters)
+{
+  const auto load = [](std::vector<rclcpp::Parameter> overrides) {
+      rclcpp::NodeOptions options;
+      options.parameter_overrides(overrides);
+      rclcpp::Node node("vmt_confirmation_params", options);
+      return vmt::processor_config_from_params(
+        vmt::declare_and_load_params(node)).track_manager.confirmation;
+    };
+  const auto def = load({});
+  EXPECT_EQ(def.policy, vmt::ConfirmationPolicy::Evidence);
+  EXPECT_EQ(def.min_accepted, 3);
+  EXPECT_DOUBLE_EQ(def.min_duration_s, 0.5);
+  EXPECT_DOUBLE_EQ(def.strong_fit_margin_px2, 0.25);
+  EXPECT_EQ(load({{"confirmation_policy", "legacy_count"}}).policy,
+    vmt::ConfirmationPolicy::LegacyCount);
+  const auto c = load({
+      {"confirmation_min_accepted", 5}, {"confirmation_min_duration_s", 1.0},
+      {"confirmation_min_fit_margin_px2", 0.1},
+      {"confirmation_strong_fit_margin_px2", 0.4},
+      {"confirmation_min_viewpoint_deg", 15.0},
+      {"confirmation_fit_clip_px2", 2.0}});
+  EXPECT_EQ(c.min_accepted, 5);
+  EXPECT_DOUBLE_EQ(c.min_duration_s, 1.0);
+  EXPECT_DOUBLE_EQ(c.min_fit_margin_px2, 0.1);
+  EXPECT_DOUBLE_EQ(c.strong_fit_margin_px2, 0.4);
+  EXPECT_DOUBLE_EQ(c.min_viewpoint_deg, 15.0);
+  EXPECT_DOUBLE_EQ(c.fit_clip_px2, 2.0);
+  EXPECT_THROW(load({{"confirmation_policy", "other"}}), std::invalid_argument);
+  EXPECT_THROW(load({{"confirmation_min_accepted", 0}}), std::invalid_argument);
+  EXPECT_THROW(
+    load({{"confirmation_strong_fit_margin_px2", 5.0}}), std::invalid_argument);
+}
+
+TEST_F(VmtRosNodeTest, CornerRefinementParameters)
+{
+  const auto load = [](std::vector<rclcpp::Parameter> overrides) {
+      rclcpp::NodeOptions options;
+      options.parameter_overrides(overrides);
+      rclcpp::Node node("vmt_refine_params", options);
+      return vmt::processor_config_from_params(
+        vmt::declare_and_load_params(node)).detector;
+    };
+  const auto def = load({});
+  EXPECT_EQ(def.corner_refine, vmt::ArucoCornerRefine::AdaptiveSubpix);
+  EXPECT_DOUBLE_EQ(def.adaptive_window_beta, 0.40);
+  EXPECT_EQ(def.adaptive_window_min, 2);
+  EXPECT_EQ(def.adaptive_window_max, 5);
+  const auto fixed = load({{"aruco_corner_refine", "subpix"}});
+  EXPECT_EQ(fixed.corner_refine, vmt::ArucoCornerRefine::Subpix);
+  EXPECT_EQ(fixed.corner_refinement_win_size, 5);
+  EXPECT_EQ(load({{"aruco_corner_refine", "none"}}).corner_refine,
+    vmt::ArucoCornerRefine::None);
+  const auto c = load({
+      {"aruco_corner_refine", "adaptive_subpix"},
+      {"aruco_adaptive_window_beta", 0.3},
+      {"aruco_adaptive_window_min", 1},
+      {"aruco_adaptive_window_max", 7}});
+  EXPECT_EQ(c.corner_refine, vmt::ArucoCornerRefine::AdaptiveSubpix);
+  EXPECT_DOUBLE_EQ(c.adaptive_window_beta, 0.3);
+  EXPECT_EQ(c.adaptive_window_min, 1);
+  EXPECT_EQ(c.adaptive_window_max, 7);
+  EXPECT_THROW(load({{"aruco_corner_refine", "bogus"}}), std::invalid_argument);
+  EXPECT_THROW(load({{"aruco_adaptive_window_min", 0}}), std::invalid_argument);
 }

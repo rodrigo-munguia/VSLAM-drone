@@ -26,6 +26,8 @@ SPAWN_ENU = (0.0, 0.0, SPAWN_Z)
 FOLLOW_OFFSET = (-12.0, 5.0, 8.0)
 PAD_SURFACE_Z = 0.0
 GROUND_HALF = 80.0
+# Darker neutral matte grey ground (A8b3). Geometry / elevation unchanged.
+GROUND_BASE_COLOR = (0.27, 0.29, 0.30)
 # Backing board thickness and gap behind the printed Plane (marker-local −Z).
 # The Plane lies at local z=0. Without a positive gap the Box front face is
 # coplanar with the Plane (Box centre at −d/2 spans [−d, 0]) and Z-fights.
@@ -219,7 +221,7 @@ Solid {{
   children [
     Shape {{
       appearance PBRAppearance {{
-        baseColor 0.55 0.58 0.52
+        baseColor {fmt_vec(GROUND_BASE_COLOR)}
         roughness 1
         metalness 0
       }}
