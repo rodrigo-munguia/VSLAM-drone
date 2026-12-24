@@ -234,6 +234,13 @@ if(BUILD_TESTING)
       target_include_directories(test_range_horizontal_plane_init PRIVATE src ../common)
     endif()
 
+    # LSLAM-OPT-A4: remaining Jacobian FD / augmentation audits.
+    ament_add_gtest(test_jacobian_audit_a4 test/test_jacobian_audit_a4.cpp)
+    if(TARGET test_jacobian_audit_a4)
+      target_link_libraries(test_jacobian_audit_a4 localslam_component)
+      target_include_directories(test_jacobian_audit_a4 PRIVATE src ../common)
+    endif()
+
     # LSLAM-DYNAMIC-CONSISTENCY-A2: Jac_e_uv_XYZ FD + attitude coupling.
     ament_add_gtest(test_visual_jacobian_attitude_coupling_a2
       test/test_visual_jacobian_attitude_coupling_a2.cpp)
@@ -274,6 +281,13 @@ if(BUILD_TESTING)
     if(TARGET test_prediction_b2_math)
       target_link_libraries(test_prediction_b2_math localslam_component)
       target_include_directories(test_prediction_b2_math PRIVATE src ../common)
+    endif()
+
+    # LSLAM-OPT-A1: discrete prediction Jacobian FD + covariance reference.
+    ament_add_gtest(test_prediction_jacobian_a1 test/test_prediction_jacobian_a1.cpp)
+    if(TARGET test_prediction_jacobian_a1)
+      target_link_libraries(test_prediction_jacobian_a1 localslam_component)
+      target_include_directories(test_prediction_jacobian_a1 PRIVATE src ../common)
     endif()
 
     ament_add_gtest(test_ekf_measurement_time_b2 test/test_ekf_measurement_time_b2.cpp)

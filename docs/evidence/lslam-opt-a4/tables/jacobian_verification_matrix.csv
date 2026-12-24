@@ -1,0 +1,23 @@
+id,function,status,nominal,derivation,lin_point,numerical,integration,pre_fix_err,post_fix_err,correction,verdict,evidence
+JAC-PRED-NOISE,Jac_euler_noise_driven_model,active_UAV,f_d noise_driven,A1 done,prior A1,FD max 2.06e-8,P aug A1,N/A (A1),2.06e-8,retained_A1,PASS,lslam-opt-a1;test_prediction_jacobian_a1
+JAC-PRED-COV-AUG,prediction_euler_noise_driven P blocks,active_UAV,P=FPF+Q,A1 done,prior,dense ref,yes,N/A,1e-9,retained_A1,PASS,test_prediction_jacobian_a1
+JAC-PRED-DIFF,Jac_euler_diff_driven_model,legacy_inactive,diff-drive continuous Fx,documented only,N/A,not FD,N/A,,,none_out_of_scope,INVENTORY_ONLY,ekf_prediction.cpp
+JAC-PRED-QUAT,Jac_quat_noise_driven_model2,legacy_inactive,quat f,documented only,N/A,not FD,N/A,,,none_out_of_scope,INVENTORY_ONLY,ekf_prediction.cpp
+JAC-ATT-EULER-H,Attitude_euler_Update H,active_UAV,h=e,analytic I,pre-update x,trivial exact,EKF update,0,0,none,PASS,ekf_attitude_update.cpp;test_jacobian_audit_a4
+JAC-ATT-QUAT-H,Attitude_quat_Update H,legacy_inactive,h=q,analytic,N/A,N/A,no call sites,,,none,INVENTORY_ONLY,ekf_attitude_update.cpp
+JAC-ALT-H,Altitude_update H,active_UAV,h=z,analytic e9,pre-update,trivial exact,EKF update,0,0,none,PASS,ekf_altitude_update.cpp
+JAC-XY-H,Position_xy_update H,conditional,h=[x y],analytic,pre-update,trivial exact,EKF,0,0,none,PASS,ekf_position_xy_update.cpp
+JAC-SPD-EULER-H,Speed_Update_nav_euler H,active_if_Speed_update,h=v_b,analytic,pre-update,trivial exact,EKF,0,0,none,PASS,ekf_speed_update.cpp
+JAC-SPD-QUAT-dq,Speed_Update2 dPc_dq,legacy_inactive,partial unused,N/A,N/A,N/A,no calls,,,none,INVENTORY_ONLY,ekf_speed_update.cpp
+JAC-RANGE-H,Rangetobase_update H,conditional,h=hypot(x,y),analytic,pre-update,FD 1e-8,EKF,0,0,none,PASS,ekf_rangetobase_update.cpp;test_jacobian_audit_a4
+JAC-VIS-UV,Jac_e_uv_XYZ,active_UAV,pi(Pc),A2 chain,pre-update x,A2 FD,visual update,N/A (A2),A2 pass,retained_A2,PASS,test_visual_jacobian_attitude_coupling_a2
+JAC-VIS-PROJ-dPc,Projection_model duv_dPc,active_chain,pi o Distort,chain rule,Pc,FD zero+nonzero k,via Jac_e_uv_XYZ,Jac@uvd wrong when k!=0,FD pass,fixed_eval_at_uv,PASS,vision.cpp;test_jacobian_audit_a4
+JAC-VIS-DIST,Jac_Distort_a_point,active_chain,Distort,Bouguet,undistorted uv,FD 5e-4,chain,OK at uv,pass,none,PASS,vision.cpp
+JAC-VIS-INV-dhc,Inverse_projection_model dhc,active_init,undistort,chain,uvd,via init FD,init,0,0,none,PASS,vision.cpp;init tests
+JAC-ROT-TRANSP,Jac_euler_2_rotMat_transpose_by_P,active_helper,d(Rn2r p)/de,analytic,p e,via VIS A2,VIS+legacy_init_wrong_use,N/A,N/A,none,PASS_AS_HELPER,ekf_Jacobians.cpp
+JAC-ROT-BY-P,Jac_euler_2_rotMat_by_P,active_helper,d(Rr2n p)/de,analytic,p e,horiz+delayed FD,init,N/A,N/A,none,PASS_AS_HELPER,ekf_Jacobians.cpp
+JAC-INIT-HORIZ,Jac_e_init_feat_wr_horizontal,active_UAV_default,p=pC+lam m,prior,pre-init x,FD att/uv/r,aug Gx,N/A,5e-5,none,PASS,test_range_horizontal_plane_init;test_jacobian_audit_a4
+JAC-INIT-DEPTH,Jac_e_init_feat_func,conditional_delayed,p=pC+depth m,prior,pre-init x,FD att worst~23,aug dh_dx,~23,~5e-5,by_P_not_transpose,PASS,test_jacobian_audit_a4 pre/post
+JAC-INIT-AUG-dh,ekf_visual_init_feats dh_dx blocks,active_with_init,P aug Gx P Gx+Gz R Gz,std,same as init,dense PSD ref,yes,test fixture,1e-12,none_prod,PASS,test_jacobian_audit_a4
+JAC-ODOM-Gn,euler_rate_to_nav_angvel_jacobian,active_publish,Gn,analytic,state,test_odometry,publish,N/A,pass,none,PASS,test_odometry_conversions
+JAC-ODOM-PUB-J,public_rotvec_euler_jacobian,active_publish,d(rotvec)/de,analytic,state,test_odometry,publish,N/A,pass,none,PASS,test_odometry_conversions

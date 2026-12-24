@@ -109,6 +109,7 @@ cv::Point2d Projection_model(arma::vec::fixed<3> Pc,int model_type,bool return_J
     double alpha_c = camera_parameters.alpha_c;
 
     cv::Point2d uvd;
+    cv::Point2d uv;  // undistorted pixel (Distort input); Jac must use this, not uvd.
 
     if (Pc(2) > 0) // if the point is not behind the camera
     {
@@ -116,8 +117,6 @@ cv::Point2d Projection_model(arma::vec::fixed<3> Pc,int model_type,bool return_J
                                    { 0 ,    fc2  ,    cc2},
                                    { 0 ,      0  ,    1  }};
      arma::vec::fixed<3> ph = KK*Pc;
-
-     cv::Point2d uv;
 
      uv.x = ph(0)/ph(2);   // undistorted image coordinates
      uv.y = ph(1)/ph(2);   
@@ -131,21 +130,22 @@ cv::Point2d Projection_model(arma::vec::fixed<3> Pc,int model_type,bool return_J
     {
       uvd.x = -1;
       uvd.y = -1;
+      uv.x = -1;
+      uv.y = -1;
     }
 
-    if (return_Jac == true)
+    if (return_Jac == true && Pc(2) > 0)
     {
+      // Jac_Distort_a_point = ∂Distort(uv)/∂uv evaluated at the undistorted input.
+      // Evaluating at uvd (LSLAM-OPT-A4 pre-fix) is incorrect when k1,k2 ≠ 0.
       int distortion_model = 1; 
-      arma::mat::fixed<2,2> dh_uuud = Jac_Distort_a_point(uvd,camera_parameters,distortion_model);
+      arma::mat::fixed<2,2> dh_uuud = Jac_Distort_a_point(uv,camera_parameters,distortion_model);
       double Pc1 = Pc(0);
       double Pc2 = Pc(1);
       double Pc3 = Pc(2);
       
       arma::mat::fixed<2,3> dhuuvu_Pc = {{ fc1/Pc3, (alpha_c*fc2)/Pc3, cc1/Pc3 - (Pc3*cc1 + Pc1*fc1 + Pc2*alpha_c*fc2)/pow(Pc3,2)},
                                         { 0, fc2/Pc3, cc2/Pc3 - (Pc3*cc2 + Pc2*fc2)/pow(Pc3,2)}};
-
-                    
-
 
       duv_dPc = dh_uuud*dhuuvu_Pc;
 

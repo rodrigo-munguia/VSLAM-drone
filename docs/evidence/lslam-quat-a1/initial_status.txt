@@ -1,0 +1,20 @@
+HEAD=af48a7a101348ecacf892056319d1040fd1884b8
+DATE_UTC=2026-12-24T21:16:35Z
+## main...origin/main
+ M src/common/Vision/vision.cpp
+ M src/localslam/CMakeLists.txt
+ M src/localslam/src/ekf.cpp
+ M src/localslam/src/ekf.hpp
+ M src/localslam/src/ekf_Jacobians.cpp
+ M src/localslam/src/ekf_prediction.cpp
+?? src/localslam/test/test_jacobian_audit_a4.cpp
+?? src/localslam/test/test_prediction_jacobian_a1.cpp
+--- porcelain ---
+ M src/common/Vision/vision.cpp
+ M src/localslam/CMakeLists.txt
+ M src/localslam/src/ekf.cpp
+ M src/localslam/src/ekf.hpp
+ M src/localslam/src/ekf_Jacobians.cpp
+ M src/localslam/src/ekf_prediction.cpp
+?? src/localslam/test/test_jacobian_audit_a4.cpp
+?? src/localslam/test/test_prediction_jacobian_a1.cpp

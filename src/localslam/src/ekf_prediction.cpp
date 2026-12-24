@@ -231,12 +231,15 @@ void EKF::prediction_euler_noise_driven(double delta_t)
     double Tau_r = PAR.Tau_r;
     double Tau_p = PAR.Tau_p;
     double kr = 1/Tau_r;
-    double kp = 1/Tau_p; 
+    double kp = 1/Tau_p;
+
+    // Snapshot the prior robot state for the discrete Jacobian (LSLAM-OPT-A1).
+    arma::vec::fixed<13> x_prior = x.subvec(0, 12);
 
     // Attitude Equations
-    double phi = x(1);
-    double theta = x(2);
-    double psi = x(3);
+    double phi = x_prior(1);
+    double theta = x_prior(2);
+    double psi = x_prior(3);
     // body rotational velocities to euler velocities Rotation matrix    
    
    arma::mat::fixed<3,3> R_b2e = {{1 ,  sin(phi)*tan(theta) ,  cos(phi)*tan(theta) },
@@ -259,40 +262,29 @@ void EKF::prediction_euler_noise_driven(double delta_t)
    
    //------------------------------------
    // Update system covariance matrix P
+   // F = ∂f_d/∂x_prior (LSLAM-OPT-A1); do not use the propagated state.
 
    arma::mat::fixed<13,13> Jfx;
    arma::mat::fixed<13,6> Jfu;
-   
-   //cout << x << endl;
-   Jac_euler_noise_driven_model(x, delta_t, Tau_r, Tau_p, Jfx, Jfu);
+   arma::vec x_prior_v = arma::conv_to<arma::vec>::from(x_prior);
+   Jac_euler_noise_driven_model(x_prior_v, delta_t, Tau_r, Tau_p, Jfx, Jfu);
 
     arma::mat U;
     U.zeros(6,6);
     U(arma::span(0,2),arma::span(0,2)) = arma::eye(3,3)*pow(sigma_w*delta_t,2);
     U(arma::span(3,5),arma::span(3,5)) = arma::eye(3,3)*pow(sigma_a*delta_t,2);
 
-    //cout << Jfx << endl;
-    //    cout << Jfu << endl;
-    //    cout << P << endl;
-
-
     int x_len = x.size();
     if(x_len > PAR.Robot_state_size)
     {   
-      //  arma::mat tp = P(arma::span(0,12),arma::span(13,x_len));
-      //  arma::mat tj = Jfx*P(arma::span(0,12),arma::span(13,x_len));
         P(arma::span(0,12),arma::span(13,x_len-1)) = Jfx*P(arma::span(0,12),arma::span(13,x_len-1)); 
         P(arma::span(13,x_len-1),arma::span(0,12)) = P(arma::span(0,12),arma::span(13,x_len-1)).t();
         P(arma::span(0,12),arma::span(0,12)) = Jfx*P(arma::span(0,12),arma::span(0,12))*Jfx.t() + Jfu*U*Jfu.t();
-        //P(arma::span(0,12),arma::span(0,12)) = Jfx*P(arma::span(0,12),arma::span(0,12))*Jfx.t() + U;
     }
     else
     {
-        
         P(arma::span(0,12),arma::span(0,12)) = Jfx*P(arma::span(0,12),arma::span(0,12))*Jfx.t() + Jfu*U*Jfu.t();
     }
-
-    
 
 }
 /*

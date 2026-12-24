@@ -1104,6 +1104,18 @@ void EKF::test_assign_robot_state(
   P = P_r;
 }
 
+void EKF::test_assign_full_state(const arma::vec & x_full, const arma::mat & P_full)
+{
+  x = x_full;
+  P = P_full;
+}
+
+void EKF::test_copy_full_state(arma::vec & x_full, arma::mat & P_full) const
+{
+  x_full = x;
+  P_full = P;
+}
+
 void EKF::test_invoke_noise_driven_prediction(double delta_t)
 {
   prediction_euler_noise_driven(delta_t);

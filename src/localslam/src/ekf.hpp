@@ -368,6 +368,9 @@ class EKF
         void test_assign_robot_state(
           const arma::vec::fixed<13> & x_r,
           const arma::mat::fixed<13, 13> & P_r);
+        /** Assign full augmented state/covariance (robot + XYZ landmarks). */
+        void test_assign_full_state(const arma::vec & x_full, const arma::mat & P_full);
+        void test_copy_full_state(arma::vec & x_full, arma::mat & P_full) const;
         void test_invoke_noise_driven_prediction(double delta_t);
         /** Test helper: latch a keyframe snapshot as if SelectKeyFrames ran. */
         void test_arm_pending_keyframe(const KEYFRAME & kf);
