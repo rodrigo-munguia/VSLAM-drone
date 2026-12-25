@@ -300,7 +300,7 @@ See commit staging notes in §25. Compact evidence trees ≈ 0.65–1.2 MB each 
 |------|-------|
 | Message | `Optimize LocalSLAM covariance copying and unify ORB feature extraction` |
 | Prior HEAD | `fde7fde8615362c1cf50790115cb28bdbca9f34b` |
-| Final SHA | *(filled after commit)* |
+| Final SHA | `127ff8205ee99281e953dbbc54ebe4a6136ba188` |
 | Push | **not performed** |
 
 ---
