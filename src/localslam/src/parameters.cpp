@@ -1,5 +1,6 @@
 #include "localslam_component.hpp"
 #include "attitude_measurement_noise.hpp"
+#include "attitude_representation.hpp"
 #include "meas_time_config.hpp"
 #include "time_diag.hpp"
 #include <cmath>
@@ -33,6 +34,7 @@ void EKFslam::setParameters()
    this->declare_parameter<int>("Pressure_waiting_bound", 2);
    this->declare_parameter<int>("Robot_state_size",13);
    this->declare_parameter<double>("Mono_cam_frame_period",0.0333);
+   this->declare_parameter<std::string>("Attitude_representation", "quaternion");
    this->declare_parameter<std::string>("Prediction_model","noise_driven");
    this->declare_parameter<double>("Pred_dt_max", 0.05);
    this->declare_parameter<double>("Pred_meas_max_gap_s", 60.0);
@@ -168,6 +170,8 @@ void EKFslam::setParameters()
    this->get_parameter("Pressure_waiting_bound", PAR.Pressure_waiting_bound);
    this->get_parameter("Robot_state_size",PAR.Robot_state_size);
    this->get_parameter("Mono_cam_frame_period",PAR.Mono_cam_frame_period);
+   this->get_parameter("Attitude_representation", PAR.Attitude_representation);
+   validate_attitude_representation_configuration(PAR);
    this->get_parameter("Prediction_model",PAR.Prediction_model);
    this->get_parameter("Pred_dt_max", PAR.Pred_dt_max);
    this->get_parameter("Pred_meas_max_gap_s", PAR.Pred_meas_max_gap_s);

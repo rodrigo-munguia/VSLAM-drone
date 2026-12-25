@@ -1,5 +1,7 @@
 #include "localslam_component.hpp"
+#include "ekf_quat_ingress.hpp"
 #include "sensor_conversions.hpp"
+#include <armadillo>
 #include "range_frame_association.hpp"
 #include "camera_calibration.hpp"
 #include "pressure_altitude.hpp"
@@ -487,6 +489,18 @@ void EKFslam::Imu_std_callback(const sensor_msgs::msg::Imu & msg)
   dat.att.roll = att.roll;
   dat.att.pitch = att.pitch;
   dat.att.yaw = att.yaw;
+  // Always attempt quat-native ingress so Mode 1/2 history and quaternion
+  // estimation can use it; Euler path ignores has_quat.
+  {
+    arma::vec::fixed<4> q_n2b;
+    if (imu_to_nav_to_body_quaternion(msg, q_n2b)) {
+      dat.att.qw = static_cast<float>(q_n2b(0));
+      dat.att.qx = static_cast<float>(q_n2b(1));
+      dat.att.qy = static_cast<float>(q_n2b(2));
+      dat.att.qz = static_cast<float>(q_n2b(3));
+      dat.att.has_quat = true;
+    }
+  }
   assign_acquisition_time(dat.att.time, dat.att.time_ns, att.time_ns);
   assign_acquisition_time(dat.time, dat.time_ns, att.time_ns);
   enqueue_observation(dat);

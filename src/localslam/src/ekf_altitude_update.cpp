@@ -44,6 +44,8 @@ bool EKF::Altitude_update(ALT &alt)
 
   P = P - K * H_P;
   x = x + K * (z - h);
+  // Quat mode: altitude can move q via cross-cov — normalize once after success.
+  (void)apply_post_correction_quaternion_normalization();
 
   return newly_latched;
 }

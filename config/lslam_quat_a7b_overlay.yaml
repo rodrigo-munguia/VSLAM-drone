@@ -1,0 +1,11 @@
+# Optional LocalSLAM attitude overlay (LSLAM-QUAT-CLOSE).
+# Production default is Attitude_representation: quaternion.
+# Merge this file to select Euler explicitly without changing noise/init windows.
+# Example:
+#   python3 tools/analysis/merge_ros_params_yaml.py \
+#     config/quad_params_no_velocity_tfa300l.yaml \
+#     config/lslam_quat_a7b_overlay.yaml \
+#     -o /tmp/quad_params_euler.yaml
+/lslam:
+  ros__parameters:
+    Attitude_representation: "euler"

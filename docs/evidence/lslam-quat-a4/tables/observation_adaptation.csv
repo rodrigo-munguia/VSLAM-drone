@@ -1,0 +1,12 @@
+aspect,NAM,LocalSLAM_A4
+attitude_storage,body→world,nav→body
+physical_map,q_LS=conj(q_NAM),same
+relative_product,conj(q_ref)⊗q_meas,q_meas⊗conj(q_ref)
+observation,z=2E(q_rel),z=2E(q_rel)
+h_at_prior,0,0
+innovation_relation,z_NAM≈-z_LS,verified
+H_q,2 E L(conj(q_ref)) Jn,2 E R_mult(conj(q_ref)) Jn
+cov_update,Joseph (NAM),P-KHP (existing LS)
+R_theta,diag(σ),same numeric σ via euler_attitude_R_variances
+R_obs,T R_theta T^T,same T=sI+[r]_x
+post_corr_normalize,Jn on P_qq/P_qr,same helper; not after predict

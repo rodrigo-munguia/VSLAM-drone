@@ -1,0 +1,7 @@
+mechanism,status,classification,A6_action
+undelayed_range_horizontal,active_default,needs_quat_rot+deriv,Jac_q_init_feat_wr_horizontal + Rn2r
+delayed_triangulation_mean,conditional,needs_quat_rot,Rn2r for poses/tri
+delayed_ray_depth_uncertainty,conditional,needs_quat_deriv,Jac_q_init_feat_func (OPT-A4 R^T)
+anchor_from_converged_feat,conditional,independent,no Jac change
+feature_detection_selection,active,independent,unchanged
+state_augmentation_blocks,active,independent,same Pxm/Pmm equations

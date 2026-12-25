@@ -1,10 +1,12 @@
 #include "ekf.hpp"
 #include "attitude_measurement_noise.hpp"
+#include "ekf_quat_attitude.hpp"
 #include "dynamic_diag.hpp"
 #include <iomanip>
 #include "../../common/Transforms/Ra2b_TO_Quat_a2b.hpp"
 #include "../../common/Transforms/Euler_to_Ra2b.hpp"
 #include "../../common/Transforms/AngleWrap.hpp"
+#include "../../common/Transforms/quaternion_math.hpp"
 
 /*
 % Initial States ***************************************************
@@ -142,6 +144,116 @@ void EKF::Attitude_euler_Update(ATT &att)
 % (navigation to camera)
 % x(10:12)= [v_x v_y v_z]  -> Velocity in navigation coordinate frame.*/
 
+bool EKF::quaternion_corrections_active() const
+{
+  return attitude_session_.locked() &&
+         attitude_session_.representation() ==
+           localslam::AttitudeRepresentation::Quaternion;
+}
+
+bool EKF::apply_post_correction_quaternion_normalization()
+{
+  if (!quaternion_corrections_active()) {
+    return true;
+  }
+  return localslam::normalize_quaternion_state_covariance(x, P);
+}
+
+bool EKF::Attitude_quat_nav_to_body_Update_from_quat(
+  const arma::vec::fixed<4> & q_meas_n2b)
+{
+  // Snapshot for rollback on failure (no partial state).
+  const arma::vec x_backup = x;
+  const arma::mat P_backup = P;
+
+  arma::vec::fixed<4> q_meas;
+  if (!common::quat_normalize(q_meas_n2b, q_meas)) {
+    return false;
+  }
+
+  if (x.n_elem < 4 || !x.is_finite() || !P.is_finite()) {
+    return false;
+  }
+  const arma::vec::fixed<4> q_ref = x.subvec(0, 3);
+
+  arma::vec::fixed<4> q_aligned;
+  if (!localslam::prepare_aligned_attitude_measurement(q_meas, q_ref, q_aligned)) {
+    return false;
+  }
+
+  arma::mat::fixed<3, 3> R_theta;
+  if (!localslam::build_attitude_R_theta_from_euler_sigmas(
+        PAR.Sigma_att_update, PAR.Sigma_att_yaw_update, R_theta)) {
+    return false;
+  }
+  arma::mat::fixed<3, 3> R_obs;
+  if (!localslam::transform_attitude_observation_covariance(
+        q_ref, q_aligned, R_theta, R_obs)) {
+    return false;
+  }
+
+  arma::vec::fixed<3> h;
+  if (!localslam::predicted_attitude_observation_nav_to_body(q_ref, q_ref, h)) {
+    return false;
+  }
+  const arma::vec::fixed<3> z =
+    localslam::relative_quaternion_observation_nav_to_body(q_ref, q_aligned);
+  const arma::vec::fixed<3> inov = z - h;
+
+  arma::mat H;
+  if (!localslam::attitude_observation_jacobian_nav_to_body(x, q_ref, H)) {
+    return false;
+  }
+
+  arma::mat H_P = H * P;
+  arma::mat S = H_P * H.t() + R_obs;
+  arma::mat K;
+  try {
+    K = P * H.t() * arma::inv(S);
+  } catch (...) {
+    x = x_backup;
+    P = P_backup;
+    return false;
+  }
+  if (!K.is_finite()) {
+    x = x_backup;
+    P = P_backup;
+    return false;
+  }
+
+  // Existing LocalSLAM covariance update (not Joseph).
+  P = P - K * H_P;
+  x = x + K * inov;
+
+  if (!localslam::normalize_quaternion_state_covariance(x, P)) {
+    x = x_backup;
+    P = P_backup;
+    return false;
+  }
+  return true;
+}
+
+bool EKF::Attitude_quat_nav_to_body_Update(ATT &att)
+{
+  const double phi = att.roll;
+  const double theta = att.pitch;
+  const double psi =
+    use_c1_attitude_measurements_ ? att.yaw : (att.yaw - yaw_at_home);
+
+  // Measurement as nav→body DCM → q (same Euler_to_Ra2b = Rn2r convention as A3).
+  double Ra2b[9];
+  Euler_to_Ra2b_colum_major(phi, theta, psi, Ra2b);
+  const arma::mat::fixed<3, 3> Rn2r(Ra2b);
+  arma::vec::fixed<4> q_meas;
+  if (!common::rotation_matrix_to_quaternion(Rn2r, q_meas)) {
+    return false;
+  }
+  return Attitude_quat_nav_to_body_Update_from_quat(q_meas);
+}
+
+// LEGACY QUARANTINE (LSLAM-QUAT-A1/A2): inactive 4-vector quaternion attitude
+// update. Do not dispatch from Attitude_representation=quaternion. Use
+// Attitude_quat_nav_to_body_Update (LSLAM-QUAT-A4) instead.
 void EKF::Attitude_quat_Update(ATT &att)
 {
     

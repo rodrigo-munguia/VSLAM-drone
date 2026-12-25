@@ -75,9 +75,15 @@ struct ATT
 {
     long int time{0};
     TimestampNs time_ns{};
-    float roll; //  
-    float pitch;
-    float yaw;
+    float roll{0.f};
+    float pitch{0.f};
+    float yaw{0.f};
+    /** Optional nav→body WXYZ from quat-native ingress (A7b). */
+    float qw{1.f};
+    float qx{0.f};
+    float qy{0.f};
+    float qz{0.f};
+    bool has_quat{false};
 };
 
 struct SPD

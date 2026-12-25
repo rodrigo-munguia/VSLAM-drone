@@ -1,0 +1,14 @@
+operation,classification,A5_action
+vehicle_pose_extract,rep_accessor,Rn2r from R(q) or Euler
+nav_to_robot_rotation,rep_accessor,rn2r_from_quaternion_state
+camera_pose_extrinsic,independent,unchanged Rr2c t_c2r
+landmark_projection,independent,Projection_model
+visibility_checks,independent,unchanged image bounds
+distortion,independent,OPT-A4 undistorted Jac preserved
+predicted_obs_cov,needs_quat_H,Jac_visual_uv_XYZ
+search_match,needs_Rn2r,match uses R(q)
+innovation_gating,independent,unchanged thresholds
+visual_H_assembly,needs_quat_deriv,Jac_q_uv_XYZ
+batch_sequential_update,independent,P-KHP preserved
+post_correction,needs_normalize,A4 helper after success
+feature_init,out_of_scope,deferred A6

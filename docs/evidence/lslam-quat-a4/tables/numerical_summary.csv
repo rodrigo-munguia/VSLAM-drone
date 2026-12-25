@@ -1,0 +1,11 @@
+metric,value,unit,notes
+H_fd_cases,20,count,5 named + 15 random + negative control
+H_fd_max_abs_err,1.22167e-10,1,tol 5e-7; 4 quat columns
+H_fd_wrong_order_detected,true,bool,NAM left-form H fails FD of LS h
+nam_ls_z_sum_norm,<1e-10,1,z_NAM ≈ -z_LS under conjugation
+corr_dense_ref_max_err,4.71166e-09,1,tol 1e-7 after Euler round-trip
+a4_gtest_passed,10,count,test_quat_attitude_a4
+localslam_ctest_passed,42,count,100% suite
+kQuaternionEstimationReady,false,bool,gate closed
+nam_vmt_files_changed,0,count,untouched
+HEAD,31b3721,git,Euler baseline; A2–A4 uncommitted

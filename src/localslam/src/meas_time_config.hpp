@@ -1,8 +1,10 @@
 #pragma once
 
+#include "attitude_representation.hpp"
 #include "parameters.hpp"
 
 #include <stdexcept>
+#include <string>
 
 namespace localslam
 {
@@ -38,6 +40,17 @@ inline void validate_prediction_configuration(const parameters & par)
 {
   if (par.Prediction_model.empty()) {
     throw std::runtime_error("Prediction_model must not be empty.");
+  }
+  // Quaternion mode only supports the timestamp-driven UAV noise_driven path.
+  // Legacy odometry / differential predictors remain Euler-only.
+  if (attitude_representation_of(par) == AttitudeRepresentation::Quaternion &&
+      par.Prediction_model != "noise_driven")
+  {
+    throw std::runtime_error(
+      "Attitude_representation='quaternion' requires Prediction_model="
+      "'noise_driven' (got '" + par.Prediction_model +
+      "'). Legacy odometry_vw_robot / differential_robot predictors are "
+      "Euler-only and are not supported with quaternion state.");
   }
 }
 

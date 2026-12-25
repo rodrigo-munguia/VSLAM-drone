@@ -1,0 +1,19 @@
+gate_id,requirement,status,evidence
+G01,Complete production call-site inventory,PASS,tables/call_site_matrix.csv
+G02,Quaternion-native operational attitude ingress,PASS,sensors_callbacks + ekf_step from_quat; A7a + A7b Mode0/combined
+G03,Operational quat init Modes 0/1/2,PASS,system_init / system_init_c1 dispatch; QuatA7bDispatch; A7a suite
+G04,Quaternion-native historical initialization,PASS,localslam_component estimate_historical_attitude_quat + system_init_quat_c1
+G05,Measurement-time prediction dispatch,PASS,propagate_physical_interval; QuatA7bDispatch.Mode0InitPredictAttitude
+G06,All supported measurement correction paths,PASS,att/alt/xy/speed/range + QuatA7bAux; A4 suite
+G07,Visual matching and correction paths,PASS,WO_val + With_val RANSAC QuatA7bA5Deferred; A5 suite
+G08,Feature initialization and augmentation,PASS,A6 + QuatA7bA6Expanded/A6Deferred
+G09,Lifecycle and reset consistency,PASS,init session lock; atomic reject; A7a reset fixtures
+G10,Odometry and public covariance conversion,PASS,convert_quat_state_to_public_odometry; QuatA7bOdom
+G11,External interface compatibility,PASS,pub_odometry/pub_robot_state n2r; Plot2/GSLAM source unchanged
+G12,Outstanding A4-A6 verification obligations,PASS,NamPosterior; Aux; SearchCov+Ransac; RepeatedAugment; FD smoke
+G13,Production-level combined estimation sequences,PASS,QuatA7bIntegration.CombinedProductionSequence
+G14,Complete Euler regression suite,PASS,46/46 localslam CTest
+G15,kQuaternionEstimationReady open after gates,PASS,attitude_representation.hpp true; QuatA7bGate
+G16,Euler remains default,PASS,parameters.hpp Attitude_representation=euler
+G17,Config overlay + smoke commands prepared,PASS,config/lslam_quat_a7b_overlay.yaml; REPORT §23
+G18,NAM/VMT/GlobalSLAM production untouched,PASS,git porcelain empty for those trees

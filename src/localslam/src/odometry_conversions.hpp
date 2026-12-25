@@ -112,6 +112,18 @@ bool convert_euler_state_to_public_odometry(
   double cos_theta_eps = 1e-3,
   double psd_eig_tol = -1e-9);
 
+/**
+ * LSLAM-QUAT-A7b: quaternion robot state → same public odometry contract.
+ * Internal q (WXYZ, nav→body): R_pub = D R(q)^T D.
+ * Local attitude coords via left Log: δθ_b ≈ 2 E (δq ⊗ q^*);
+ * δθ_pub = D R(q)^T δθ_b; P_θ = J_pub P_qq J_pub^T with cross terms.
+ */
+bool convert_quat_state_to_public_odometry(
+  const double x[13],
+  const double P_row_major[13 * 13],
+  PublicOdometry & out,
+  double psd_eig_tol = -1e-9);
+
 /** Symmetry check: max |A - A^T| for row-major n x n. */
 double matrix_asymmetry(const double * A_rm, int n);
 

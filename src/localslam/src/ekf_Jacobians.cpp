@@ -1,4 +1,6 @@
 #include "ekf_Jacobians.hpp"
+#include "ekf_quat_init.hpp"
+#include "ekf_quat_visual.hpp"
 #include "../../common/Vision/vision.hpp"
 
 //#include "../../common/Vision/vision.hpp"
@@ -180,6 +182,8 @@ void Jac_euler_noise_driven_model(arma::vec& x, double delta_t, double Tau_r, do
 
 //---------------------------------------------------------------------------------------------------------
 
+// LEGACY QUARANTINE (LSLAM-QUAT-A2): companion of prediction_quat_noise_driven.
+// Not dispatched by Attitude_representation. Do not reuse for future quat F.
 void Jac_quat_noise_driven_model2(arma::vec& x, double delta_t, double Tau_r, double Tau_p, arma::mat::fixed<13,13>& Jfx, arma::mat::fixed<13,6>& Jfu)
 { 
   //
@@ -350,6 +354,42 @@ void Jac_euler_2_rotMat_by_P(arma::mat::fixed<3,3> &dfm_de, arma::vec::fixed<3> 
 
 }
 
+void Jac_visual_init_feat_func(
+  cv::Point2d uvd, arma::vec & x, CAM & camera_parameters, arma::mat & Rc2r,
+  arma::vec::fixed<3> & t_c2r, double depth,
+  arma::mat::fixed<3, 13> & dy_dx, arma::mat::fixed<3, 3> & dy_duvr,
+  bool use_quaternion)
+{
+  if (use_quaternion) {
+    if (!localslam::Jac_q_init_feat_func(
+          uvd, x, camera_parameters, Rc2r, t_c2r, depth, dy_dx, dy_duvr)) {
+      dy_dx.zeros();
+      dy_duvr.zeros();
+    }
+    return;
+  }
+  Jac_e_init_feat_func(
+    uvd, x, camera_parameters, Rc2r, t_c2r, depth, dy_dx, dy_duvr);
+}
+
+void Jac_visual_init_feat_wr_horizontal(
+  cv::Point2d uvd, arma::vec & x, CAM & camera_parameters, arma::mat & Rc2r,
+  arma::vec::fixed<3> & t_c2r, double range_eff,
+  arma::mat::fixed<3, 13> & dy_dx, arma::mat::fixed<3, 3> & dy_duvr,
+  bool use_quaternion)
+{
+  if (use_quaternion) {
+    if (!localslam::Jac_q_init_feat_wr_horizontal(
+          uvd, x, camera_parameters, Rc2r, t_c2r, range_eff, dy_dx, dy_duvr)) {
+      dy_dx.zeros();
+      dy_duvr.zeros();
+    }
+    return;
+  }
+  Jac_e_init_feat_wr_horizontal(
+    uvd, x, camera_parameters, Rc2r, t_c2r, range_eff, dy_dx, dy_duvr);
+}
+
 void Jac_e_init_feat_func(cv::Point2d uvd, arma::vec& x, CAM &camera_parameters, arma::mat  &Rc2r,arma::vec::fixed<3> &t_c2r, double depth,arma::mat::fixed<3,13>& dy_dx, arma::mat::fixed<3,3>& dy_duvr)
 {
 /*
@@ -516,6 +556,26 @@ void Jac_e_init_feat_wr_horizontal(
 }
 
 //-----------------------------------------------------------------------------------------------------------
+
+void Jac_visual_uv_XYZ(
+  arma::vec::fixed<3> pxyz, arma::vec & x, CAM & camera_parameters, arma::mat & Rr2c,
+  arma::vec::fixed<3> & t_c2r, arma::mat::fixed<2, 13> & duv_dx,
+  arma::mat::fixed<2, 3> & duv_dy, bool Visual_update_attitude_update,
+  bool use_quaternion)
+{
+  if (use_quaternion) {
+    if (!localslam::Jac_q_uv_XYZ(
+          pxyz, x, camera_parameters, Rr2c, t_c2r, duv_dx, duv_dy,
+          Visual_update_attitude_update)) {
+      duv_dx.zeros();
+      duv_dy.zeros();
+    }
+    return;
+  }
+  Jac_e_uv_XYZ(
+    pxyz, x, camera_parameters, Rr2c, t_c2r, duv_dx, duv_dy,
+    Visual_update_attitude_update);
+}
 
 void Jac_e_uv_XYZ(arma::vec::fixed<3> pxyz, arma::vec& x, CAM &camera_parameters, arma::mat &Rr2c,arma::vec::fixed<3> &t_c2r,arma::mat::fixed<2,13>& duv_dx, arma::mat::fixed<2,3>& duv_dy, bool Visual_update_attitude_update)
 {

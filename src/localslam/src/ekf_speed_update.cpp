@@ -59,6 +59,7 @@ void EKF::Speed_Update_nav_euler(SPD &spd)
     P = P - K*H_P;  // System Covariance matrix update 
     
     x = x + K*(z-h);  // System vector update
+    (void)apply_post_correction_quaternion_normalization();
 
 }
 

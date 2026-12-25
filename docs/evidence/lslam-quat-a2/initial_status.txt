@@ -1,0 +1,15 @@
+31b3721d13af01cd352a6c636f6fdd58e2da123a
+## main...origin/main
+ M src/localslam/CMakeLists.txt
+ M src/localslam/src/ekf.cpp
+ M src/localslam/src/ekf.hpp
+ M src/localslam/src/ekf_attitude_update.cpp
+ M src/localslam/src/ekf_prediction.cpp
+ M src/localslam/src/parameters.cpp
+ M src/localslam/src/parameters.hpp
+?? src/common/Transforms/quaternion_math.cpp
+?? src/common/Transforms/quaternion_math.hpp
+?? src/localslam/src/attitude_representation.hpp
+?? src/localslam/test/test_attitude_representation_a2.cpp
+?? src/localslam/test/test_common_quaternion_math.cpp
+?? src/localslam/test/test_quat_frame_compat_a2.cpp

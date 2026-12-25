@@ -81,6 +81,12 @@ struct parameters
     string Initialization_handover_policy;
     double Initialization_aiding_duration_s;
 
+    // Attitude representation: "quaternion" (default) | "euler".
+    // Selected before estimator init; fixed for the session.
+    // No silent fallback between representations. Quaternion requires
+    // Prediction_model=noise_driven (see validate_prediction_configuration).
+    string Attitude_representation{"quaternion"};
+
     // prediction
     // noise_driven (timing architecture complete) |
     // differential_robot, odometry_vw_robot (kept; need timing-architecture update)

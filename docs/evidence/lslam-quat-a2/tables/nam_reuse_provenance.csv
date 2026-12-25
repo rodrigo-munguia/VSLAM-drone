@@ -1,0 +1,17 @@
+capability,nam_source,common_symbol,notes
+quat_identity,nam::quat_identity,common::quat_identity,direct port
+quat_multiply,nam::quat_multiply,common::quat_multiply,Hamilton WXYZ
+quat_conjugate,nam::quat_conjugate,common::quat_conjugate,direct port
+quat_normalize,nam::quat_normalize,common::quat_normalize,fail leaves out unchanged
+quat_align_sign,nam::quat_align_sign,common::quat_align_sign,direct port
+rotation_matrix_WB,nam::rotation_matrix_WB,common::rotation_matrix_body_to_nav,alias rotation_matrix_WB kept
+quat_exp_map,nam::quat_exp_map,common::quat_exp_map,half-angle + series
+quat_log_map,nam::quat_log_map,common::quat_log_map,positive-scalar hemisphere
+quat_normalize_jacobian,nam::quat_normalize_jacobian,common::quat_normalize_jacobian,ambient coords
+quat_left_multiply_matrix,nam::quat_left_multiply_matrix,common::quat_left_multiply_matrix,direct port
+quat_right_multiply_matrix,nam::quat_right_multiply_matrix,common::quat_right_multiply_matrix,direct port
+quat_exp_map_jacobian,nam::quat_exp_map_jacobian,common::quat_exp_map_jacobian,includes J_norm
+skew3,nam::skew3,common::skew3,direct port
+rotated_vector_R_transpose,nam::rotated_vector_quaternion_jacobian,common::rotated_vector_R_transpose_quaternion_jacobian,from visual_jacobians
+rotated_vector_R,derived from NAM R^T pattern,common::rotated_vector_R_quaternion_jacobian,new companion for R(q)v
+rotation_matrix_to_quaternion,n/a (Shepperd),common::rotation_matrix_to_quaternion,new; not Ra2b_TO_Quat wrapper

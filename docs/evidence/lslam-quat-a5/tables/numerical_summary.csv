@@ -1,0 +1,11 @@
+metric,value,unit,notes
+H_fd_cases,12,count,att×cam×distort + att_off
+H_fd_max_abs_err,4.0751e-07,px/unit,tol 2e-3
+euler_quat_uv_equiv,pass,bool,matched landmarks in front of cam
+physical_He_via_Hq,pass,bool,He ≈ Hq*dq/de away from sing
+corr_dense_ref_max_err,5.4804e-09,1,tol 1e-7
+a5_gtest_passed,8,count,test_quat_visual_a5
+localslam_ctest_passed,43,count,100% suite
+kQuaternionEstimationReady,false,bool,gate closed
+nam_vmt_globalslam_changed,0,count,untouched
+HEAD,31b3721,git,Euler baseline; A2–A5 uncommitted

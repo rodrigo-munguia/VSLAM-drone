@@ -30,7 +30,16 @@ tools/gtsam_prefix.env
 logfile_*.csv
 
 # Generated experimental evidence and recordings (includes NAM / VSLAM slice trees)
-/docs/evidence/
+/docs/evidence/*
+# Tracked LocalSLAM quaternion series evidence (reports, tables, plots, screenshots, harness)
+!/docs/evidence/lslam-quat-*/
+# Keep large / ephemeral runtime out even under tracked evidence trees
+docs/evidence/lslam-quat-*/**/events.jsonl
+docs/evidence/lslam-quat-*/**/*.bag
+docs/evidence/lslam-quat-*/**/*.mcap
+docs/evidence/lslam-quat-*/**/dataset/
+docs/evidence/lslam-quat-*/**/payload-bag/
+docs/evidence/lslam-quat-*/**/__pycache__/
 
 # Legacy experiment data roots (relocated under artifacts/experiments/; keep ignored if recreated)
 /.fw-a6a-data/

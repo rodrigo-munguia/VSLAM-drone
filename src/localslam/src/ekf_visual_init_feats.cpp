@@ -1,7 +1,27 @@
 #include "ekf.hpp"
 #include "ekf_Jacobians.hpp"
+#include "ekf_quat_visual.hpp"
 #include "../../common/Vision/vision.hpp"
 #include "../../common/Transforms/Euler_to_Ra2b.hpp"
+
+namespace
+{
+
+arma::mat::fixed<3, 3> rn2r_for_visual_init(const arma::vec & x, bool use_quat)
+{
+  arma::mat::fixed<3, 3> Rn2r;
+  if (use_quat) {
+    if (!localslam::rn2r_from_quaternion_state(x, Rn2r)) {
+      Rn2r.eye();
+    }
+    return Rn2r;
+  }
+  double Ra2b[9];
+  Euler_to_Ra2b_colum_major(x(1), x(2), x(3), Ra2b);
+  return arma::mat::fixed<3, 3>(Ra2b);
+}
+
+}  // namespace
 
 
 void matchFeatures2b(const cv::Mat &query, const cv::Mat &target,std::vector<cv::DMatch> &goodMatches );
@@ -43,17 +63,13 @@ static arma::vec::fixed<3> t_c2n_old;
       Get_img_points_for_init_feats(frame, old_Points, old_Descriptors, Patches_init,Patches_match);
       old_x_r = x.subvec(0,12);
       
-      double phi = x(1);
-      double theta = x(2);
-      double psi = x(3);
-      double Ra2b[9];
+      const bool use_q = quaternion_corrections_active();
       arma::mat::fixed<3,3> Rc2r = Rr2c.t();
-      Euler_to_Ra2b_colum_major(phi, theta, psi, Ra2b);
-      arma::mat Rn2r(Ra2b,3,3); //  navigation to robot rotation matrix         
+      arma::mat::fixed<3,3> Rn2r = rn2r_for_visual_init(x, use_q);
       arma::mat::fixed<3,3> Rr2n = Rn2r.t();
       arma::mat Rc2n = Rr2n*Rc2r;    
       Rn2c_old = Rc2n.t();
-      t_c2n_old = x.subvec(7,9) + Rn2r.t()*t_c2r;
+      t_c2n_old = x.subvec(7,9) + Rr2n*t_c2r;
                        
    }
    else
@@ -102,17 +118,13 @@ static arma::vec::fixed<3> t_c2n_old;
                   } 
          //----------------------------------------------------------------------------
          
-         double phi = x(1);
-         double theta = x(2);
-         double psi = x(3);
-         double Ra2b[9];
+         const bool use_q = quaternion_corrections_active();
          arma::mat::fixed<3,3> Rc2r = Rr2c.t();
-         Euler_to_Ra2b_colum_major(phi, theta, psi, Ra2b);
-         arma::mat Rn2r(Ra2b,3,3); //  navigation to robot rotation matrix         
+         arma::mat::fixed<3,3> Rn2r = rn2r_for_visual_init(x, use_q);
          arma::mat::fixed<3,3> Rr2n = Rn2r.t();
          arma::mat Rc2n = Rr2n*Rc2r;    
          arma::mat::fixed<3,3> Rn2c_new = Rc2n.t();
-         arma::vec::fixed<3> t_c2n_new = x.subvec(7,9) + Rn2r.t()*t_c2r;
+         arma::vec::fixed<3> t_c2n_new = x.subvec(7,9) + Rr2n*t_c2r;
 
          //--------------------------------------------------------  
          // Triangulation by Simple triangulation method -------------------------
@@ -146,7 +158,9 @@ static arma::vec::fixed<3> t_c2n_old;
                      //---- get Initialization Jacobians
                      arma::mat::fixed<3,13> dy_dx;  
                      arma::mat::fixed<3,3> dy_duvr; 
-                     Jac_e_init_feat_func(uv1d, x, cam_parameters,Rc2r,t_c2r, depth,dy_dx, dy_duvr);
+                     Jac_visual_init_feat_func(
+                       uv1d, x, cam_parameters, Rc2r, t_c2r, depth, dy_dx,
+                       dy_duvr, use_q);
                   
                      arma::mat dh_dx;
                      dh_dx = zeros(3,old_x_size);
@@ -244,7 +258,8 @@ void EKF::Visual_update_e_init_feat_wr(FRAME *frame)
          //cout << "init R" << endl;
          //cout << cam_axis_x << " " << cam_axis_y << " " << cam_axis_z << endl;
          //cout << Rc2r << endl;
-           
+
+   const bool use_q = quaternion_corrections_active();
 
    for (unsigned int i =0 ; i< Points.size(); i++)
      {
@@ -258,13 +273,8 @@ void EKF::Visual_update_e_init_feat_wr(FRAME *frame)
 
          //cout << cam_parameters.distortions[0] << "  " << cam_parameters.distortions[1] << endl;
          // cout << "hc: " << hc << endl;
-    
-         double phi = x(1);
-         double theta = x(2);
-         double psi = x(3);
-         double Ra2b[9];
-         Euler_to_Ra2b_colum_major(phi, theta, psi, Ra2b);
-         arma::mat Rn2r(Ra2b,3,3); //  navigation to robot rotation matrix         
+
+         arma::mat::fixed<3,3> Rn2r = rn2r_for_visual_init(x, use_q);
          arma::mat::fixed<3,3> Rr2n = Rn2r.t();
         
 
@@ -343,7 +353,8 @@ void EKF::Visual_update_e_init_feat_wr(FRAME *frame)
        //---- get Initialization Jacobians (horizontal-plane model; not camera-normal)
        arma::mat::fixed<3,13> dy_dx;  
        arma::mat::fixed<3,3> dy_duvr; 
-       Jac_e_init_feat_wr_horizontal(uvd, x, cam_parameters, Rc2r, t_c2r, range_eff, dy_dx, dy_duvr);
+       Jac_visual_init_feat_wr_horizontal(
+         uvd, x, cam_parameters, Rc2r, t_c2r, range_eff, dy_dx, dy_duvr, use_q);
      
       arma::mat dh_dx;
       dh_dx = zeros(3,old_x_size);

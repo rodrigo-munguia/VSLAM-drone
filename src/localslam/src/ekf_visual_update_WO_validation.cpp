@@ -64,7 +64,9 @@ void EKF::Visual_update_feats_WO_val_e()
             arma::mat::fixed<2,13> duv_dx;
             arma::mat::fixed<2,3> duv_dy;
               
-            Jac_e_uv_XYZ(pxyz,x,cam_parameters,Rr2c,t_c2r,duv_dx,duv_dy,PAR.Visual_update_attitude_update);
+            Jac_visual_uv_XYZ(
+              pxyz, x, cam_parameters, Rr2c, t_c2r, duv_dx, duv_dy,
+              PAR.Visual_update_attitude_update, quaternion_corrections_active());
            
 
             arma::mat hi;
@@ -117,6 +119,7 @@ void EKF::Visual_update_feats_WO_val_e()
         P = P - K*H_P;  // System Covariance matrix update 
  
         x = x + K*(z-h);  // System vector update
+        (void)apply_post_correction_quaternion_normalization();
 
 
     }
@@ -164,7 +167,9 @@ void EKF::Visual_update_anchors_WO_val_e()
             arma::vec::fixed<3> pxyz = AnchorsDATA[i].AnchorState;            
             arma::mat::fixed<2,13> duv_dx;
             arma::mat::fixed<2,3> duv_dy;            
-            Jac_e_uv_XYZ(pxyz,x,cam_parameters,Rr2c,t_c2r,duv_dx,duv_dy,PAR.Visual_update_attitude_update); // to implement efficient jca
+            Jac_visual_uv_XYZ(
+              pxyz, x, cam_parameters, Rr2c, t_c2r, duv_dx, duv_dy,
+              PAR.Visual_update_attitude_update, quaternion_corrections_active());
 
             arma::mat hi;
             hi.zeros(2,x_len);
@@ -214,6 +219,7 @@ void EKF::Visual_update_anchors_WO_val_e()
         P = P - K*H_P;  // System Covariance matrix update 
  
         x = x + K*(z-h);  // System vector update
+        (void)apply_post_correction_quaternion_normalization();
 
 
     }

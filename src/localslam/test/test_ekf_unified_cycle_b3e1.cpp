@@ -15,6 +15,7 @@ parameters make_par()
   par.Attitude_update = true;
   par.Visual_update = false;
   par.Prediction_model = "noise_driven";
+  par.Attitude_representation = "euler";
   par.Pred_dt_max = 0.05;
   par.Pred_meas_max_gap_s = 60.0;
   par.Max_freq_output = 50;

@@ -20,6 +20,12 @@ struct AttitudeHistorySample
   double roll{0.0};
   double pitch{0.0};
   double yaw{0.0};  // internal convention
+  /** Optional nav→body WXYZ (A7b quaternion historical init). */
+  double qw{1.0};
+  double qx{0.0};
+  double qy{0.0};
+  double qz{0.0};
+  bool has_quat{false};
 };
 
 struct AttitudeHistoryBufferConfig
@@ -49,11 +55,17 @@ public:
     samples_.clear();
   }
 
-  /** Insert sample; drops non-finite; replaces exact duplicate time_ns. */
+  /** Insert sample; drops non-finite RPY; replaces exact duplicate time_ns. */
   void push(const AttitudeHistorySample & s)
   {
     if (!std::isfinite(s.roll) || !std::isfinite(s.pitch) || !std::isfinite(s.yaw) ||
         s.time_ns <= 0)
+    {
+      return;
+    }
+    if (s.has_quat &&
+        (!std::isfinite(s.qw) || !std::isfinite(s.qx) || !std::isfinite(s.qy) ||
+         !std::isfinite(s.qz)))
     {
       return;
     }

@@ -31,10 +31,12 @@ set(SOURCE_FILES
   src/sensors_callbacks.cpp
   src/sensor_conversions.cpp
   src/odometry_conversions.cpp
+  src/odometry_conversions_quat.cpp
   src/ekf.cpp
   src/ekf_prediction.cpp
   ../common/Transforms/Euler_to_Ra2b.cpp
   ../common/Transforms/Ra2b_TO_Quat_a2b.cpp
+  ../common/Transforms/quaternion_math.cpp
   src/ekf_attitude_update.cpp
   ../common/Transforms/AngleWrap.cpp
   src/ekf_speed_update.cpp
@@ -47,6 +49,12 @@ set(SOURCE_FILES
   ../common/anms/anms.cpp
   ../common/Vision/vision.cpp
   src/ekf_Jacobians.cpp
+  src/ekf_quat_prediction.cpp
+  src/ekf_quat_attitude.cpp
+  src/ekf_quat_visual.cpp
+  src/ekf_quat_init.cpp
+  src/ekf_quat_ingress.cpp
+  src/ekf_quat_system_init.cpp
   src/ekf_visual_init_feats.cpp
   src/ekf_visual_match_feats.cpp
   src/ekf_visual_delete_feats.cpp
@@ -288,6 +296,77 @@ if(BUILD_TESTING)
     if(TARGET test_prediction_jacobian_a1)
       target_link_libraries(test_prediction_jacobian_a1 localslam_component)
       target_include_directories(test_prediction_jacobian_a1 PRIVATE src ../common)
+    endif()
+
+    # LSLAM-QUAT-A2: common quaternion mathematics (NAM-adapted, ROS-free).
+    ament_add_gtest(test_common_quaternion_math test/test_common_quaternion_math.cpp
+      ../common/Transforms/quaternion_math.cpp)
+    if(TARGET test_common_quaternion_math)
+      target_include_directories(test_common_quaternion_math PRIVATE src ../common)
+      target_link_libraries(test_common_quaternion_math ${BLAS_LIBRARIES} ${LAPACK_LIBRARIES})
+    endif()
+
+    # LSLAM-QUAT-A2: Attitude_representation config, readiness gate, state layout.
+    ament_add_gtest(test_attitude_representation_a2
+      test/test_attitude_representation_a2.cpp)
+    if(TARGET test_attitude_representation_a2)
+      target_include_directories(test_attitude_representation_a2 PRIVATE src ../common)
+    endif()
+
+    # LSLAM-QUAT-A2: Euler/quat frame compatibility + sensor D boundary.
+    ament_add_gtest(test_quat_frame_compat_a2 test/test_quat_frame_compat_a2.cpp
+      ../common/Transforms/quaternion_math.cpp
+      ../common/Transforms/Euler_to_Ra2b.cpp
+      ../common/Transforms/Ra2b_TO_Quat_a2b.cpp)
+    if(TARGET test_quat_frame_compat_a2)
+      target_include_directories(test_quat_frame_compat_a2 PRIVATE src ../common)
+      target_link_libraries(test_quat_frame_compat_a2 ${BLAS_LIBRARIES} ${LAPACK_LIBRARIES})
+    endif()
+
+    # LSLAM-QUAT-A3: nav→body quaternion prediction, F FD, equivalence, aug P.
+    ament_add_gtest(test_quat_prediction_a3 test/test_quat_prediction_a3.cpp)
+    if(TARGET test_quat_prediction_a3)
+      target_link_libraries(test_quat_prediction_a3 localslam_component)
+      target_include_directories(test_quat_prediction_a3 PRIVATE src ../common)
+    endif()
+
+    # LSLAM-QUAT-A4: attitude observation, H FD, normalize, aux hooks.
+    ament_add_gtest(test_quat_attitude_a4 test/test_quat_attitude_a4.cpp)
+    if(TARGET test_quat_attitude_a4)
+      target_link_libraries(test_quat_attitude_a4 localslam_component)
+      target_include_directories(test_quat_attitude_a4 PRIVATE src ../common)
+    endif()
+
+    # LSLAM-QUAT-A5: quaternion visual observation Jacobians + correction.
+    ament_add_gtest(test_quat_visual_a5 test/test_quat_visual_a5.cpp)
+    if(TARGET test_quat_visual_a5)
+      target_link_libraries(test_quat_visual_a5 localslam_component)
+      target_include_directories(test_quat_visual_a5 PRIVATE src ../common)
+    endif()
+
+    # LSLAM-QUAT-A6: quaternion feature initialization Jacobians + augmentation.
+    ament_add_gtest(test_quat_init_a6 test/test_quat_init_a6.cpp)
+    if(TARGET test_quat_init_a6)
+      target_link_libraries(test_quat_init_a6 localslam_component)
+      target_include_directories(test_quat_init_a6 PRIVATE src ../common)
+    endif()
+
+    ament_add_gtest(test_quat_system_init_a7a test/test_quat_system_init_a7a.cpp)
+    if(TARGET test_quat_system_init_a7a)
+      target_link_libraries(test_quat_system_init_a7a localslam_component)
+      target_include_directories(test_quat_system_init_a7a PRIVATE src ../common)
+    endif()
+
+    ament_add_gtest(test_quat_operational_a7b test/test_quat_operational_a7b.cpp)
+    if(TARGET test_quat_operational_a7b)
+      target_link_libraries(test_quat_operational_a7b localslam_component)
+      target_include_directories(test_quat_operational_a7b PRIVATE src ../common)
+    endif()
+
+    ament_add_gtest(test_quat_integration_a8 test/test_quat_integration_a8.cpp)
+    if(TARGET test_quat_integration_a8)
+      target_link_libraries(test_quat_integration_a8 localslam_component)
+      target_include_directories(test_quat_integration_a8 PRIVATE src ../common)
     endif()
 
     ament_add_gtest(test_ekf_measurement_time_b2 test/test_ekf_measurement_time_b2.cpp)

@@ -30,6 +30,7 @@ parameters make_par(double tau_r = 0.5, double tau_p = 1.0e12)
   parameters par{};
   par.Robot_state_size = 13;
   par.Prediction_model = "noise_driven";
+  par.Attitude_representation = "euler";
   par.Pred_dt_max = 1.0;
   par.Pred_meas_max_gap_s = 60.0;
   par.Mono_cam_frame_period = 0.0333;

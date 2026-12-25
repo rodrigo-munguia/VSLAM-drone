@@ -1,5 +1,6 @@
 #include "ekf.hpp"
 #include "ekf_Jacobians.hpp"
+#include "ekf_quat_visual.hpp"
 #include "../../common/Vision/vision.hpp"
 #include "../../common/Transforms/Euler_to_Ra2b.hpp"
 
@@ -88,7 +89,17 @@ int select_random_match(std::vector<FEAT> &FeatsDATA, std::vector<FEAT> &Anchors
 //--------------------------------------------------------------------------------
 // This function returns the Jacobian "Hi", measurement vector "zi", prediction vector "hi" and measurement noise matrix "Ri" for a single feat/anchor
 // Rodrigo M. 2022
+void FeatPrediction(arma::vec &x, std::vector<FEAT> &FeatsDATA, std::vector<FEAT> &AnchorsDATA, int type, int idx, CAM &camera_parameters, parameters &par, arma::mat &Rr2c,arma::vec::fixed<3> &t_c2r, arma::vec::fixed<2> &hi, arma::vec::fixed<2> &zi, arma::mat::fixed<2,2> &Ri, arma::mat &Hi, bool use_quaternion );
+
+// Preserve pre-A5 linkage for isolated FeatPrediction tests (Euler default).
 void FeatPrediction(arma::vec &x, std::vector<FEAT> &FeatsDATA, std::vector<FEAT> &AnchorsDATA, int type, int idx, CAM &camera_parameters, parameters &par, arma::mat &Rr2c,arma::vec::fixed<3> &t_c2r, arma::vec::fixed<2> &hi, arma::vec::fixed<2> &zi, arma::mat::fixed<2,2> &Ri, arma::mat &Hi )
+{
+  FeatPrediction(
+    x, FeatsDATA, AnchorsDATA, type, idx, camera_parameters, par, Rr2c, t_c2r,
+    hi, zi, Ri, Hi, false);
+}
+
+void FeatPrediction(arma::vec &x, std::vector<FEAT> &FeatsDATA, std::vector<FEAT> &AnchorsDATA, int type, int idx, CAM &camera_parameters, parameters &par, arma::mat &Rr2c,arma::vec::fixed<3> &t_c2r, arma::vec::fixed<2> &hi, arma::vec::fixed<2> &zi, arma::mat::fixed<2,2> &Ri, arma::mat &Hi, bool use_quaternion )
 {                        
             
             if(type == 0) // for features
@@ -99,7 +110,9 @@ void FeatPrediction(arma::vec &x, std::vector<FEAT> &FeatsDATA, std::vector<FEAT
                 arma::vec::fixed<3> pxyz = x.subvec(idx_i,idx_f);            
                 arma::mat::fixed<2,13> duv_dx;
                 arma::mat::fixed<2,3> duv_dy;              
-                Jac_e_uv_XYZ(pxyz,x,camera_parameters,Rr2c,t_c2r,duv_dx,duv_dy,par.Visual_update_attitude_update);            
+                Jac_visual_uv_XYZ(
+                  pxyz, x, camera_parameters, Rr2c, t_c2r, duv_dx, duv_dy,
+                  par.Visual_update_attitude_update, use_quaternion);
                 Hi.zeros(2,x_len); 
 
                 Hi(arma::span(0,1),arma::span(0,12)) = duv_dx;
@@ -123,7 +136,9 @@ void FeatPrediction(arma::vec &x, std::vector<FEAT> &FeatsDATA, std::vector<FEAT
                 arma::vec::fixed<3> pxyz = AnchorsDATA[idx].AnchorState;            
                 arma::mat::fixed<2,13> duv_dx;
                 arma::mat::fixed<2,3> duv_dy;              
-                Jac_e_uv_XYZ(pxyz,x,camera_parameters,Rr2c,t_c2r,duv_dx,duv_dy,par.Visual_update_attitude_update);            
+                Jac_visual_uv_XYZ(
+                  pxyz, x, camera_parameters, Rr2c, t_c2r, duv_dx, duv_dy,
+                  par.Visual_update_attitude_update, use_quaternion);
                 Hi.zeros(2,x_len);
 
                 Hi(arma::span(0,1),arma::span(0,12)) = duv_dx;
@@ -142,62 +157,41 @@ void FeatPrediction(arma::vec &x, std::vector<FEAT> &FeatsDATA, std::vector<FEAT
 //--------------------------------------------------------------------------------
 // This function returns the predicted visual measurement (hi) for the idx-feature/anchor
 // Rodrigo M. 2022
-arma::vec::fixed<2> FeatPrediction_only_hi(arma::vec &xi, std::vector<FEAT> &FeatsDATA,std::vector<FEAT> &AnchorsDATA,int type, int idx,CAM &camera_parameters, parameters &par, arma::mat &Rc2r,arma::vec::fixed<3> &t_c2r)
+arma::vec::fixed<2> FeatPrediction_only_hi(arma::vec &xi, std::vector<FEAT> &FeatsDATA,std::vector<FEAT> &AnchorsDATA,int type, int idx,CAM &camera_parameters, parameters &par, arma::mat &Rc2r,arma::vec::fixed<3> &t_c2r, bool use_quaternion)
 {   
     arma::vec::fixed<2> hi;
-    if(type == 0) // compute for feature
-    {
-            int idx_i = FeatsDATA[idx].idx_i_state;
-            int idx_f = FeatsDATA[idx].idx_f_state;            
-            double phi = xi(1);
-            double theta = xi(2);
-            double psi = xi(3);
-            double Ra2b[9];
-            Euler_to_Ra2b_colum_major(phi, theta, psi, Ra2b);
-            arma::mat Rn2r(Ra2b,3,3); //  navigation to robot rotation matrix         
-            arma::mat::fixed<3,3> Rr2n = Rn2r.t();                    
-            arma::mat::fixed<3,3> Rc2n = Rr2n*Rc2r;
-            arma::mat::fixed<3,3> Rn2c = Rc2n.t();
-            arma::vec::fixed<3> Tn2c = xi.subvec(7,9) + Rr2n*t_c2r;  // Tn2c = r^N + Rr2n*Tc2r
-            arma::vec::fixed<3> pxyz = xi.subvec(idx_i,idx_f);            
-            arma::vec::fixed<3> pc = Rn2c*(pxyz - Tn2c); // feature point expressed in the camera frame            
-            arma::mat::fixed<2,3> duv_dPc;
-            cv::Point2d uvd = Projection_model(pc,1,false,camera_parameters,duv_dPc );
-            hi(0) = uvd.x;
-            hi(1) = uvd.y;
-            //cout << uvd << endl;
-
+    arma::mat::fixed<3, 3> Rn2r;
+    if (use_quaternion) {
+      if (!localslam::rn2r_from_quaternion_state(xi, Rn2r)) {
+        hi.fill(-1.0);
+        return hi;
+      }
+    } else {
+      double Ra2b[9];
+      Euler_to_Ra2b_colum_major(xi(1), xi(2), xi(3), Ra2b);
+      Rn2r = arma::mat::fixed<3, 3>(Ra2b);
     }
-    else if(type == 1) // compute for anchor
-    {       
-            double phi = xi(1);
-            double theta = xi(2);
-            double psi = xi(3);
-            double Ra2b[9];
-            Euler_to_Ra2b_colum_major(phi, theta, psi, Ra2b);
-            arma::mat Rn2r(Ra2b,3,3); //  navigation to robot rotation matrix         
-            arma::mat::fixed<3,3> Rr2n = Rn2r.t();                 
-            arma::mat::fixed<3,3> Rc2n = Rr2n*Rc2r;
-            arma::mat::fixed<3,3> Rn2c = Rc2n.t();            
-            arma::vec::fixed<3> Tn2c = xi.subvec(7,9) + Rr2n*t_c2r;  // Tn2c = r^N + Rr2n*Tc2r
-            arma::vec::fixed<3> pxyz = AnchorsDATA[idx].AnchorState;     
-            arma::vec::fixed<3> pc = Rn2c*(pxyz - Tn2c); // feature point expressed in the camera frame
-            arma::mat::fixed<2,3> duv_dPc;
-            cv::Point2d uvd = Projection_model(pc,1,false,camera_parameters,duv_dPc );
-            hi(0) = uvd.x;
-            hi(1) = uvd.y;
-            //cout << uvd << endl;
-    }
-
+    arma::mat::fixed<3,3> Rr2n = Rn2r.t();
+    arma::mat::fixed<3,3> Rc2n = Rr2n*Rc2r;
+    arma::mat::fixed<3,3> Rn2c = Rc2n.t();
+    arma::vec::fixed<3> Tn2c = xi.subvec(7,9) + Rr2n*t_c2r;
+    arma::vec::fixed<3> pxyz =
+      (type == 0) ? arma::vec::fixed<3>(xi.subvec(FeatsDATA[idx].idx_i_state, FeatsDATA[idx].idx_f_state))
+                  : AnchorsDATA[idx].AnchorState;
+    arma::vec::fixed<3> pc = Rn2c*(pxyz - Tn2c);
+    arma::mat::fixed<2,3> duv_dPc;
+    cv::Point2d uvd = Projection_model(pc,1,false,camera_parameters,duv_dPc );
+    hi(0) = uvd.x;
+    hi(1) = uvd.y;
+    (void)par;
     return hi;
-
 }
 
 //--------------------------------------------------------------------------------
 // This function returns the index of features and anchors (z_th_f and z_th_f) whose innovation is below a treshold
 // Also returns the mumber of matches (num_IC_matches) and a number for hypothesis support (num_IC_matches)
 // Rodrigo M. 2022
-void Find_matches_below_a_treshold(arma::vec &xi,std::vector<FEAT> &FeatsDATA, std::vector<FEAT> &AnchorsDATA, CAM &camera_parameters, parameters &par,arma::mat &Rc2r,arma::vec::fixed<3> &t_c2r,int &hypothesis_support, std::vector<int> &z_th_f,std::vector<int> &z_th_a, int &num_IC_matches, double &threshold_f,double &threshold_a  )
+void Find_matches_below_a_treshold(arma::vec &xi,std::vector<FEAT> &FeatsDATA, std::vector<FEAT> &AnchorsDATA, CAM &camera_parameters, parameters &par,arma::mat &Rc2r,arma::vec::fixed<3> &t_c2r,int &hypothesis_support, std::vector<int> &z_th_f,std::vector<int> &z_th_a, int &num_IC_matches, double &threshold_f,double &threshold_a, bool use_quaternion)
 {
     hypothesis_support = 0;
     num_IC_matches = 0;
@@ -210,7 +204,7 @@ void Find_matches_below_a_treshold(arma::vec &xi,std::vector<FEAT> &FeatsDATA, s
             num_IC_matches++; // count number of matches for his frame
 
             arma::vec::fixed<2> hi;
-            hi = FeatPrediction_only_hi(xi, FeatsDATA,AnchorsDATA,0, i,camera_parameters, par,Rc2r,t_c2r);           
+            hi = FeatPrediction_only_hi(xi, FeatsDATA,AnchorsDATA,0, i,camera_parameters, par,Rc2r,t_c2r, use_quaternion);           
                       
             
             arma::vec::fixed<2> zi;
@@ -240,7 +234,7 @@ void Find_matches_below_a_treshold(arma::vec &xi,std::vector<FEAT> &FeatsDATA, s
             num_IC_matches++; // count number of matches for his frame
 
             arma::vec::fixed<2> hi;
-            hi = FeatPrediction_only_hi(xi, FeatsDATA,AnchorsDATA,1, i,camera_parameters, par,Rc2r,t_c2r);
+            hi = FeatPrediction_only_hi(xi, FeatsDATA,AnchorsDATA,1, i,camera_parameters, par,Rc2r,t_c2r, use_quaternion);
             
             
              arma::vec::fixed<2> zi;
@@ -293,7 +287,8 @@ void EKF::Visual_update_One_Point_ransac_hypotheses_e(std::vector<int> &z_li_f,s
        arma::vec::fixed<2> zi;
        arma::mat::fixed<2,2> Ri;
        arma::mat Hi;
-       FeatPrediction(x,FeatsDATA,AnchorsDATA,type, rnd_idx, cam_parameters, PAR,Rr2c,t_c2r, hi, zi,Ri,Hi );
+       const bool use_q = quaternion_corrections_active();
+       FeatPrediction(x,FeatsDATA,AnchorsDATA,type, rnd_idx, cam_parameters, PAR,Rr2c,t_c2r, hi, zi,Ri,Hi, use_q );
         
        arma::mat H_P = Hi*P;
        arma::mat Si = H_P*Hi.t() + Ri; // Innovation matrix        
@@ -307,7 +302,7 @@ void EKF::Visual_update_One_Point_ransac_hypotheses_e(std::vector<int> &z_li_f,s
        int num_IC_matches; 
        
        
-      Find_matches_below_a_treshold(xi,FeatsDATA,AnchorsDATA,cam_parameters,PAR,Rc2r,t_c2r,hypothesis_support, z_th_f,z_th_a, num_IC_matches ,threshold_f,threshold_a  );
+      Find_matches_below_a_treshold(xi,FeatsDATA,AnchorsDATA,cam_parameters,PAR,Rc2r,t_c2r,hypothesis_support, z_th_f,z_th_a, num_IC_matches ,threshold_f,threshold_a, use_q);
 
      // cout << "num_IC_matches: " << num_IC_matches << " hypothesis_support: " << hypothesis_support << endl;
 
@@ -358,7 +353,9 @@ void EKF::Visual_update_One_Point_ransac_e(std::vector<int> &z_lx_f,std::vector<
         arma::vec::fixed<3> pxyz = x.subvec(idx_i,idx_f);                
         arma::mat::fixed<2,13> duv_dx;
         arma::mat::fixed<2,3> duv_dy;
-        Jac_e_uv_XYZ(pxyz,x,cam_parameters,Rr2c,t_c2r,duv_dx,duv_dy,PAR.Visual_update_attitude_update);
+        Jac_visual_uv_XYZ(
+          pxyz, x, cam_parameters, Rr2c, t_c2r, duv_dx, duv_dy,
+          PAR.Visual_update_attitude_update, quaternion_corrections_active());
         arma::mat hi;
         hi.zeros(2,x_len);
         hi(arma::span(0,1),arma::span(0,12)) = duv_dx;
@@ -387,7 +384,9 @@ void EKF::Visual_update_One_Point_ransac_e(std::vector<int> &z_lx_f,std::vector<
         arma::vec::fixed<3> pxyz = AnchorsDATA[i_anchor].AnchorState;
         arma::mat::fixed<2,13> duv_dx;
         arma::mat::fixed<2,3> duv_dy;            
-        Jac_e_uv_XYZ(pxyz,x,cam_parameters,Rr2c,t_c2r,duv_dx,duv_dy,PAR.Visual_update_attitude_update); // to implement efficient jca
+        Jac_visual_uv_XYZ(
+          pxyz, x, cam_parameters, Rr2c, t_c2r, duv_dx, duv_dy,
+          PAR.Visual_update_attitude_update, quaternion_corrections_active());
         arma::mat hi;
         hi.zeros(2,x_len);
         hi(arma::span(0,1),arma::span(0,12)) = duv_dx; 
@@ -423,6 +422,7 @@ void EKF::Visual_update_One_Point_ransac_e(std::vector<int> &z_lx_f,std::vector<
         P = P - K*H_P;  // System Covariance matrix update 
  
         x = x + K*(z-h);  // System vector update
+        (void)apply_post_correction_quaternion_normalization();
 
     }
 
@@ -456,7 +456,7 @@ arma::mat::fixed<3,3> Rc2r = Rr2c.t();
               arma::vec::fixed<2> zi;
               arma::mat::fixed<2,2> Ri;
               arma::mat Hi;
-              FeatPrediction(x,FeatsDATA,AnchorsDATA,0, i, cam_parameters, PAR,Rr2c,t_c2r, hi, zi,Ri,Hi );
+              FeatPrediction(x,FeatsDATA,AnchorsDATA,0, i, cam_parameters, PAR,Rr2c,t_c2r, hi, zi,Ri,Hi, quaternion_corrections_active());
               arma::mat H_P = Hi*P;
               arma::mat Si = H_P*Hi.t() + Ri; // Innovation matrix
               arma::vec::fixed<2> v = zi-hi;  
@@ -487,7 +487,7 @@ arma::mat::fixed<3,3> Rc2r = Rr2c.t();
               arma::vec::fixed<2> zi;
               arma::mat::fixed<2,2> Ri;
               arma::mat Hi;
-              FeatPrediction(x,FeatsDATA,AnchorsDATA,1, i, cam_parameters, PAR,Rr2c,t_c2r, hi, zi,Ri,Hi );
+              FeatPrediction(x,FeatsDATA,AnchorsDATA,1, i, cam_parameters, PAR,Rr2c,t_c2r, hi, zi,Ri,Hi, quaternion_corrections_active());
               arma::mat H_P = Hi*P;
               arma::mat Si = H_P*Hi.t() + Ri; // Innovation matrix
               arma::vec::fixed<2> v = zi-hi;  

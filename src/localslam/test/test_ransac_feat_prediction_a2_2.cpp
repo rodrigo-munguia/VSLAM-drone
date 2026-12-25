@@ -32,6 +32,7 @@ constexpr double kDeg = M_PI / 180.0;
 parameters make_par()
 {
   parameters par{};
+  par.Attitude_representation = "euler";
   par.Visual_update_attitude_update = false;
   par.Sigma_cam_uv = 10.0;
   par.Sigma_cam_uv_anchors = 10.0;

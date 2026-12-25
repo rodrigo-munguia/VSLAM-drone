@@ -1,0 +1,14 @@
+metric,value,unit,notes
+horiz_fd_cases,3,count,identity+rpy+bank
+horiz_fd_max_abs_err,5.55047e-08,1,tol 5e-4
+delay_fd_max_abs_err,5.2137e-08,1,tol 5e-4
+euler_quat_horiz_equiv,pass,bool,landmark mean
+euler_quat_delay_equiv,pass,bool,ray-depth mean
+physical_Ge_via_Gq,pass,bool,Ge≈Gq dq/de
+aug_dense_ref_err,0,1,exact match
+radial_null_Pqm,pass,bool,prior null preserved
+a6_gtest_passed,9,count,test_quat_init_a6
+localslam_ctest_passed,44,count,100% suite
+kQuaternionEstimationReady,false,bool,gate closed
+nam_vmt_globalslam_changed,0,count,untouched
+HEAD,31b3721,git,Euler baseline; A2–A6 uncommitted

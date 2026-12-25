@@ -130,6 +130,7 @@ source install/setup.bash
 | Range | `tfa300l` (`/laser_range`) |
 | Auto-start plan | **off** — start from EKF-Operator |
 | LocalSLAM timing | Timestamp-driven regular EKF cycle, **33 Hz** max (`Pred_dt_max` 0.05 s) |
+| LocalSLAM attitude | **Quaternion** default (`Attitude_representation`); Euler remains selectable |
 
 Equivalent explicit form:
 

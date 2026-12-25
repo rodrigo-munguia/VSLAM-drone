@@ -20,6 +20,7 @@ parameters make_par()
   parameters par{};
   par.Robot_state_size = 13;
   par.Prediction_model = "noise_driven";
+  par.Attitude_representation = "euler";
   par.Pred_dt_max = 0.02;
   par.Pred_meas_max_gap_s = 60.0;
   par.Mono_cam_frame_period = 0.0333;

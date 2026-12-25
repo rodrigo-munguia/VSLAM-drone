@@ -1,0 +1,42 @@
+site_id,file,symbol_or_path,classification,notes
+CS001,attitude_representation.hpp,kQuaternionEstimationReady,correctly_representation_dispatched,Gate true after A7b mandatory checks
+CS002,attitude_representation.hpp,validate_attitude_representation_configuration,correctly_representation_dispatched,Rejects unknown; no silent Euler fallback for quaternion
+CS003,attitude_representation.hpp,AttitudeRepresentationSession,correctly_representation_dispatched,Session lock; no runtime switch
+CS004,ekf.cpp,system_init,correctly_representation_dispatched,Dispatches system_init_quat_mode0 vs init_euler_system_statet
+CS005,ekf.cpp,system_init_c1_orientation,correctly_representation_dispatched,Dispatches system_init_quat_c1 vs Euler C1
+CS006,ekf.cpp,system_init_quat_mode0,representation_independent_policy,Mode0 policies; quat storage + P_qq
+CS007,ekf.cpp,system_init_quat_c1,representation_independent_policy,Mode1/2 policies; omega=0; v_body=R(q)v_nav
+CS008,ekf.cpp,propagate_physical_interval,correctly_representation_dispatched,prediction_quat_nav_to_body_noise_driven vs prediction_euler_noise_driven
+CS009,ekf.cpp,ekf_step attitude branch,correctly_representation_dispatched,from_quat when has_quat; else Attitude_quat_nav_to_body_Update / Euler
+CS010,ekf.cpp,get_lslam_data Rn2r,correctly_representation_dispatched,rn2r_from_quaternion_state vs Euler_to_Ra2b
+CS011,ekf.cpp,camera pose / keyframe helpers,correctly_representation_dispatched,use_q Rn2r snapshot
+CS012,ekf_attitude_update.cpp,Attitude_quat_nav_to_body_Update*,correctly_representation_dispatched,A4 + A7a from_quat; post-normalize
+CS013,ekf_attitude_update.cpp,Attitude_euler_Update,euler_only_by_design,Unchanged Euler path
+CS014,ekf_attitude_update.cpp,Attitude_quat_Update,inactive_legacy,Quarantined; not dispatched
+CS015,ekf_prediction.cpp / ekf_quat_prediction,prediction_quat_nav_to_body_noise_driven,correctly_representation_dispatched,A3 predictor; Jn in F
+CS016,ekf_prediction.cpp,prediction_euler_noise_driven,euler_only_by_design,Unchanged
+CS017,ekf_altitude_update.cpp,Altitude_update,correctly_representation_dispatched,Shared normalize when quat session
+CS018,ekf_position_xy_update.cpp,Position_xy_update,correctly_representation_dispatched,Shared normalize when quat session
+CS019,ekf_speed_update.cpp,Speed_Update_nav_euler,correctly_representation_dispatched,Shared normalize when quat session
+CS020,ekf_rangetobase_update.cpp,Rangetobase_update,correctly_representation_dispatched,Shared normalize when quat session
+CS021,ekf_visual_match_feats.cpp,FeatPrediction / match,correctly_representation_dispatched,quaternion_corrections_active flag
+CS022,ekf_visual_update_WO_validation.cpp,feats/anchors WO val,correctly_representation_dispatched,Jac_q + normalize
+CS023,ekf_visual_update_With_validation.cpp,1-Point RANSAC,correctly_representation_dispatched,Hypothesis + Jac_q + normalize
+CS024,ekf_visual_init_feats.cpp,horizontal/delayed init,correctly_representation_dispatched,A6 Jac_q_init + augment
+CS025,ekf_Jacobians.cpp,visual Jac dispatch,correctly_representation_dispatched,Euler vs quat columns
+CS026,localslam_component.cpp,config validate + log,correctly_representation_dispatched,Startup representation lock
+CS027,localslam_component.cpp,hist Mode1 quat,correctly_representation_dispatched,estimate_historical_attitude_quat + system_init_quat_c1
+CS028,localslam_component.cpp,attitude hist buffer,correctly_representation_dispatched,has_quat sample retention
+CS029,localslam_component.cpp,pub_odometry,correctly_representation_dispatched,convert_quat vs convert_euler
+CS030,localslam_component.cpp,pub_robot_state,correctly_representation_dispatched,n2r quat from state; robot_state layout representation-dependent
+CS031,sensors_callbacks.cpp,IMU ATT fill,correctly_representation_dispatched,Fills has_quat WXYZ via A7a ingress
+CS032,odometry_conversions_quat.cpp,convert_quat_state_to_public_odometry,correctly_representation_dispatched,R_pub=D R(q)^T D; P_theta via J_theta_q
+CS033,odometry_conversions.cpp,convert_euler_state_to_public_odometry,euler_only_by_design,Unchanged
+CS034,parameters.hpp,Attitude_representation default,representation_independent,Default euler
+CS035,ekf.cpp,init_quat_system_state,inactive_legacy,Quarantined legacy
+CS036,ekf.cpp,prediction_quat_noise_driven (legacy),inactive_legacy,Not production A3 path
+CS037,cam extrinsics Euler_to_Ra2b,Euler_to_Ra2b camera axes,representation_independent,Camera mount Euler; not robot attitude state
+CS038,Plot2 / GlobalSLAM consumers,consume n2r / odom msgs,representation_independent,Contracts via published Rn2r and odometry; source trees untouched
+CS039,dynamic_diag.hpp,snapshot_state x(1:3) as phi/theta/psi,euler_only_by_design,Opt-in diagnostic CSV; mislabels quat components if enabled under quaternion — not on estimation path
+CS040,ekf.cpp,odometry_vw / differential_robot predict,euler_only_by_design,Non-UAV process models; UAV production uses noise_driven with quat dispatch
+CS041,ekf.cpp,unmigrated wall-clock idle predict,euler_only_by_design,Legacy idle path; timestamp-driven UAV path uses propagate_physical_interval

@@ -53,6 +53,7 @@ bool EKF::Position_xy_update(const POS_XY & z_xy)
 
   P = P - K * H_P;
   x = x + K * (z - h);
+  (void)apply_post_correction_quaternion_normalization();
   return true;
 }
 

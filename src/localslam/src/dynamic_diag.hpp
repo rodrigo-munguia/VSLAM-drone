@@ -17,6 +17,10 @@
 
 #include <armadillo>
 
+#include "../../common/Transforms/quaternion_math.hpp"
+#include "ekf_quat_attitude.hpp"
+#include "ekf_quat_ingress.hpp"
+
 namespace localslam {
 namespace dynamic_diag {
 
@@ -103,14 +107,12 @@ inline std::atomic<uint64_t> & seq()
 }
 
 inline void snapshot_state(
-  Row & r, const arma::vec & x, const arma::mat & P)
+  Row & r, const arma::vec & x, const arma::mat & P,
+  bool quaternion_attitude = false)
 {
   if (x.n_elem < 13 || P.n_rows < 13) {
     return;
   }
-  r.phi = x(1);
-  r.theta = x(2);
-  r.psi = x(3);
   r.wx = x(4);
   r.wy = x(5);
   r.wz = x(6);
@@ -120,12 +122,43 @@ inline void snapshot_state(
   r.vx = x(10);
   r.vy = x(11);
   r.vz = x(12);
-  r.Ppp = P(1, 1);
-  r.Ptt = P(2, 2);
-  r.Pss = P(3, 3);
   r.Pxx = P(7, 7);
   r.Pyy = P(8, 8);
   r.Pzz = P(9, 9);
+  if (quaternion_attitude) {
+    // Output-boundary Euler + local angular covariance; internal x unchanged.
+    const arma::vec::fixed<4> q({x(0), x(1), x(2), x(3)});
+    double roll = 0.0, pitch = 0.0, yaw = 0.0;
+    if (!euler_from_nav_to_body_quaternion(q, roll, pitch, yaw)) {
+      return;
+    }
+    r.phi = roll;
+    r.theta = pitch;
+    r.psi = yaw;
+    arma::vec::fixed<4> qn;
+    arma::mat::fixed<4, 4> Jn;
+    if (!common::quat_normalize(q, qn) ||
+        !common::quat_normalize_jacobian(q, Jn))
+    {
+      r.Ppp = r.Ptt = r.Pss = 0.0;
+      return;
+    }
+    const arma::mat::fixed<3, 4> Jth =
+      2.0 * attitude_vector_selector() *
+      common::quat_right_multiply_matrix(common::quat_conjugate(qn)) * Jn;
+    const arma::mat::fixed<3, 3> Pa =
+      Jth * P.submat(0, 0, 3, 3) * Jth.t();
+    r.Ppp = Pa(0, 0);
+    r.Ptt = Pa(1, 1);
+    r.Pss = Pa(2, 2);
+  } else {
+    r.phi = x(1);
+    r.theta = x(2);
+    r.psi = x(3);
+    r.Ppp = P(1, 1);
+    r.Ptt = P(2, 2);
+    r.Pss = P(3, 3);
+  }
 }
 
 inline void fill_deltas(Row & after, const Row & before)

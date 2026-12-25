@@ -1,5 +1,6 @@
 #include "ekf.hpp"
 #include "ekf_Jacobians.hpp"
+#include "ekf_quat_prediction.hpp"
 #include "../../common/Transforms/Euler_to_Ra2b.hpp"
 
 typedef std::vector<double> vec_t;
@@ -301,9 +302,60 @@ void EKF::prediction_euler_noise_driven(double delta_t)
 % x(10:12)= [v_x v_y v_z]  -> Velocity in navigation coordinate frame.*/
 
 //---------------------------------------------------------------------------------
-// NEEDS TIMING UPDATE: quaternion process model is not used by the UAV
-// timestamp-driven cycle (euler noise_driven is production). Keep; migrate
-// later if this model is reused.
+//---------------------------------------------------------------------------------
+// LSLAM-QUAT-A3: verified nav→body quaternion noise-driven prediction.
+// Not wired into propagate_physical_interval (kQuaternionEstimationReady=false).
+// Reuses A2 common::quaternion_math; prior-state F (A1); U=(σΔt)² via Jfu (A3a).
+// J_n folded into F — do not cov-normalize again after this predict.
+bool EKF::prediction_quat_nav_to_body_noise_driven(double delta_t)
+{
+  const double sigma_w = PAR.Sigma_w;
+  const double sigma_a = PAR.Sigma_a;
+  const double Tau_r = PAR.Tau_r;
+  const double Tau_p = PAR.Tau_p;
+
+  arma::vec::fixed<13> x_prior = x.subvec(0, 12);
+  arma::vec x_next;
+  if (!localslam::quat_nav_to_body_nominal_transition(
+        arma::conv_to<arma::vec>::from(x_prior), delta_t, Tau_r, Tau_p, x_next)) {
+    return false;
+  }
+
+  arma::mat::fixed<13, 13> Jfx;
+  arma::mat::fixed<13, 6> Jfu;
+  arma::vec x_prior_v = arma::conv_to<arma::vec>::from(x_prior);
+  if (!localslam::Jac_quat_nav_to_body_noise_driven_model(
+        x_prior_v, delta_t, Tau_r, Tau_p, Jfx, Jfu)) {
+    return false;
+  }
+
+  x.subvec(0, 12) = x_next.subvec(0, 12);
+
+  arma::mat U;
+  U.zeros(6, 6);
+  U(arma::span(0, 2), arma::span(0, 2)) = arma::eye(3, 3) * std::pow(sigma_w * delta_t, 2);
+  U(arma::span(3, 5), arma::span(3, 5)) = arma::eye(3, 3) * std::pow(sigma_a * delta_t, 2);
+
+  const int x_len = static_cast<int>(x.size());
+  if (x_len > PAR.Robot_state_size) {
+    P(arma::span(0, 12), arma::span(13, x_len - 1)) =
+      Jfx * P(arma::span(0, 12), arma::span(13, x_len - 1));
+    P(arma::span(13, x_len - 1), arma::span(0, 12)) =
+      P(arma::span(0, 12), arma::span(13, x_len - 1)).t();
+    P(arma::span(0, 12), arma::span(0, 12)) =
+      Jfx * P(arma::span(0, 12), arma::span(0, 12)) * Jfx.t() + Jfu * U * Jfu.t();
+  } else {
+    P(arma::span(0, 12), arma::span(0, 12)) =
+      Jfx * P(arma::span(0, 12), arma::span(0, 12)) * Jfx.t() + Jfu * U * Jfu.t();
+  }
+  return true;
+}
+
+// LEGACY QUARANTINE (LSLAM-QUAT-A1/A2): inactive quaternion process model.
+// Not used by the UAV timestamp-driven cycle. Defects: nav-style p+=vΔt (not
+// body R(q)v), Jac evaluated after propagate. Attitude_representation=quaternion
+// must NOT dispatch here; use prediction_quat_nav_to_body_noise_driven instead.
+// Kept in tree; do not delete in this slice.
 void EKF::prediction_quat_noise_driven(double delta_t)
 {
    

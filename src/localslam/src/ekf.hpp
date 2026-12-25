@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <string>
 #include "parameters.hpp"
+#include "attitude_representation.hpp"
 #include "localslam_types.hpp"
 #include "ekf_types.hpp"
 #include <opencv2/opencv.hpp>
@@ -72,18 +73,56 @@ class EKF
 
         bool initialized; 
         parameters PAR;
-        /** Needs timing-architecture update (unused in UAV production). */
+        /** Locked at first successful system_init*; representation cannot change mid-session. */
+        localslam::AttitudeRepresentationSession attitude_session_;
+        /**
+         * LEGACY QUARANTINE (LSLAM-QUAT-A1/A2): inactive quaternion process model.
+         * Wrong velocity frame (nav-style p+=vΔt), Jac-after-propagate. Do not dispatch
+         * from Attitude_representation=quaternion. Future quaternion mode uses
+         * prediction_quat_nav_to_body_noise_driven (LSLAM-QUAT-A3), not this function.
+         */
         void prediction_quat_noise_driven(double delta_t);
+        /**
+         * LSLAM-QUAT-A3 verified nav→body quaternion predictor (direct-state).
+         * Not dispatched from propagate_physical_interval while
+         * kQuaternionEstimationReady is false. For tests / future integration only.
+         * Returns false if the prior quaternion is invalid.
+         */
+        bool prediction_quat_nav_to_body_noise_driven(double delta_t);
         /** Needs timing-architecture update (not on timestamp-driven cycle). */
         void prediction_euler_differential_robot(ODOD &odod);
         /** Needs timing-architecture update (not on timestamp-driven cycle). */
         void prediction_euler_odometry_vw_robot(ODOV &odov);
         void prediction_euler_noise_driven(double delta_t);
         void prediction_compute_CL_cov(double delta_t);
+        /**
+         * LEGACY QUARANTINE: unused quaternion state init. Not wired to production
+         * Attitude_representation. Do not revive without verified DCM↔quat fixtures.
+         */
         void init_quat_system_state(DATA &dat);
         void init_euler_system_statet(DATA &dat);
+        /**
+         * LEGACY QUARANTINE: inactive 4-vector attitude update (no hemisphere
+         * innovation; defective R). Do not dispatch from quaternion mode.
+         */
         void Attitude_quat_Update(ATT &att);
+        /**
+         * LSLAM-QUAT-A4: nav→body relative 3-obs attitude update + post-correction
+         * normalize. Not wired to production dispatch (gate closed). Returns false
+         * on invalid measurement / numerical failure without mutating state.
+         */
+        bool Attitude_quat_nav_to_body_Update(ATT &att);
+        /**
+         * LSLAM-QUAT-A7a: A4 attitude update from an already converted nav→body
+         * quaternion (quat-native ingress). Preserves A4 observation / Jac / R.
+         * Not wired to production dispatch.
+         */
+        bool Attitude_quat_nav_to_body_Update_from_quat(
+          const arma::vec::fixed<4> & q_meas_n2b);
         void Attitude_euler_Update(ATT &att);
+        /** Apply shared quat normalize to (x,P) if quaternion corrections active. */
+        bool apply_post_correction_quaternion_normalization();
+        bool quaternion_corrections_active() const;
         void Speed_Update2(SPD &spd);
         void Speed_Update_nav_euler(SPD &spd);
         /** Returns true if altitude home was newly latched on this call. */
@@ -153,6 +192,23 @@ class EKF
          */
         void system_init_c1_orientation(
           DATA & dat, double phi0, double theta0, double psi0,
+          double east_mps = 0.0, double north_mps = 0.0);
+        /**
+         * LSLAM-QUAT-A7a Mode 0 (legacy instant) quaternion init.
+         * Same policies as init_euler_system_statet: Robot_init_* attitude /
+         * position, yaw_at_home from dat.att.yaw, ω=v=0. Does not revive
+         * legacy init_quat_system_state. Test / A7b-only; gate closed.
+         * Returns false without mutating if quaternion / cov construction fails.
+         */
+        bool system_init_quat_mode0(DATA & dat);
+        /**
+         * LSLAM-QUAT-A7a Mode 1/2 C1 quaternion init from absolute attitude and
+         * navigation-frame horizontal velocity (ENU-like east/north).
+         * yaw_at_home=0, C1 absolute measurements. ω seeded 0 (LS policy).
+         * v_body = R(q) * v_nav. Mode 2 XY aiding remains caller-driven.
+         */
+        bool system_init_quat_c1(
+          DATA & dat, const arma::vec::fixed<4> & q_n2b,
           double east_mps = 0.0, double north_mps = 0.0);
         void ekf_step(DATA &dat);       
         bool get_ekf_initialized_state();
@@ -372,6 +428,50 @@ class EKF
         void test_assign_full_state(const arma::vec & x_full, const arma::mat & P_full);
         void test_copy_full_state(arma::vec & x_full, arma::mat & P_full) const;
         void test_invoke_noise_driven_prediction(double delta_t);
+        /** LSLAM-QUAT-A3 test hook — does not enable operational quaternion mode. */
+        bool test_invoke_quat_nav_to_body_prediction(double delta_t);
+        /**
+         * LSLAM-QUAT-A4 test: lock session as Quaternion for correction/normalize
+         * hooks without opening kQuaternionEstimationReady / production dispatch.
+         */
+        void test_enable_quaternion_correction_hooks();
+        bool test_invoke_quat_nav_to_body_attitude_update(ATT & att);
+        bool test_invoke_quat_nav_to_body_attitude_update_from_quat(
+          const arma::vec::fixed<4> & q_meas_n2b);
+        bool test_system_init_quat_mode0(DATA & dat);
+        bool test_system_init_quat_c1(
+          DATA & dat, const arma::vec::fixed<4> & q_n2b,
+          double east_mps = 0.0, double north_mps = 0.0);
+        /** LSLAM-QUAT-A4 test hook for aux normalize (Altitude_update is private). */
+        bool test_invoke_altitude_update(ALT & alt);
+        /** LSLAM-QUAT-A7b: expose session lock status for production dispatch tests. */
+        bool test_quaternion_corrections_active() const;
+        void test_invoke_speed_update_nav_euler(SPD & spd);
+        void test_invoke_rangetobase_update(RANGETOBASE & rangetobase);
+        /**
+         * LSLAM-QUAT-A5 test: seed one matched XYZ feature at landmark state indices
+         * [13,15] (requires x.n_elem >= 16) with predicted/matched image points.
+         */
+        void test_seed_matched_xyz_feature(
+          const arma::vec::fixed<3> & landmark_xyz,
+          const cv::Point2f & predicted_uv,
+          const cv::Point2f & matched_uv);
+        void test_clear_visual_features();
+        void test_invoke_visual_feats_wo_val();
+        /** LSLAM-QUAT-A7b: exercise 1-Point RANSAC visual path under quat session. */
+        void test_invoke_visual_with_val();
+        void test_set_visual_attitude_update(bool enabled);
+        void test_set_camera_extrinsics(
+          const arma::mat::fixed<3, 3> & Rr2c_in,
+          const arma::vec::fixed<3> & t_c2r_in,
+          const CAM & cam_in);
+        /**
+         * LSLAM-QUAT-A6 test: augment one XYZ landmark via production horizontal
+         * init Jacobians + covariance blocks (no image feature detection).
+         * Returns false if geometry/Jac invalid; leaves state unchanged on failure.
+         */
+        bool test_augment_horizontal_landmark(
+          const cv::Point2d & uvd, double range_eff, double sig_depth);
         /** Test helper: latch a keyframe snapshot as if SelectKeyFrames ran. */
         void test_arm_pending_keyframe(const KEYFRAME & kf);
 

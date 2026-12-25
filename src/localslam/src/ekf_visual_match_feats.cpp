@@ -2,6 +2,7 @@
 #include "visual_profile.hpp"
 #include "../../common/Vision/vision.hpp"
 #include "../../common/Transforms/Euler_to_Ra2b.hpp"
+#include "ekf_quat_visual.hpp"
 #include "ekf_Jacobians.hpp"
 #include <chrono>
 
@@ -65,12 +66,16 @@ int EKF::Visual_match_feats_by_descriptors_e(FRAME *frame)
          
          arma::mat::fixed<3,3> Rc2r = Rr2c.t();
 
-         double phi = x(1);
-         double theta = x(2);
-         double psi = x(3);
-         double Ra2b[9];
-         Euler_to_Ra2b_colum_major(phi, theta, psi, Ra2b);
-         arma::mat Rn2r(Ra2b,3,3); //  navigation to robot rotation matrix         
+         arma::mat::fixed<3, 3> Rn2r;
+         if (quaternion_corrections_active()) {
+           if (!localslam::rn2r_from_quaternion_state(x, Rn2r)) {
+             return 0;
+           }
+         } else {
+           double Ra2b[9];
+           Euler_to_Ra2b_colum_major(x(1), x(2), x(3), Ra2b);
+           Rn2r = arma::mat::fixed<3, 3>(Ra2b);
+         }
          arma::mat::fixed<3,3> Rr2n = Rn2r.t();
          arma::mat::fixed<3,3> Rc2n = Rr2n*Rc2r;
          arma::mat::fixed<3,3> Rn2c = Rc2n.t();

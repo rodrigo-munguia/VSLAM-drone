@@ -70,5 +70,6 @@ void EKF::Rangetobase_update(RANGETOBASE &rangetobase)
         x = x + K*(z-h);  // System vector update
 
         P = P - K*H_P;  // System Covariance matrix
+        (void)apply_post_correction_quaternion_normalization();
     }
 }

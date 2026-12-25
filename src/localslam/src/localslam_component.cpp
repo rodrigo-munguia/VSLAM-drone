@@ -52,6 +52,7 @@
 #include <tf2/LinearMath/Quaternion.h>
 #include "../../common/Transforms/Ra2b_TO_Quat_a2b.hpp"
 #include "../../common/Transforms/Euler_to_Ra2b.hpp"
+#include "../../common/Transforms/quaternion_math.hpp"
 #if __has_include(<cv_bridge/cv_bridge.hpp>)
 #include <cv_bridge/cv_bridge.hpp>
 #else
@@ -61,6 +62,9 @@
 #include <limits>
 #include "sensor_input_plan.hpp"
 #include "range_frame_association.hpp"
+#include "attitude_representation.hpp"
+#include "ekf_quat_ingress.hpp"
+#include "ekf_quat_system_init.hpp"
 #include "odometry_conversions.hpp"
 #include "map_path_conversions.hpp"
 #include "nav_msgs/msg/odometry.hpp"
@@ -129,6 +133,12 @@ EKFslam::EKFslam(const rclcpp::NodeOptions & options)
     PAR.Visual_update ? 1 : 0,
     PAR.Visual_init_feats_method.c_str());
   validate_altitude_input_mode(PAR.Altitude_input_mode);
+  validate_attitude_representation_configuration(PAR);
+  RCLCPP_INFO(
+    this->get_logger(),
+    "Attitude_representation=%s quaternion_ready=%d",
+    PAR.Attitude_representation.c_str(),
+    localslam::kQuaternionEstimationReady ? 1 : 0);
   // Throws on unsupported Sensor_input_mode / altitude combo
   {
     SensorInputPlan plan = make_sensor_input_plan(PAR.Sensor_input_mode);
@@ -955,17 +965,32 @@ void EKFslam::pub_robot_state(arma::vec::fixed<13> &x_r, double &radius_uncertai
 {
   auto message = interfaces::msg::Robotstate();
 
-  message.robot_state = arma::conv_to<std::vector<double>>::from(x_r);
-
-  double phi = x_r(1);
-  double theta = x_r(2);
-  double psi = x_r(3);
-  double Ra2b[9];
-  Euler_to_Ra2b_colum_major(phi, theta, psi, Ra2b);
-  arma::mat Rn2r_a(Ra2b,3,3);
-  arma::mat::fixed<3,3> Rn2r = Rn2r_a;
-  arma::vec::fixed<4> q_n2r; 
-  Ra2b_TO_Quat_a2b_arma(Rn2r, q_n2r);
+  arma::mat::fixed<3, 3> Rn2r;
+  arma::vec::fixed<4> q_n2r;
+  // Public robot_state[] keeps the historical Euler layout (unused, φ, θ, ψ,
+  // ω, p, v) for consumers such as control legacy Slam_feedback. Internal
+  // quaternion state is never published as fake Euler components.
+  arma::vec::fixed<13> x_pub = x_r;
+  if (attitude_representation_of(PAR) == AttitudeRepresentation::Quaternion) {
+    q_n2r = arma::vec::fixed<4>({x_r(0), x_r(1), x_r(2), x_r(3)});
+    if (!common::rotation_matrix_body_to_nav(q_n2r, Rn2r)) {
+      Rn2r.eye();
+      q_n2r = common::quat_identity();
+    }
+    double roll = 0.0, pitch = 0.0, yaw = 0.0;
+    if (localslam::euler_from_nav_to_body_quaternion(q_n2r, roll, pitch, yaw)) {
+      x_pub(0) = 0.0;
+      x_pub(1) = roll;
+      x_pub(2) = pitch;
+      x_pub(3) = yaw;
+    }
+  } else {
+    double Ra2b[9];
+    Euler_to_Ra2b_colum_major(x_r(1), x_r(2), x_r(3), Ra2b);
+    Rn2r = arma::mat::fixed<3, 3>(Ra2b);
+    Ra2b_TO_Quat_a2b_arma(Rn2r, q_n2r);
+  }
+  message.robot_state = arma::conv_to<std::vector<double>>::from(x_pub);
 
   geometry_msgs::msg::Transform t_n2r;
     t_n2r.translation.x = x_r(7);
@@ -1013,7 +1038,11 @@ uint64_t EKFslam::pub_odometry(
   }
 
   odometry::PublicOdometry pub;
-  if (!odometry::convert_euler_state_to_public_odometry(x, Prm, pub)) {
+  const bool odom_ok =
+    (attitude_representation_of(PAR) == AttitudeRepresentation::Quaternion)
+      ? odometry::convert_quat_state_to_public_odometry(x, Prm, pub)
+      : odometry::convert_euler_state_to_public_odometry(x, Prm, pub);
+  if (!odom_ok) {
     RCLCPP_WARN_THROTTLE(
       this->get_logger(), *this->get_clock(), 5000,
       "Skipping ~/odometry: %s", pub.reject_reason.c_str());
@@ -1742,6 +1771,13 @@ void EKFslam::maybe_record_attitude_history(const DATA & dat)
   s.roll = static_cast<double>(dat.att.roll);
   s.pitch = static_cast<double>(dat.att.pitch);
   s.yaw = static_cast<double>(dat.att.yaw);
+  if (dat.att.has_quat) {
+    s.qw = static_cast<double>(dat.att.qw);
+    s.qx = static_cast<double>(dat.att.qx);
+    s.qy = static_cast<double>(dat.att.qy);
+    s.qz = static_cast<double>(dat.att.qz);
+    s.has_quat = true;
+  }
   attitude_history_buffer_.push(s);
 }
 
@@ -1756,6 +1792,10 @@ bool EKFslam::try_historical_c1_system_init(::EKF & ekf, DATA & heading_dat)
     return false;
   }
 
+  const bool use_quat =
+    localslam::attitude_representation_of(PAR) ==
+    localslam::AttitudeRepresentation::Quaternion;
+
   HistoricalOrientationConfig cfg;
   cfg.window_s = PAR.Initialization_attitude_history_s;
   cfg.min_samples =
@@ -1764,75 +1804,144 @@ bool EKFslam::try_historical_c1_system_init(::EKF & ekf, DATA & heading_dat)
   cfg.min_coverage_s = 0.5;
 
   const int64_t t0_ns = snap.back().time_ns;
-  // Age relative to newest sample (no wall-clock dependency in unit/smoke).
-  const auto est = estimate_orientation_at_t0(snap, t0_ns, cfg, t0_ns);
-  if (!est.ok) {
-    if (time_diag::enabled()) {
-      time_diag::record_empty_poll();
-      time_diag::record_ekf_loop_step(false, "attitude");
-    }
-    return false;
-  }
-
   DATA dat;
   dat.data_type = "attitude";
-  dat.att.roll = static_cast<float>(est.roll);
-  dat.att.pitch = static_cast<float>(est.pitch);
-  dat.att.yaw = static_cast<float>(est.yaw);
-  TimestampNs t;
-  t.ns = est.t0_ns;
-  t.valid = true;
-  assign_acquisition_time(dat.att.time, dat.att.time_ns, t);
-  assign_acquisition_time(dat.time, dat.time_ns, t);
+  double east_mps = 0.0;
+  double north_mps = 0.0;
+  int64_t init_t0_ns = t0_ns;
 
-  if (time_diag::enabled()) {
-    time_diag::record_ekf_loop_step(false, dat.data_type.c_str());
+  if (use_quat) {
+    // Operational quaternion path: native historical kernel (not Euler→q).
+    QuatHistoricalAttitudeConfig qcfg;
+    qcfg.window_s = cfg.window_s;
+    qcfg.min_samples = cfg.min_samples;
+    qcfg.max_latest_age_s = cfg.max_latest_age_s;
+    qcfg.min_coverage_s = cfg.min_coverage_s;
+    std::vector<QuatAttitudeHistorySample> qsnap;
+    qsnap.reserve(snap.size());
+    for (const auto & s : snap) {
+      QuatAttitudeHistorySample qs;
+      qs.time_ns = s.time_ns;
+      if (s.has_quat) {
+        qs.q_n2b = arma::vec::fixed<4>({s.qw, s.qx, s.qy, s.qz});
+      } else if (!euler_rpy_to_nav_to_body_quaternion(
+                   s.roll, s.pitch, s.yaw, qs.q_n2b))
+      {
+        continue;
+      }
+      qsnap.push_back(qs);
+    }
+    const auto qest =
+      estimate_historical_attitude_quat(qsnap, t0_ns, qcfg, t0_ns);
+    if (!qest.ok) {
+      if (time_diag::enabled()) {
+        time_diag::record_empty_poll();
+        time_diag::record_ekf_loop_step(false, "attitude");
+      }
+      return false;
+    }
+    init_t0_ns = qest.t0_ns;
+    TimestampNs t;
+    t.ns = qest.t0_ns;
+    t.valid = true;
+    assign_acquisition_time(dat.att.time, dat.att.time_ns, t);
+    assign_acquisition_time(dat.time, dat.time_ns, t);
+    dat.att.qw = static_cast<float>(qest.q_initial(0));
+    dat.att.qx = static_cast<float>(qest.q_initial(1));
+    dat.att.qy = static_cast<float>(qest.q_initial(2));
+    dat.att.qz = static_cast<float>(qest.q_initial(3));
+    dat.att.has_quat = true;
+    // Diagnostic Euler witness only (not used for state).
+    double yaw_w = 0.0;
+    (void)yaw_from_nav_to_body_quaternion(qest.q_initial, yaw_w);
+    dat.att.yaw = static_cast<float>(yaw_w);
+
+    if (time_diag::enabled()) {
+      time_diag::record_ekf_loop_step(false, dat.data_type.c_str());
+    }
+    const auto velocity = estimate_external_velocity(
+      external_xy_history_buffer_.snapshot(), qest.t0_ns,
+      static_cast<std::size_t>(PAR.Initialization_xy_history_min_samples),
+      PAR.Initialization_xy_max_age_s);
+    east_mps = velocity.enu[0];
+    north_mps = velocity.enu[1];
+    if (!ekf.system_init_quat_c1(dat, qest.q_initial, east_mps, north_mps)) {
+      return false;
+    }
+    RCLCPP_INFO(
+      this->get_logger(),
+      "Mode1 C1 quat init: regression=%d fallback=%d n=%zu coverage=%.3fs "
+      "age=%.3fs omega_diag=(%.4f,%.4f,%.4f) t0_ns=%lld detail=%s",
+      qest.used_regression ? 1 : 0,
+      qest.used_fallback_single ? 1 : 0,
+      qest.n_samples,
+      qest.coverage_s,
+      qest.latest_age_s,
+      qest.omega_body(0), qest.omega_body(1), qest.omega_body(2),
+      static_cast<long long>(qest.t0_ns),
+      qest.detail.empty() ? qest.reject_reason.c_str() : qest.detail.c_str());
+  } else {
+    // Age relative to newest sample (no wall-clock dependency in unit/smoke).
+    const auto est = estimate_orientation_at_t0(snap, t0_ns, cfg, t0_ns);
+    if (!est.ok) {
+      if (time_diag::enabled()) {
+        time_diag::record_empty_poll();
+        time_diag::record_ekf_loop_step(false, "attitude");
+      }
+      return false;
+    }
+
+    dat.att.roll = static_cast<float>(est.roll);
+    dat.att.pitch = static_cast<float>(est.pitch);
+    dat.att.yaw = static_cast<float>(est.yaw);
+    TimestampNs t;
+    t.ns = est.t0_ns;
+    t.valid = true;
+    assign_acquisition_time(dat.att.time, dat.att.time_ns, t);
+    assign_acquisition_time(dat.time, dat.time_ns, t);
+    init_t0_ns = est.t0_ns;
+
+    if (time_diag::enabled()) {
+      time_diag::record_ekf_loop_step(false, dat.data_type.c_str());
+    }
+    const auto velocity = estimate_external_velocity(
+      external_xy_history_buffer_.snapshot(), est.t0_ns,
+      static_cast<std::size_t>(PAR.Initialization_xy_history_min_samples),
+      PAR.Initialization_xy_max_age_s);
+    east_mps = velocity.enu[0];
+    north_mps = velocity.enu[1];
+    ekf.system_init_c1_orientation(
+      dat, est.roll, est.pitch, est.yaw, east_mps, north_mps);
+    RCLCPP_INFO(
+      this->get_logger(),
+      "Mode1 C1 init: regression=%d fallback=%d n=%zu coverage=%.3fs age=%.3fs "
+      "rpy=(%.4f,%.4f,%.4f) t0_ns=%lld detail=%s",
+      est.used_regression ? 1 : 0,
+      est.used_fallback_single ? 1 : 0,
+      est.n_samples,
+      est.coverage_s,
+      est.latest_age_s,
+      est.roll,
+      est.pitch,
+      est.yaw,
+      static_cast<long long>(est.t0_ns),
+      est.detail.empty() ? est.reject_reason.c_str() : est.detail.c_str());
   }
-  const auto velocity = estimate_external_velocity(
-    external_xy_history_buffer_.snapshot(), est.t0_ns,
-    static_cast<std::size_t>(PAR.Initialization_xy_history_min_samples),
-    PAR.Initialization_xy_max_age_s);
-  ekf.system_init_c1_orientation(
-    dat, est.roll, est.pitch, est.yaw, velocity.enu[0], velocity.enu[1]);
+
   arma::vec::fixed<13> state;
   arma::mat::fixed<13, 13> covariance;
   ekf.copy_robot_state_and_cov(state, covariance);
   RCLCPP_INFO(
     get_logger(),
-    "Historical velocity init mode=%s t0_ns=%lld source=%s fallback=%s "
-    "window_s=%.1f span_s=%.3f n=%zu oldest_ns=%lld newest_ns=%lld age_s=%.3f "
-    "residual_rms_m=(%.6f,%.6f) slope_std_mps=(%.6f,%.6f) enu_mps=(%.6f,%.6f,0) "
-    "origin_internal_m=(%.6f,%.6f,%.6f) velocity_cov_diag=(%.6g,%.6g,%.6g) "
-    "internal_body_mps=(%.6f,%.6f,%.6f) public_body_mps=(%.6f,%.6f,%.6f)",
-    PAR.Initialization_mode.c_str(), static_cast<long long>(est.t0_ns),
-    velocity.fallback ? "zero_velocity_fallback" : "historical_external_xy",
-    velocity.fallback ? velocity.fallback : "none",
-    HistoricalExternalVelocity::window_s, velocity.span_s, velocity.count,
-    static_cast<long long>(velocity.oldest_ns), static_cast<long long>(velocity.newest_ns),
-    velocity.age_s, velocity.residual_rms[0], velocity.residual_rms[1],
-    velocity.slope_std[0], velocity.slope_std[1], velocity.enu[0], velocity.enu[1],
-    state(7), state(8), state(9), covariance(10,10), covariance(11,11), covariance(12,12),
-    state(10), state(11), state(12), state(10), -state(11), -state(12));
+    "Historical velocity init mode=%s t0_ns=%lld "
+    "enu_mps=(%.6f,%.6f,0) internal_body_mps=(%.6f,%.6f,%.6f)",
+    PAR.Initialization_mode.c_str(), static_cast<long long>(init_t0_ns),
+    east_mps, north_mps, state(10), state(11), state(12));
   heading_dat = dat;
-
-  RCLCPP_INFO(
-    this->get_logger(),
-    "Mode1 C1 init: regression=%d fallback=%d n=%zu coverage=%.3fs age=%.3fs "
-    "rpy=(%.4f,%.4f,%.4f) t0_ns=%lld detail=%s",
-    est.used_regression ? 1 : 0,
-    est.used_fallback_single ? 1 : 0,
-    est.n_samples,
-    est.coverage_s,
-    est.latest_age_s,
-    est.roll,
-    est.pitch,
-    est.yaw,
-    static_cast<long long>(est.t0_ns),
-    est.detail.empty() ? est.reject_reason.c_str() : est.detail.c_str());
 
   // A3: Mode 2 may establish external XY origin at the same t0 (aiding still A4).
   if (initialization_mode_uses_external_xy_history()) {
-    (void)try_establish_external_xy_origin(ekf, est.t0_ns);
+    (void)try_establish_external_xy_origin(ekf, init_t0_ns);
   }
   return ekf.get_ekf_initialized_state();
 }

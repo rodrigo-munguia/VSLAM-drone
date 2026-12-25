@@ -426,6 +426,7 @@ parameters make_ahrs_par(double sigma_att)
   par.Rangetobase_update = false;
   par.CL_Compute_Cp_from_start = false;
   par.Prediction_model = "noise_driven";
+  par.Attitude_representation = "euler";
   par.Pred_dt_max = 0.05;
   par.Pred_meas_max_gap_s = 60.0;
   par.Max_freq_output = 200;

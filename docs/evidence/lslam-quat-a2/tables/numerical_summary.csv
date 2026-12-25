@@ -1,0 +1,9 @@
+metric,value
+log_exp_max_err,2.48255e-16
+j_norm_max_abs_err,1.47847e-10
+j_exp_max_abs_err,6.89391e-11
+j_R_v_max_abs_err,7.15212e-10
+j_RT_v_max_abs_err,7.25427e-10
+euler_vs_quat_R_max_err,3.33067e-16
+legacy_quat_vs_M_max_err,3.33067e-16
+localslam_ctest,40/40

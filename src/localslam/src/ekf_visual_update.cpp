@@ -7,7 +7,10 @@
 
 //void Jac_e_init_feat_func(cv::Point2d uvd, arma::vec& x, CAM &camera_parameters, double depth,arma::mat::fixed<3,13>& dy_dx, arma::mat::fixed<3,3>& dy_duvr);
 
-// Visual update for euler-robot state vector
+// Visual update entry. Euler remains production default.
+// LSLAM-QUAT-A5: when quaternion session hooks are active, match/prediction and
+// Jac_visual_uv_XYZ use R(q); successful corrections normalize via A4 helper.
+// Operational quaternion mode remains gated (kQuaternionEstimationReady=false).
 void EKF::Visual_update_e(FRAME *frame)
 {
    visual_update_executed_ = true;

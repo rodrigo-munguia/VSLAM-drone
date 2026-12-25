@@ -1,5 +1,11 @@
 #include "external_xy_frame.hpp"
 #include "ekf.hpp"
+#include "attitude_representation.hpp"
+#include "ekf_Jacobians.hpp"
+#include "ekf_quat_ingress.hpp"
+#include "ekf_quat_prediction.hpp"
+#include "ekf_quat_system_init.hpp"
+#include "ekf_quat_visual.hpp"
 #include "ls_pos_apply_policy.hpp"
 #include "dynamic_diag.hpp"
 #include "time_diag.hpp"
@@ -9,24 +15,53 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <limits>
+#include <stdexcept>
 #include <string>
 #include "../../common/Transforms/Euler_to_Ra2b.hpp"
 #include "../../common/Transforms/Ra2b_TO_Quat_a2b.hpp"
 #include "../../common/Transforms/AngleWrap.hpp"
+#include "../../common/Transforms/quaternion_math.hpp"
+#include "../../common/Vision/vision.hpp"
 
 
 typedef std::vector<double> vec_t;
+
+namespace
+{
+void activate_configured_attitude_session(
+  parameters & par, localslam::AttitudeRepresentationSession & session)
+{
+  // Refuses incomplete quaternion (readiness gate) and unknown values.
+  localslam::validate_attitude_representation_configuration(par);
+  session.lock(localslam::attitude_representation_of(par));
+}
+}  // namespace
 
 
 void EKF::system_init(DATA &dat)
 {
        use_c1_attitude_measurements_ = false;
-    
+
+       activate_configured_attitude_session(PAR, attitude_session_);
+
+       if (attitude_session_.representation() ==
+           localslam::AttitudeRepresentation::Quaternion)
+       {
+         if (PAR.Attitude_update == true && dat.data_type != "attitude") {
+           return;
+         }
+         if (!system_init_quat_mode0(dat)) {
+           return;
+         }
+         return;
+       }
+
        if(PAR.Attitude_update == true)
        {
           if (dat.data_type == "attitude")
           {
-              //init_quat_system_state(dat);
+              // LEGACY QUARANTINE: init_quat_system_state(dat);  // do not revive
               init_euler_system_statet(dat);
               initialized = true;
           }       
@@ -47,6 +82,17 @@ void EKF::system_init_c1_orientation(
   DATA & dat, double phi0, double theta0, double psi0, double east_mps, double north_mps)
 {
   if (dat.data_type != "attitude" && PAR.Attitude_update) {
+    return;
+  }
+  activate_configured_attitude_session(PAR, attitude_session_);
+  if (attitude_session_.representation() ==
+      localslam::AttitudeRepresentation::Quaternion)
+  {
+    arma::vec::fixed<4> q;
+    if (!localslam::euler_rpy_to_nav_to_body_quaternion(phi0, theta0, psi0, q)) {
+      return;
+    }
+    (void)system_init_quat_c1(dat, q, east_mps, north_mps);
     return;
   }
   init_euler_system_statet(dat);
@@ -70,6 +116,215 @@ void EKF::system_init_c1_orientation(
   if (uses_timestamp_driven_prediction()) {
     latch_authoritative_state_time_after_init(dat);
   }
+}
+
+bool EKF::system_init_quat_mode0(DATA & dat)
+{
+  // Snapshot for atomic failure (no partial init).
+  const bool was_init = initialized;
+  const arma::vec x_backup = x;
+  const arma::mat P_backup = P;
+  const double yaw_backup = yaw_at_home;
+  const bool c1_backup = use_c1_attitude_measurements_;
+
+  auto restore = [&]() {
+    initialized = was_init;
+    x = x_backup;
+    P = P_backup;
+    yaw_at_home = yaw_backup;
+    use_c1_attitude_measurements_ = c1_backup;
+  };
+
+  use_c1_attitude_measurements_ = false;
+  // Lock Quaternion session without opening the operational readiness gate
+  // (same pattern as test_enable_quaternion_correction_hooks).
+  try {
+    attitude_session_.lock(localslam::AttitudeRepresentation::Quaternion);
+  } catch (...) {
+    restore();
+    return false;
+  }
+
+  arma::vec::fixed<4> q0;
+  if (!localslam::euler_rpy_to_nav_to_body_quaternion(
+        PAR.Robot_init_roll, PAR.Robot_init_pitch, PAR.Robot_init_yaw, q0)) {
+    restore();
+    return false;
+  }
+
+  arma::mat::fixed<13, 13> P0;
+  if (!localslam::construct_initial_robot_covariance_quat(q0, P0)) {
+    restore();
+    return false;
+  }
+
+  x.resize(PAR.Robot_state_size);
+  P.resize(PAR.Robot_state_size, PAR.Robot_state_size);
+  x.zeros();
+  P.zeros();
+  Pc.zeros();
+  Cl_radius_uncertainty = 0;
+  Compute_Pc_flag = (PAR.CL_Compute_Cp_from_start == true);
+
+  yaw_at_home = dat.att.yaw;
+  AngleWrap(yaw_at_home);
+  initialization_epoch_t0_ns_ = -1;
+  reset_altitude_home();
+  clear_external_xy_origin();
+  set_external_xy_aiding_active(false);
+
+  x.subvec(0, 3) = q0;
+  x(4) = 0;
+  x(5) = 0;
+  x(6) = 0;
+  x(7) = PAR.Robot_init_x;
+  x(8) = PAR.Robot_init_y;
+  x(9) = PAR.Robot_init_z;
+  x(10) = 0;
+  x(11) = 0;
+  x(12) = 0;
+  P = P0;
+
+  // Cam / map reset (same as init_euler_system_statet).
+  cam_parameters.distortions = &PAR.Mono_cam_distortions[0];
+  cam_parameters.cc[0] = PAR.Mono_cam_cc_u;
+  cam_parameters.cc[1] = PAR.Mono_cam_cc_v;
+  cam_parameters.fc[0] = PAR.Mono_cam_fc_u;
+  cam_parameters.fc[1] = PAR.Mono_cam_fc_v;
+  cam_parameters.alpha_c = PAR.Mono_cam_alpha_c;
+  t_c2r(0) = PAR.Mono_cam_2_robot_pos_x;
+  t_c2r(1) = PAR.Mono_cam_2_robot_pos_y;
+  t_c2r(2) = PAR.Mono_cam_2_robot_pos_z;
+  double Ra2b_c[9];
+  Euler_to_Ra2b_colum_major(
+    PAR.Mono_cam_2_robot_axis_x, PAR.Mono_cam_2_robot_axis_y,
+    PAR.Mono_cam_2_robot_axis_z, Ra2b_c);
+  {
+    arma::mat Rr2c_t(Ra2b_c, 3, 3);
+    Rr2c = Rr2c_t;
+  }
+  FeatsDATA.clear();
+  AnchorsDATA.clear();
+  NewKF_available = false;
+  NewRobotState_available = false;
+  New_KF_cl = false;
+  visual_update_executed_ = false;
+
+  initialized = true;
+  if (uses_timestamp_driven_prediction()) {
+    latch_authoritative_state_time_after_init(dat);
+  }
+  return true;
+}
+
+bool EKF::system_init_quat_c1(
+  DATA & dat, const arma::vec::fixed<4> & q_n2b,
+  double east_mps, double north_mps)
+{
+  if (dat.data_type != "attitude" && PAR.Attitude_update) {
+    return false;
+  }
+
+  const bool was_init = initialized;
+  const arma::vec x_backup = x;
+  const arma::mat P_backup = P;
+  const double yaw_backup = yaw_at_home;
+  const bool c1_backup = use_c1_attitude_measurements_;
+
+  auto restore = [&]() {
+    initialized = was_init;
+    x = x_backup;
+    P = P_backup;
+    yaw_at_home = yaw_backup;
+    use_c1_attitude_measurements_ = c1_backup;
+  };
+
+  try {
+    attitude_session_.lock(localslam::AttitudeRepresentation::Quaternion);
+  } catch (...) {
+    restore();
+    return false;
+  }
+
+  arma::vec::fixed<4> q0;
+  if (!common::quat_normalize(q_n2b, q0)) {
+    restore();
+    return false;
+  }
+
+  arma::mat::fixed<13, 13> P0;
+  if (!localslam::construct_initial_robot_covariance_quat(q0, P0)) {
+    restore();
+    return false;
+  }
+
+  arma::vec::fixed<3> navigation_velocity;
+  localslam::external_n_to_internal_l(
+    east_mps, north_mps, navigation_velocity(0), navigation_velocity(1));
+  navigation_velocity(2) = 0.0;
+  arma::vec::fixed<3> v_body;
+  if (!localslam::nav_velocity_to_body(
+        q0, navigation_velocity(0), navigation_velocity(1), navigation_velocity(2),
+        v_body)) {
+    restore();
+    return false;
+  }
+
+  x.resize(PAR.Robot_state_size);
+  P.resize(PAR.Robot_state_size, PAR.Robot_state_size);
+  x.zeros();
+  P.zeros();
+  Pc.zeros();
+  Cl_radius_uncertainty = 0;
+  Compute_Pc_flag = (PAR.CL_Compute_Cp_from_start == true);
+
+  initialization_epoch_t0_ns_ = -1;
+  reset_altitude_home();
+  clear_external_xy_origin();
+  set_external_xy_aiding_active(false);
+
+  x.subvec(0, 3) = q0;
+  x(4) = 0;
+  x(5) = 0;
+  x(6) = 0;
+  x(7) = PAR.Robot_init_x;
+  x(8) = PAR.Robot_init_y;
+  x(9) = PAR.Robot_init_z;
+  x.subvec(10, 12) = v_body;
+  P = P0;
+
+  yaw_at_home = 0.0;
+  use_c1_attitude_measurements_ = true;
+
+  cam_parameters.distortions = &PAR.Mono_cam_distortions[0];
+  cam_parameters.cc[0] = PAR.Mono_cam_cc_u;
+  cam_parameters.cc[1] = PAR.Mono_cam_cc_v;
+  cam_parameters.fc[0] = PAR.Mono_cam_fc_u;
+  cam_parameters.fc[1] = PAR.Mono_cam_fc_v;
+  cam_parameters.alpha_c = PAR.Mono_cam_alpha_c;
+  t_c2r(0) = PAR.Mono_cam_2_robot_pos_x;
+  t_c2r(1) = PAR.Mono_cam_2_robot_pos_y;
+  t_c2r(2) = PAR.Mono_cam_2_robot_pos_z;
+  double Ra2b_c[9];
+  Euler_to_Ra2b_colum_major(
+    PAR.Mono_cam_2_robot_axis_x, PAR.Mono_cam_2_robot_axis_y,
+    PAR.Mono_cam_2_robot_axis_z, Ra2b_c);
+  {
+    arma::mat Rr2c_t(Ra2b_c, 3, 3);
+    Rr2c = Rr2c_t;
+  }
+  FeatsDATA.clear();
+  AnchorsDATA.clear();
+  NewKF_available = false;
+  NewRobotState_available = false;
+  New_KF_cl = false;
+  visual_update_executed_ = false;
+
+  initialized = true;
+  if (uses_timestamp_driven_prediction()) {
+    latch_authoritative_state_time_after_init(dat);
+  }
+  return true;
 }
 //----------------------------------------------
 void EKF::init_euler_system_statet(DATA &dat)
@@ -398,7 +653,7 @@ void EKF::ekf_step(DATA &dat)
                  vis_b.stage = "VIS";
                  vis_b.phase = "before";
                  vis_b.meas_time_ms = dat.frame.time != 0 ? dat.frame.time : dat.time;
-                 localslam::dynamic_diag::snapshot_state(vis_b, x, P);
+                 localslam::dynamic_diag::snapshot_state(vis_b, x, P, quaternion_corrections_active());
                  localslam::dynamic_diag::push(vis_b);
                }
                if(PAR.Visual_update)Visual_update_e(&dat.frame);
@@ -406,7 +661,7 @@ void EKF::ekf_step(DATA &dat)
                  localslam::dynamic_diag::Row vis_a = vis_b;
                  vis_a.mono_ms = localslam::dynamic_diag::mono_ms_now();
                  vis_a.phase = "after";
-                 localslam::dynamic_diag::snapshot_state(vis_a, x, P);
+                 localslam::dynamic_diag::snapshot_state(vis_a, x, P, quaternion_corrections_active());
                  localslam::dynamic_diag::fill_deltas(vis_a, vis_b);
                  localslam::dynamic_diag::push(vis_a);
                }
@@ -442,7 +697,7 @@ void EKF::ekf_step(DATA &dat)
                 alt_b.stage = "ALT";
                 alt_b.phase = "before";
                 alt_b.meas_time_ms = dat.alt.time != 0 ? dat.alt.time : dat.time;
-                localslam::dynamic_diag::snapshot_state(alt_b, x, P);
+                localslam::dynamic_diag::snapshot_state(alt_b, x, P, quaternion_corrections_active());
                 localslam::dynamic_diag::push(alt_b);
               }
               if(PAR.Altitude_update)Altitude_update(dat.alt);
@@ -450,7 +705,7 @@ void EKF::ekf_step(DATA &dat)
                 localslam::dynamic_diag::Row alt_a = alt_b;
                 alt_a.mono_ms = localslam::dynamic_diag::mono_ms_now();
                 alt_a.phase = "after";
-                localslam::dynamic_diag::snapshot_state(alt_a, x, P);
+                localslam::dynamic_diag::snapshot_state(alt_a, x, P, quaternion_corrections_active());
                 localslam::dynamic_diag::fill_deltas(alt_a, alt_b);
                 localslam::dynamic_diag::push(alt_a);
               }
@@ -485,15 +740,38 @@ void EKF::ekf_step(DATA &dat)
                 att_b.stage = "AHRS";
                 att_b.phase = "before";
                 att_b.meas_time_ms = dat.att.time != 0 ? dat.att.time : dat.time;
-                localslam::dynamic_diag::snapshot_state(att_b, x, P);
+                localslam::dynamic_diag::snapshot_state(att_b, x, P, quaternion_corrections_active());
                 localslam::dynamic_diag::push(att_b);
               }
-              if(PAR.Attitude_update)Attitude_euler_Update(dat.att);
+              if (PAR.Attitude_update) {
+                if (quaternion_corrections_active()) {
+                  if (dat.att.has_quat) {
+                    arma::vec::fixed<4> q_meas(
+                      {dat.att.qw, dat.att.qx, dat.att.qy, dat.att.qz});
+                    bool q_ok = true;
+                    if (!use_c1_attitude_measurements_) {
+                      arma::vec::fixed<4> q_al;
+                      q_ok = localslam::apply_yaw_home_reference_nav_to_body(
+                        q_meas, yaw_at_home, q_al);
+                      if (q_ok) {
+                        q_meas = q_al;
+                      }
+                    }
+                    if (q_ok) {
+                      (void)Attitude_quat_nav_to_body_Update_from_quat(q_meas);
+                    }
+                  } else {
+                    (void)Attitude_quat_nav_to_body_Update(dat.att);
+                  }
+                } else {
+                  Attitude_euler_Update(dat.att);
+                }
+              }
               if (localslam::dynamic_diag::enabled() && PAR.Attitude_update) {
                 localslam::dynamic_diag::Row att_a = att_b;
                 att_a.mono_ms = localslam::dynamic_diag::mono_ms_now();
                 att_a.phase = "after";
-                localslam::dynamic_diag::snapshot_state(att_a, x, P);
+                localslam::dynamic_diag::snapshot_state(att_a, x, P, quaternion_corrections_active());
                 localslam::dynamic_diag::fill_deltas(att_a, att_b);
                 localslam::dynamic_diag::push(att_a);
               }
@@ -509,7 +787,7 @@ void EKF::ekf_step(DATA &dat)
                 rng_b.stage = "RANGE";
                 rng_b.phase = "before";
                 rng_b.meas_time_ms = dat.rangetobase.time != 0 ? dat.rangetobase.time : dat.time;
-                localslam::dynamic_diag::snapshot_state(rng_b, x, P);
+                localslam::dynamic_diag::snapshot_state(rng_b, x, P, quaternion_corrections_active());
                 localslam::dynamic_diag::push(rng_b);
               }
               if(PAR.Rangetobase_update)Rangetobase_update(dat.rangetobase);
@@ -517,7 +795,7 @@ void EKF::ekf_step(DATA &dat)
                 localslam::dynamic_diag::Row rng_a = rng_b;
                 rng_a.mono_ms = localslam::dynamic_diag::mono_ms_now();
                 rng_a.phase = "after";
-                localslam::dynamic_diag::snapshot_state(rng_a, x, P);
+                localslam::dynamic_diag::snapshot_state(rng_a, x, P, quaternion_corrections_active());
                 localslam::dynamic_diag::fill_deltas(rng_a, rng_b);
                 localslam::dynamic_diag::push(rng_a);
               }
@@ -802,18 +1080,31 @@ LOCALSLAM_DATA EKF::get_lslam_data()
   
   // get robot state
   
-  slam_state.robot_state = arma::conv_to<vec_t>::from(x.subvec(0,PAR.Robot_state_size-1)); // convert from armadillo vector to c++ vector 
-  
   slam_state.Rr2c = Rr2c;
   slam_state.t_c2r = t_c2r;
 
-  double phi = x(1);
-  double theta = x(2);
-  double psi = x(3);
-  double Ra2b[9];
-  Euler_to_Ra2b_colum_major(phi, theta, psi, Ra2b);
-  arma::mat Rn2r(Ra2b,3,3);
-  
+  arma::mat::fixed<3, 3> Rn2r;
+  arma::vec x_pub = x.subvec(0, PAR.Robot_state_size - 1);
+  if (quaternion_corrections_active()) {
+    if (!localslam::rn2r_from_quaternion_state(x, Rn2r)) {
+      Rn2r.eye();
+    }
+    // Public robot_state layout remains Euler (unused,φ,θ,ψ,…); internal x
+    // stays quaternion. Matches pub_robot_state contract.
+    const arma::vec::fixed<4> q({x(0), x(1), x(2), x(3)});
+    double roll = 0.0, pitch = 0.0, yaw = 0.0;
+    if (localslam::euler_from_nav_to_body_quaternion(q, roll, pitch, yaw)) {
+      x_pub(0) = 0.0;
+      x_pub(1) = roll;
+      x_pub(2) = pitch;
+      x_pub(3) = yaw;
+    }
+  } else {
+    double Ra2b[9];
+    Euler_to_Ra2b_colum_major(x(1), x(2), x(3), Ra2b);
+    Rn2r = arma::mat::fixed<3, 3>(Ra2b);
+  }
+  slam_state.robot_state = arma::conv_to<vec_t>::from(x_pub);
   slam_state.Rn2r = Rn2r;
   slam_state.r_N = x.subvec(7,9); 
 
@@ -1071,7 +1362,16 @@ EKF::PhysicalPropagateReport EKF::propagate_physical_interval(double dt_total)
     if (sub <= 0.0) {
       break;
     }
-    prediction_euler_noise_driven(sub);
+    if (quaternion_corrections_active()) {
+      if (!prediction_quat_nav_to_body_noise_driven(sub)) {
+        rpt.integrated_s = integrated;
+        rpt.unaccounted_s = std::max(0.0, dt_total - integrated);
+        rpt.success = false;
+        return rpt;
+      }
+    } else {
+      prediction_euler_noise_driven(sub);
+    }
     if (Compute_Pc_flag) {
       prediction_compute_CL_cov(sub);
     }
@@ -1119,6 +1419,195 @@ void EKF::test_copy_full_state(arma::vec & x_full, arma::mat & P_full) const
 void EKF::test_invoke_noise_driven_prediction(double delta_t)
 {
   prediction_euler_noise_driven(delta_t);
+}
+
+bool EKF::test_invoke_quat_nav_to_body_prediction(double delta_t)
+{
+  return prediction_quat_nav_to_body_noise_driven(delta_t);
+}
+
+void EKF::test_enable_quaternion_correction_hooks()
+{
+  // Locks Quaternion for aux/attitude correction normalize without opening the
+  // operational readiness gate (production still refuses quaternion config).
+  attitude_session_.lock(localslam::AttitudeRepresentation::Quaternion);
+}
+
+bool EKF::test_invoke_quat_nav_to_body_attitude_update(ATT & att)
+{
+  return Attitude_quat_nav_to_body_Update(att);
+}
+
+bool EKF::test_invoke_quat_nav_to_body_attitude_update_from_quat(
+  const arma::vec::fixed<4> & q_meas_n2b)
+{
+  return Attitude_quat_nav_to_body_Update_from_quat(q_meas_n2b);
+}
+
+bool EKF::test_system_init_quat_mode0(DATA & dat)
+{
+  return system_init_quat_mode0(dat);
+}
+
+bool EKF::test_system_init_quat_c1(
+  DATA & dat, const arma::vec::fixed<4> & q_n2b,
+  double east_mps, double north_mps)
+{
+  return system_init_quat_c1(dat, q_n2b, east_mps, north_mps);
+}
+
+bool EKF::test_invoke_altitude_update(ALT & alt)
+{
+  return Altitude_update(alt);
+}
+
+bool EKF::test_quaternion_corrections_active() const
+{
+  return quaternion_corrections_active();
+}
+
+void EKF::test_invoke_speed_update_nav_euler(SPD & spd)
+{
+  Speed_Update_nav_euler(spd);
+}
+
+void EKF::test_invoke_rangetobase_update(RANGETOBASE & rangetobase)
+{
+  Rangetobase_update(rangetobase);
+}
+
+void EKF::test_seed_matched_xyz_feature(
+  const arma::vec::fixed<3> & landmark_xyz,
+  const cv::Point2f & predicted_uv,
+  const cv::Point2f & matched_uv)
+{
+  FEAT f{};
+  f.idx_i_state = 13;
+  f.idx_f_state = 15;
+  f.PredictedPoint = predicted_uv;
+  f.MatchedPoint = matched_uv;
+  f.matched = true;
+  f.predicted = true;
+  f.AnchorState = landmark_xyz;  // unused for feats; keep defined
+  FeatsDATA.clear();
+  FeatsDATA.push_back(f);
+  if (static_cast<int>(x.n_elem) >= 16) {
+    x.subvec(13, 15) = landmark_xyz;
+  }
+}
+
+void EKF::test_clear_visual_features()
+{
+  FeatsDATA.clear();
+  AnchorsDATA.clear();
+}
+
+void EKF::test_invoke_visual_feats_wo_val()
+{
+  Visual_update_feats_WO_val_e();
+}
+
+void EKF::test_invoke_visual_with_val()
+{
+  Visual_update_With_val_e();
+}
+
+void EKF::test_set_visual_attitude_update(bool enabled)
+{
+  PAR.Visual_update_attitude_update = enabled;
+}
+
+void EKF::test_set_camera_extrinsics(
+  const arma::mat::fixed<3, 3> & Rr2c_in,
+  const arma::vec::fixed<3> & t_c2r_in,
+  const CAM & cam_in)
+{
+  Rr2c = Rr2c_in;
+  t_c2r = t_c2r_in;
+  cam_parameters = cam_in;
+}
+
+bool EKF::test_augment_horizontal_landmark(
+  const cv::Point2d & uvd, double range_eff, double sig_depth)
+{
+  const arma::vec x_backup = x;
+  const arma::mat P_backup = P;
+
+  arma::mat::fixed<3, 3> Rc2r = Rr2c.t();
+  const bool use_q = quaternion_corrections_active();
+
+  arma::mat::fixed<3, 3> Rn2r;
+  if (use_q) {
+    if (!localslam::rn2r_from_quaternion_state(x, Rn2r)) {
+      return false;
+    }
+  } else {
+    double Ra2b[9];
+    Euler_to_Ra2b_colum_major(x(1), x(2), x(3), Ra2b);
+    Rn2r = arma::mat::fixed<3, 3>(Ra2b);
+  }
+  arma::mat::fixed<3, 3> Rr2n = Rn2r.t();
+  arma::mat Rc2n = Rr2n * Rc2r;
+  arma::mat::fixed<3, 2> dhc;
+  arma::vec::fixed<3> hc =
+    Inverse_projection_model(uvd, 1, false, cam_parameters, dhc);
+  arma::vec::fixed<3> hn = Rc2n * hc;
+  arma::vec::fixed<3> m = hn / arma::norm(hn);
+  arma::vec::fixed<3> vn = Rc2n * arma::vec::fixed<3>({0, 0, 1});
+  double lambda = 0.0;
+  if (!range_horizontal_plane_lambda(m, vn, range_eff, &lambda)) {
+    return false;
+  }
+  arma::vec::fixed<3> new_yi = lambda * m + (Rr2n * t_c2r + x.subvec(7, 9));
+  if (!new_yi.is_finite()) {
+    return false;
+  }
+
+  const int old_x_size = static_cast<int>(x.n_elem);
+  x.resize(old_x_size + 3);
+  const int new_x_size = static_cast<int>(x.n_elem);
+  x.subvec(old_x_size, new_x_size - 1) = new_yi;
+
+  arma::mat::fixed<3, 13> dy_dx;
+  arma::mat::fixed<3, 3> dy_duvr;
+  Jac_visual_init_feat_wr_horizontal(
+    uvd, x, cam_parameters, Rc2r, t_c2r, range_eff, dy_dx, dy_duvr, use_q);
+  if (!dy_dx.is_finite() || arma::accu(arma::abs(dy_dx)) < 1e-30) {
+    x = x_backup;
+    P = P_backup;
+    return false;
+  }
+
+  arma::mat dh_dx = arma::zeros(3, old_x_size);
+  dh_dx(arma::span(0, 2), arma::span(0, 12)) = dy_dx;
+  arma::mat::fixed<3, 3> Ry;
+  Ry.zeros();
+  Ry(0, 0) = std::pow(PAR.Sigma_cam_uv, 2);
+  Ry(1, 1) = std::pow(PAR.Sigma_cam_uv, 2);
+  Ry(2, 2) = std::pow(sig_depth, 2);
+  arma::mat dh_dxP = dh_dx * P_backup;
+  arma::mat::fixed<3, 3> Py =
+    dh_dxP(arma::span(0, 2), arma::span(0, 12)) * dy_dx.t() +
+    dy_duvr * Ry * dy_duvr.t();
+
+  P = P_backup;
+  P.resize(new_x_size, new_x_size);
+  P(arma::span(old_x_size, new_x_size - 1),
+    arma::span(old_x_size, new_x_size - 1)) = Py;
+  P(arma::span(old_x_size, new_x_size - 1), arma::span(0, old_x_size - 1)) =
+    dh_dxP;
+  P(arma::span(0, old_x_size - 1), arma::span(old_x_size, new_x_size - 1)) =
+    dh_dxP.t();
+
+  FEAT feat{};
+  feat.feat_type = "XYZ";
+  feat.idx_i_state = old_x_size;
+  feat.idx_f_state = new_x_size - 1;
+  feat.CameraState = x.subvec(7, 9);
+  feat.matched = false;
+  feat.predicted = false;
+  FeatsDATA.push_back(feat);
+  return true;
 }
 
 bool EKF::regular_cycle_is_due(const TimestampNs & logical_time) const

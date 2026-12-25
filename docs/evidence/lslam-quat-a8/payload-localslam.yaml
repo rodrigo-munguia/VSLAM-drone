@@ -1,0 +1,13 @@
+# Overlay on the existing B4 laser profile.
+use_sim_time: true
+Calibration_source: camera_info
+Camera_info_image_path: raw
+Camera_info_expected_frame_id: payload_camera_optical
+Initialization_mode: historical_attitude
+Altitude_update: false
+Speed_update: false
+GPS_update: false
+Ground_station_range_update: false
+Range_allow_altitude_fallback: false
+Mono_cam_2_robot_axis_z: 1.5707963267948966
+Mono_cam_2_robot_pos_x: 0.1
