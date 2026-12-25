@@ -1,0 +1,11 @@
+id,class,site,current,cost_ms,freq,proposal,isolated_gain_ms,ops_estimate_ms,complexity,risk,priority
+I4A-01,C,ORB-INIT+ORB-MATCH,two ORB passes ~4.4+4.6,9.08,per frame with init,single ORB2000 detectAndCompute + policy-preserving selection,both 6.91→4.41 (~2.5),3.5,medium,association/init change if match uses 2000,1-discuss
+I4A-02,A,matchFeatures,new FlannBasedMatcher each call,1.37,per match,reuse matcher instance; retrain on candidates,small object ctor,<0.2,low,low,2
+I4A-03,A,ORB create,ORB::create each call,nested in 3-4ms,per path,persistent ORB Ptr members,small,<0.3,low,low,3
+I4A-04,A,init_feat_wr loop,Rn2r/Rc2n per feature,in 0.36 non-orb,per init feat,hoist pose once per frame,us,negligible,low,low,5
+I4A-05,A,match projection loop,Tn2c per landmark,us,per feat,hoist Tn2c/Rn2c,us,negligible,low,low,6
+I4A-06,A,P.resize per landmark,K reallocs,0.7,per K inits at N=100,batch resize then fill blocks,0.4,0.1-0.5 when K>1,medium,must preserve cross-cov order,4
+I4A-07,A,Descriptors.push_back,row-wise grow,in match,per predicted,preallocate descriptor Mat,small,small,low,low,7
+I4A-08,C,matcher algo,FLANN-LSH,1.37,per match,BFMatcher HAMMING,unmeasured,?,medium,tie/order changes,defer
+I4A-09,A,image prep,implicit gray in ORB×2,0.02,per ORB,single explicit gray shared,0.02,negligible,low,verify identical kps,8
+I4A-10,B,match→correct geometry,match projects without Jac; correction/RANSAC recompute Jac_visual_uv_XYZ / Projection_model,inside correct~1.3,per matched feat,cache match-time pose+projection intermediates only if linearization point unchanged; do not reuse stale Jac across state updates,unmeasured,uncertain-may be small vs ORB,medium,stale-state linearization risk,defer-after-ORB

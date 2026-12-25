@@ -1,0 +1,19 @@
+mode=f1
+LSLAM_SHARED_ORB=f1
+SMOKE_WALL_SEC=55
+blas_effective=openblas
+blas_libdir=/home/rmung/DEV/projects/VSLAM-drone/deps/openblas-pthread
+OPENBLAS_NUM_THREADS=1
+OPENCV_NUM_THREADS=1
+lib_sha=deb1bd91b6d7654decbcb418b39133edc191e3ba7cf8a48141d08ed9541afe2c
+HEAD=fde7fde8615362c1cf50790115cb28bdbca9f34b
+6:[INFO] [1798216376.363332292] [lslam]: Numerical backend: requested=openblas effective=openblas fallback=0 openblas_threads=1 openblas_parallel=1 maps=/home/rmung/DEV/projects/VSLAM-drone/deps/openblas-pthread/libopenblasp-r0.3.26.so
+7:[INFO] [1798216376.363348239] [lslam]: OpenBLAS config: OpenBLAS 0.3.26 NO_LAPACKE DYNAMIC_ARCH NO_AFFINITY Haswell MAX_THREADS=64
+9:[INFO] [1798216376.363372277] [lslam]: LSLAM_SHARED_ORB mode=f1(F1-T) (experimental; default F0 unless f1)
+stopping after 25.72s established mapping
+smoke_done mode=f1 utc=2026-12-25T16:33:36Z
+n_rows=1159 n_steady=1157 shared_extract_frames=868 match_shared=868 match_orb1000=289
+init_med=4.858 match_med=2.150 total_med=8.336 total_p95=10.031
+detect_init_med=4.457 detect_match_med=0.196
+n_feats_med=101.0 n_matches_med=50.0 ransac_hyps_med=1.0
+steady_span_s=29.7

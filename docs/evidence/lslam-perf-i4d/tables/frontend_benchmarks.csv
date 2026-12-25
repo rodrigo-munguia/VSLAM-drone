@@ -1,0 +1,9 @@
+variant,metric,median_ms,p95_ms,source
+B0_isolated,combined_frontend,5.19,5.55,i4c1_bench
+B3_isolated,combined_frontend,4.35,4.70,i4c1_bench
+B0_ops,combined_init_match,7.371835,8.569880000000001,i4d_smoke
+B3_ops,combined_init_match,5.9279,7.11638,i4d_smoke
+B0_ops,total_visual,8.911069999999999,10.3439,i4d_smoke
+B3_ops,total_visual,7.544074999999999,9.0602,i4d_smoke
+B0_ops,detect_match,0.198571,0.22237,i4d_smoke
+B3_ops,detect_match,0.001522,4.02793,i4d_smoke

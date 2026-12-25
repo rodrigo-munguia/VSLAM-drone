@@ -1,0 +1,7 @@
+variant,shared_orb_nfeatures,match_policy,ssc_budget,note
+B0,2000,f1t_1000,50,F1-T ref 2000/1000+ties
+B1,1500,f1t_1000,50,1500/1000+ties
+B2,1200,f1t_1000,50,1200/1000+ties
+B3,1000,full_pool,50,1000/all (no downselect)
+B4,1000,f1t_750,50,1000/750+ties
+B5,750,full_pool,50,750/all

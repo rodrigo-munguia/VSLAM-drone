@@ -20,6 +20,8 @@ void EKF::Visual_update_e(FRAME *frame)
    const auto t_all = clock::now();
    auto t0 = t_all;
 
+   begin_visual_frame_orb_pool(frame);
+
    Visual_delete_feats(); // delete old/bad visual features
    const double delete_ms = prof ? localslam::visual_profile::ms_since(t0) : 0.0;
 

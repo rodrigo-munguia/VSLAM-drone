@@ -46,6 +46,7 @@ set(SOURCE_FILES
   src/ekf_rangetobase_update.cpp
   src/ekf_visual_update.cpp
   src/ekf_visual_aux_methods.cpp
+  src/ekf_visual_shared_orb.cpp
   ../common/anms/anms.cpp
   ../common/Vision/vision.cpp
   src/ekf_Jacobians.cpp
@@ -296,6 +297,18 @@ if(BUILD_TESTING)
     if(TARGET test_perf_i1b_batch_block)
       target_link_libraries(test_perf_i1b_batch_block localslam_component)
       target_include_directories(test_perf_i1b_batch_block PRIVATE src ../common)
+    endif()
+
+    ament_add_gtest(test_perf_i3a_copy_opt test/test_perf_i3a_copy_opt.cpp)
+    if(TARGET test_perf_i3a_copy_opt)
+      target_link_libraries(test_perf_i3a_copy_opt localslam_component)
+      target_include_directories(test_perf_i3a_copy_opt PRIVATE src ../common)
+    endif()
+
+    ament_add_gtest(test_perf_i4c_shared_orb test/test_perf_i4c_shared_orb.cpp)
+    if(TARGET test_perf_i4c_shared_orb)
+      target_link_libraries(test_perf_i4c_shared_orb localslam_component)
+      target_include_directories(test_perf_i4c_shared_orb PRIVATE src ../common)
     endif()
 
     ament_add_gtest(test_time_diag test/test_time_diag.cpp

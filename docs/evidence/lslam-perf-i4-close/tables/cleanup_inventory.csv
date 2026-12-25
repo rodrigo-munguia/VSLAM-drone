@@ -1,0 +1,20 @@
+action,path,rationale
+promoted,src/localslam/src/ekf_visual_shared_orb.{hpp,cpp},Shared ORB1000 production + F0 fallback; f1 rejected
+promoted,src/localslam/src/ekf.hpp,default SharedOrbMode::Orb1000
+promoted,src/localslam/src/ekf_visual_aux_methods.cpp,lazy ORB1000 pool; delayed init independent
+promoted,src/localslam/src/ekf_visual_match_feats.cpp,B3 full Mat header; F0 independent ORB1000
+promoted,src/localslam/src/localslam_component.cpp,startup mode diagnostics
+retained_i3a,src/localslam/src/ekf_quat_attitude.cpp,quaternion normalization block transforms
+retained_i3a,src/localslam/src/ekf.cpp,prediction write-set rollback
+added_tests,src/localslam/test/test_perf_i3a_copy_opt.cpp,I3a regression
+added_tests,src/localslam/test/test_perf_i4c_shared_orb.cpp,SharedOrbClose / F0 / indexing lifecycle
+removed_production,F1-T ORB2000 shared branch + octave down-select,superseded by B3
+removed_production,matching descriptor subset gather / F1-T index lists,B3 uses full pool
+removed_production,LSLAM_SHARED_ORB=f1 production path,migration error only
+preserved_historical,docs/evidence/lslam-perf-i4c/scripts/f1t_downselect.hpp,standalone historical bench helper
+preserved_historical,docs/evidence/lslam-perf-i4c1/**,B0–B5 budget study evidence
+docs,docs/design/localslam-computational-performance.md,I3a + I4-CLOSE production architecture
+docs,docs/evidence/lslam-perf-i3a…i4d + i4-close,compact reports/tables/plots/scripts
+gitignore,.gitignore,unignore evidence logs/; keep ctest_* ignored
+excluded_artifacts,artifacts/experiments/lslam-perf-i4-close/**,large Webots recordings not committed
+unstaged_unrelated,docs/evidence/lslam-perf-i2-close/REPORT.md,I2-CLOSE expansion retained unstaged (optional follow-up)

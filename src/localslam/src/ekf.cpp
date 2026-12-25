@@ -37,6 +37,48 @@ void activate_configured_attitude_session(
   localslam::validate_attitude_representation_configuration(par);
   session.lock(localslam::attitude_representation_of(par));
 }
+
+// LSLAM-PERF-I3a: measurement-time prediction write set is robot state +
+// Prr/Prm/Pmr (+ Pc). Landmark means and Pmm are unchanged by noise-driven
+// prediction (Euler and quaternion). Snapshot once per propagation interval.
+struct PredictionRollbackBackup {
+  arma::vec::fixed<13> x_robot;
+  arma::mat::fixed<13, 13> Prr;
+  arma::mat Prm;
+  arma::mat Pmr;
+  arma::mat::fixed<2, 2> Pc;
+  arma::uword n{0};
+};
+
+PredictionRollbackBackup capture_prediction_rollback(
+  const arma::vec & x, const arma::mat & P, const arma::mat::fixed<2, 2> & Pc)
+{
+  PredictionRollbackBackup b;
+  b.n = x.n_elem;
+  b.x_robot = x.subvec(0, 12);
+  b.Prr = P(arma::span(0, 12), arma::span(0, 12));
+  b.Pc = Pc;
+  if (b.n > 13) {
+    b.Prm = P(arma::span(0, 12), arma::span(13, b.n - 1));
+    b.Pmr = P(arma::span(13, b.n - 1), arma::span(0, 12));
+  }
+  return b;
+}
+
+void restore_prediction_rollback(
+  arma::vec & x,
+  arma::mat & P,
+  arma::mat::fixed<2, 2> & Pc,
+  const PredictionRollbackBackup & b)
+{
+  x.subvec(0, 12) = b.x_robot;
+  P(arma::span(0, 12), arma::span(0, 12)) = b.Prr;
+  if (b.n > 13) {
+    P(arma::span(0, 12), arma::span(13, b.n - 1)) = b.Prm;
+    P(arma::span(13, b.n - 1), arma::span(0, 12)) = b.Pmr;
+  }
+  Pc = b.Pc;
+}
 }  // namespace
 
 
@@ -1376,6 +1418,13 @@ EKF::PhysicalPropagateReport EKF::propagate_physical_interval(double dt_total)
     "prediction_meas_time", static_cast<int>(x.size()));
   double integrated = 0.0;
   for (int guard = 0; integrated + kRemainEps < dt_total; ++guard) {
+    if (test_fail_prediction_after_substeps_ >= 0 &&
+        rpt.substeps >= test_fail_prediction_after_substeps_) {
+      rpt.integrated_s = integrated;
+      rpt.unaccounted_s = std::max(0.0, dt_total - integrated);
+      rpt.success = false;
+      return rpt;
+    }
     if (guard >= kMaxSubsteps) {
       rpt.integrated_s = integrated;
       rpt.unaccounted_s = std::max(0.0, dt_total - integrated);
@@ -1701,15 +1750,21 @@ EKF::NominalPhysicalPredictResult EKF::propagate_authoritative_state_to_time(
     return r;
   }
 
-  const arma::vec x_before = x;
-  const arma::mat P_before = P;
-  const arma::mat::fixed<2, 2> Pc_before = Pc;
+  // LSLAM-PERF-I3a: back up prediction write-set only (robot + Prr/Prm/Pmr + Pc).
+  PredictionRollbackBackup before;
+  {
+    localslam::stage_profile::Scoped _sp_bak(
+      "prediction_backup", static_cast<int>(x.size()));
+    before = capture_prediction_rollback(x, P, Pc);
+  }
   r.applied_dt_s = dt_step;
   r.propagate = propagate_physical_interval(dt_step);
   if (!r.propagate.success) {
-    x = x_before;
-    P = P_before;
-    Pc = Pc_before;
+    {
+      localslam::stage_profile::Scoped _sp_rst(
+        "prediction_restore", static_cast<int>(x.size()));
+      restore_prediction_rollback(x, P, Pc, before);
+    }
     r.skipped_propagation_failed = true;
     if (localslam::time_diag::enabled()) {
       localslam::time_diag::record_meas_b3e_prediction_only_failure();
@@ -1845,14 +1900,18 @@ EKF::MeasStepContext EKF::run_measurement_time_prediction(DATA & dat)
   }
 
   ctx.did_propagate = true;
-  const arma::vec x_before = x;
-  const arma::mat P_before = P;
-  const arma::mat::fixed<2, 2> Pc_before = Pc;
+  // LSLAM-PERF-I3a: write-set backup (robot + Prr/Prm/Pmr + Pc); Pmm/landmarks stay.
+  PredictionRollbackBackup before;
+  {
+    localslam::stage_profile::Scoped _sp_bak(
+      "prediction_backup", static_cast<int>(x.size()));
+    before = capture_prediction_rollback(x, P, Pc);
+  }
   ctx.propagate = propagate_physical_interval(dt);
   if (!ctx.propagate.success) {
-    x = x_before;
-    P = P_before;
-    Pc = Pc_before;
+    localslam::stage_profile::Scoped _sp_rst(
+      "prediction_restore", static_cast<int>(x.size()));
+    restore_prediction_rollback(x, P, Pc, before);
   }
   if (localslam::time_diag::enabled()) {
     localslam::time_diag::record_meas_time_propagation(

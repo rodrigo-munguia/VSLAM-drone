@@ -1,0 +1,12 @@
+camera-000000.png q=0 f0=0 f1=0 sh=0 bf0=0 fl0=0 flann_self_agree=0
+camera-001036.png q=205 f0=1025 f1=1000 sh=2055 bf0=205 fl0=205 flann_self_agree=205
+camera-002072.png q=205 f0=1024 f1=1000 sh=2072 bf0=205 fl0=205 flann_self_agree=205
+camera-003108.png q=204 f0=1020 f1=1000 sh=2074 bf0=204 fl0=204 flann_self_agree=204
+camera-004144.png q=205 f0=1024 f1=1000 sh=2061 bf0=205 fl0=205 flann_self_agree=205
+camera-005180.png q=205 f0=1022 f1=1000 sh=2046 bf0=205 fl0=205 flann_self_agree=205
+camera-006216.png q=206 f0=1029 f1=1000 sh=2093 bf0=206 fl0=206 flann_self_agree=206
+camera-007252.png q=210 f0=1049 f1=1000 sh=2101 bf0=210 fl0=210 flann_self_agree=210
+camera-008288.png q=205 f0=1025 f1=1000 sh=2072 bf0=205 fl0=205 flann_self_agree=205
+camera-009324.png q=205 f0=1023 f1=1000 sh=2050 bf0=205 fl0=205 flann_self_agree=205
+camera-010360.png q=206 f0=1030 f1=1000 sh=2042 bf0=206 fl0=206 flann_self_agree=206
+camera-011396.png q=204 f0=1019 f1=1000 sh=2051 bf0=204 fl0=204 flann_self_agree=204

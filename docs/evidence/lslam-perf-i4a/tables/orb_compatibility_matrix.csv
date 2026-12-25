@@ -1,0 +1,10 @@
+property,initialization,matching,reuse_compatibility
+input_image,frame->image,frame->image,compatible (same buffer)
+preprocessing,none in LocalSLAM (OpenCV may gray internally),same,compatible; explicit gray optional ~0.02ms
+detection_mask,none,empty Mat,compatible
+ORB_nfeatures,2000,1000,INCOMPATIBLE for identical detect sets
+pyramid_params,1.2/8/16/31/FAST,identical except nfeatures,partial
+selection,"response sort + SSC(50,0.6) + Remove_close",all ORB outputs to FLANN,INCOMPATIBLE policies
+descriptors,compute on filtered Points only,detectAndCompute all candidates,subset possible only if shared detect
+execution_order,BEFORE match,AFTER init,image ORB share OK; map changes before match
+estimator_deps,Remove_close uses PredictedPoint (prior frame),projects current x,image path independent of same-frame match ORB

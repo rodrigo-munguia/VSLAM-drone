@@ -1,0 +1,5 @@
+experiment,rmse_xy_m,endpoint_horizontal_m,horizontal_drift_per_m,traveled_m,eval_span_s,n_samples,note
+QUAD-F0,3.3014,1.0916,0.000704,1550.17,314.02,9814,odom vs truth nearest; Z omitted (frame caveat)
+QUAD-B3,3.1981,2.4903,0.001607,1550.05,313.95,9812,odom vs truth nearest; Z omitted (frame caveat)
+FW-F0,101.1959,100.0159,0.085728,1166.67,77.66,2428,odom vs truth nearest; Z omitted (frame caveat)
+FW-B3,101.3800,100.3618,0.086024,1166.67,77.66,2428,odom vs truth nearest; Z omitted (frame caveat)

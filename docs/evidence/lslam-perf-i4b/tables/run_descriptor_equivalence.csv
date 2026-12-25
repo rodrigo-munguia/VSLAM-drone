@@ -1,0 +1,17 @@
+image,pair,n_overlap_kp,exact_desc,mean_hamming
+camera-000000.png,F0match_vs_F1,0,0,-1
+camera-000777.png,F0match_vs_F1,1000,1000,0
+camera-001554.png,F0match_vs_F1,1000,1000,0
+camera-002331.png,F0match_vs_F1,1000,1000,0
+camera-003108.png,F0match_vs_F1,1000,1000,0
+camera-003885.png,F0match_vs_F1,1000,1000,0
+camera-004662.png,F0match_vs_F1,1000,1000,0
+camera-005439.png,F0match_vs_F1,1000,1000,0
+camera-006216.png,F0match_vs_F1,1000,1000,0
+camera-006993.png,F0match_vs_F1,1000,1000,0
+camera-007770.png,F0match_vs_F1,1000,1000,0
+camera-008547.png,F0match_vs_F1,1000,1000,0
+camera-009324.png,F0match_vs_F1,1000,1000,0
+camera-010101.png,F0match_vs_F1,1000,1000,0
+camera-010878.png,F0match_vs_F1,1000,1000,0
+camera-011655.png,F0match_vs_F1,1000,1000,0

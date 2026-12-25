@@ -1,0 +1,7 @@
+variant,init_availability,spatial_coverage,matching_robustness,combined_latency_med,complexity,recommendation_score,notes
+B0,29.4655,0.417834,29.1724,5.50188,baseline_f1t,,F1-T ref 2000/1000+ties
+B1,32.069,0.453394,29.1552,5.04533,f1t_reduced,,1500/1000+ties
+B2,32.7414,0.46417,29.2069,4.75974,f1t_reduced,,1200/1000+ties
+B3,32.2931,0.457435,29.1724,4.54157,low_full_pool,,1000/all (no downselect)
+B4,32.2931,0.457435,27.3448,4.39248,f1t_reduced,,1000/750+ties
+B5,32.931,0.46417,27.3966,4.18655,low_full_pool,,750/all

@@ -1,0 +1,14 @@
+metric,F0,F1_T,note
+steady_frames,1039,1159,
+steady_span_s,29.26,29.77,established mapping
+n_feats_med,101.0,101.0,
+n_matches_med,52.0,50.0,accepted associations proxy
+ransac_hyps_med,1.0,1.0,
+total_visual_med_ms,11.0579,8.33593,
+combined_init_match_med_ms,9.62238,7.00558,
+tracking_interrupt_frames,0,0,accepted=0 with map
+short_segment_rmse_xy_m,0.2888,0.3823,odom vs truth nearest; short smoke only
+short_segment_rmse_z_m,19.1507,18.5343,
+short_segment_rmse_3d_m,19.1529,18.5383,
+short_segment_n,919,938,
+short_segment_span_s,29.38,29.98,

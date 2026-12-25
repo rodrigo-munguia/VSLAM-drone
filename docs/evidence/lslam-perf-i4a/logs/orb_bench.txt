@@ -1,0 +1,13 @@
+done artifacts/experiments/lslam-perf-i3a/C1-QUAD/dataset/flight.jsonl.sensors/camera-000000.png
+done artifacts/experiments/lslam-perf-i3a/C1-QUAD/dataset/flight.jsonl.sensors/camera-001036.png
+done artifacts/experiments/lslam-perf-i3a/C1-QUAD/dataset/flight.jsonl.sensors/camera-002072.png
+done artifacts/experiments/lslam-perf-i3a/C1-QUAD/dataset/flight.jsonl.sensors/camera-003108.png
+done artifacts/experiments/lslam-perf-i3a/C1-QUAD/dataset/flight.jsonl.sensors/camera-004144.png
+done artifacts/experiments/lslam-perf-i3a/C1-QUAD/dataset/flight.jsonl.sensors/camera-005180.png
+done artifacts/experiments/lslam-perf-i3a/C1-QUAD/dataset/flight.jsonl.sensors/camera-006216.png
+done artifacts/experiments/lslam-perf-i3a/C1-QUAD/dataset/flight.jsonl.sensors/camera-007252.png
+done artifacts/experiments/lslam-perf-i3a/C1-QUAD/dataset/flight.jsonl.sensors/camera-008288.png
+done artifacts/experiments/lslam-perf-i3a/C1-QUAD/dataset/flight.jsonl.sensors/camera-009324.png
+done artifacts/experiments/lslam-perf-i3a/C1-QUAD/dataset/flight.jsonl.sensors/camera-010360.png
+done artifacts/experiments/lslam-perf-i3a/C1-QUAD/dataset/flight.jsonl.sensors/camera-011396.png
+AGG init=3.455 match=3.543 both=6.909 shared=4.415 flann=1.373

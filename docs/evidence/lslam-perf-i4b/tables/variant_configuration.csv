@@ -1,0 +1,4 @@
+variant,orb_when_both,init_selection,match_candidates,class,notes
+F0,ORB2000 detect+compute + ORB1000 dac,SSC+border (no map exclusion in bench),ORB1000 full,reference,production
+F1,single ORB2000 dac,SSC on shared pool + desc row map,per-octave top-K to budget1000,C,OpenCV 4.6 geometric series budget
+F2,single ORB2000 dac,SSC on shared pool,all ~2000 shared kps,C,larger FLANN train

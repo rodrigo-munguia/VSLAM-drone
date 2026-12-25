@@ -1,0 +1,26 @@
+localslam_blas: requested=openblas effective=openblas libdir=/home/rmung/DEV/projects/VSLAM-drone/deps/openblas-pthread threads=1
+mode=orb1000
+LSLAM_SHARED_ORB=orb1000
+SMOKE_WALL_SEC=55
+blas_effective=openblas
+blas_libdir=/home/rmung/DEV/projects/VSLAM-drone/deps/openblas-pthread
+OPENBLAS_NUM_THREADS=1
+OPENCV_NUM_THREADS=1
+lib_sha=05044b2934ab2353a2ed67bada7b6cfc3ab3c45da475203cca177b9b3ffbbdb3
+HEAD=fde7fde8615362c1cf50790115cb28bdbca9f34b
+6:[INFO] [1798217570.899057701] [lslam]: Numerical backend: requested=openblas effective=openblas fallback=0 openblas_threads=1 openblas_parallel=1 maps=/home/rmung/DEV/projects/VSLAM-drone/deps/openblas-pthread/libopenblasp-r0.3.26.so
+7:[INFO] [1798217570.899072292] [lslam]: OpenBLAS config: OpenBLAS 0.3.26 NO_LAPACKE DYNAMIC_ARCH NO_AFFINITY Haswell MAX_THREADS=64
+9:[INFO] [1798217570.899097557] [lslam]: LSLAM_SHARED_ORB mode=orb1000(B3) (experimental; default F0; f1=B0 F1-T; orb1000=B3)
+WARNING: Solid "tag" > Shape  > Appearance "appearance" > ImageTexture : Texture image size of '/tmp/webots-mc-a4a-c8v94xsg/worlds/marker23.png' is not a power of two: rescaling it from 200x200 to 256x256.
+INFO: mc_a4a: Starting controller: python3 -u mc_a4a.py
+INFO: mc_a4a_monitor: Starting controller: python3 -u mc_a4a_monitor.py
+<controller.distance_sensor.DistanceSensor object at 0x7de8bf136f60>
+stopping after 25.68s established mapping
+smoke_done mode=orb1000 utc=2026-12-25T16:53:28Z
+n_rows=1386 n_steady=1379 shared_extract_frames=1379 match_shared=0 match_orb1000=0
+init_med=3.762 match_med=2.033 total_med=7.562 total_p95=9.075
+detect_init_med=3.552 detect_match_med=0.002
+n_feats_med=101.0 n_matches_med=56.0 ransac_hyps_med=1.0
+steady_span_s=28.7
+INFO: mc_a4a: Terminating.
+INFO: mc_a4a_monitor: Terminating.

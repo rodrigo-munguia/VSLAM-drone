@@ -1,0 +1,10 @@
+variant,n_frames,mean_extracted,mean_match_pool,mean_overlap_orb1000,mean_b3_exact_desc_vs_orb1000
+B0,58,2066.78,1033.1,1,
+B1,58,1550.62,1033.1,1,
+B2,58,1241.17,1033.1,1,
+B3,58,1033.1,1033.1,1,1
+B4,58,1033.1,776.397,0.751576,
+B5,58,776.397,776.397,0.751576,
+ORB1000_ref,58,(independent),,,
+B3_count_delta_vs_orb1000_mean,0
+B3_overlap_vs_orb1000_mean,1

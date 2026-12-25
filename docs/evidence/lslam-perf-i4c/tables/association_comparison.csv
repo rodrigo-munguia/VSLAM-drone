@@ -1,0 +1,12 @@
+metric,value,note
+n_images,39,
+f0_accepted_total,3120,
+f1t_accepted_total,3120,
+query_both_accepted,3120,same-image self-descriptor
+lost_vs_f0,0,
+extra_vs_f0,0,
+mean_f0_hamming,0,
+mean_f1t_hamming,0,
+mean_f0_ratio,0,
+mean_f1t_ratio,0,
+limitation,1,historical landmark descriptors not recovered; self-descriptor probe + live smoke used

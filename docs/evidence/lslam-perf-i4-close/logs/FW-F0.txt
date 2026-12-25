@@ -1,0 +1,25 @@
+localslam_blas: requested=openblas effective=openblas libdir=/home/rmung/DEV/projects/VSLAM-drone/deps/openblas-pthread threads=1
+mode=f0
+platform=fixed
+LSLAM_SHARED_ORB=f0
+duration_policy=full_earth_rectangle_oval
+rationale=sustained mapping, turns, replenishment, horizontal drift (I4-CLOSE)
+blas_effective=openblas
+blas_libdir=/home/rmung/DEV/projects/VSLAM-drone/deps/openblas-pthread
+OPENBLAS_NUM_THREADS=1
+OPENCV_NUM_THREADS=1
+lib_sha=05044b2934ab2353a2ed67bada7b6cfc3ab3c45da475203cca177b9b3ffbbdb3
+HEAD=fde7fde8615362c1cf50790115cb28bdbca9f34b
+started_utc=2026-12-25T17:10:17Z
+6:[INFO] [1798218617.624408777] [lslam]: Numerical backend: requested=openblas effective=openblas fallback=0 openblas_threads=1 openblas_parallel=1 maps=/home/rmung/DEV/projects/VSLAM-drone/deps/openblas-pthread/libopenblasp-r0.3.26.so
+7:[INFO] [1798218617.624423511] [lslam]: OpenBLAS config: OpenBLAS 0.3.26 NO_LAPACKE DYNAMIC_ARCH NO_AFFINITY Haswell MAX_THREADS=64
+9:[INFO] [1798218617.624447092] [lslam]: LSLAM_SHARED_ORB mode=f0 (experimental; default F0; f1=B0 F1-T; orb1000=B3)
+WARNING: Solid "tag" > Shape  > Appearance "appearance" > ImageTexture : Texture image size of '/tmp/webots-fixed-wing-fmd40anz/worlds/marker23.png' is not a power of two: rescaling it from 200x200 to 256x256.
+INFO: fixed_wing_controller: Starting controller: python3 -u fixed_wing_controller.py
+INFO: fixed_wing_controller: Terminating.
+mission_done mode=f0 platform=fixed utc=2026-12-25T17:11:32Z
+n_rows=2426 n_steady=2423 shared_extract=0
+total_med=12.395 total_p95=13.801 comb_med=10.750
+n_feats_med=104.0 n_matches_med=54.0 n_init_excl_med=0.0
+n_orb_extract_med=0.0 n_match_cands_med=1031.0
+steady_span_s=65.9

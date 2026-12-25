@@ -1,0 +1,8 @@
+metric,B0_F1T,B3_orb1000,note
+n_init_excl_med,3.0,1.0,after live Remove_close
+n_orb_extract_med,2047.0,1026.0,
+n_feats_med,103.0,101.0,
+mean_feat_delta,0.032541776605101144,0.028852920478536243,frame-to-frame map size change
+frames_feat_decrease,488,555,
+zero_excl_with_extract,124,217,detect_init>1ms & excl=0
+steady_span_s,29.42,29.51,

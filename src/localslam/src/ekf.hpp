@@ -9,6 +9,7 @@
 #include "attitude_representation.hpp"
 #include "localslam_types.hpp"
 #include "ekf_types.hpp"
+#include "ekf_visual_shared_orb.hpp"
 #include <opencv2/opencv.hpp>
 #include "../../common/keyframe_types.hpp"
 #include "../../common/Vision/vision.hpp"
@@ -41,8 +42,8 @@ class EKF
             store.n_anchors_per_frame.first.clear();
             store.n_anchors_per_frame.second.clear();
             store.time_per_frame.first.clear(); 
-            store.time_per_frame.second.clear();                       
-            
+            store.time_per_frame.second.clear();
+            shared_orb_mode_ = localslam::shared_orb_mode_from_env();
         }
         
          
@@ -474,8 +475,54 @@ class EKF
           const cv::Point2d & uvd, double range_eff, double sig_depth);
         /** Test helper: latch a keyframe snapshot as if SelectKeyFrames ran. */
         void test_arm_pending_keyframe(const KEYFRAME & kf);
+        /**
+         * LSLAM-PERF-I3a test: fail propagate_physical_interval once the reported
+         * substep count reaches n (n=0 → fail before first substep). -1 disables.
+         */
+        void test_set_fail_prediction_after_substeps(int n)
+        {
+          test_fail_prediction_after_substeps_ = n;
+        }
+        /** LSLAM-PERF-I4c: force shared-ORB mode in tests (default from env). */
+        void test_set_shared_orb_mode(localslam::SharedOrbMode mode)
+        {
+          shared_orb_mode_ = mode;
+        }
+        localslam::SharedOrbMode test_shared_orb_mode() const
+        {
+          return shared_orb_mode_;
+        }
+        const localslam::FrameOrbPool & test_frame_orb_pool() const
+        {
+          return frame_orb_pool_;
+        }
+        void test_begin_visual_frame_orb_pool(FRAME * frame)
+        {
+          begin_visual_frame_orb_pool(frame);
+        }
+        void test_ensure_shared_orb_pool(FRAME * frame, bool charge_to_init = true)
+        {
+          ensure_shared_orb_pool(frame, charge_to_init);
+        }
+        void test_select_init_from_shared_pool(
+          FRAME * frame,
+          std::vector<cv::KeyPoint> & Points,
+          cv::Mat & Descriptors)
+        {
+          select_init_from_shared_pool(frame, Points, Descriptors);
+        }
 
 private:
+        int test_fail_prediction_after_substeps_{-1};
+        localslam::SharedOrbMode shared_orb_mode_{localslam::SharedOrbMode::Orb1000};
+        localslam::FrameOrbPool frame_orb_pool_{};
+        uint64_t visual_frame_seq_{0};
+        void begin_visual_frame_orb_pool(FRAME * frame);
+        void ensure_shared_orb_pool(FRAME * frame, bool charge_to_init);
+        void select_init_from_shared_pool(
+          FRAME * frame,
+          std::vector<cv::KeyPoint> & Points,
+          cv::Mat & Descriptors);
         slam_identity::UuidBytes ref_session_id_{slam_identity::nil_uuid()};
         uint64_t ref_epoch_id_{0};
         uint64_t next_keyframe_id_{1};

@@ -1,0 +1,6 @@
+component,source,med_ms,class,notes
+ORB detectAndCompute(1000),ops I3a detect_match,4.63814,measured,empty mask
+ORB detectAndCompute(1000),isolated bench,3.543,measured,BGRA 400x240 OPENCV_NUM_THREADS=1
+FLANN-LSH knn+ratio,isolated ~80 query,1.373,measured,"LshIndexParams(12,20,2)"
+Projection+assoc+KF,ops residual,1.04523,estimated,ops residual minus ~flann; flann nested in match
+match_ms total,ops,6.68337,measured,

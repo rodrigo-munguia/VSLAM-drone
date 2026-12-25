@@ -1,0 +1,4 @@
+variant,frontend_med_ms,delta_vs_f0,init_overlap,match_kp_overlap,bf_assoc_agree,flann_cost,complexity,recommend
+F0,8.142,0,1.0,1.0,1.0,1.141,baseline,retain as default
+F1,5.606,-2.536,1.0,0.973,0.975,1.092,simple octave downselect,SELECT for I4c
+F2,6.443,-1.699,1.0,1.0,1.0,2.112,simplest shared pool,runner-up; FLANN tax

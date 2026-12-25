@@ -1,9 +1,122 @@
 #include "ekf.hpp"
 #include "visual_profile.hpp"
+#include "ekf_visual_shared_orb.hpp"
 #include "../../common/anms/anms.h"
+#include <algorithm>
 #include <chrono>
+#include <cmath>
+#include <numeric>
 
 
+
+void EKF::begin_visual_frame_orb_pool(FRAME * frame)
+{
+  ++visual_frame_seq_;
+  frame_orb_pool_ = localslam::FrameOrbPool{};
+  frame_orb_pool_.image_seq = visual_frame_seq_;
+  (void)frame;
+}
+
+void EKF::ensure_shared_orb_pool(FRAME * frame, bool charge_to_init)
+{
+  constexpr int kNfeat = 1000;
+  if (frame_orb_pool_.valid && frame_orb_pool_.shared_extract &&
+      frame_orb_pool_.image_seq == visual_frame_seq_ &&
+      frame_orb_pool_.nfeatures_requested == kNfeat) {
+    return;
+  }
+  if (frame == nullptr || frame->image.empty()) {
+    frame_orb_pool_.valid = false;
+    return;
+  }
+  using clock = std::chrono::steady_clock;
+  const bool prof = localslam::visual_profile::enabled();
+  const auto t0 = clock::now();
+  cv::Ptr<cv::ORB> orb =
+    cv::ORB::create(kNfeat, 1.2f, 8, 16, 0, 2, cv::ORB::FAST_SCORE, 31, 5);
+  frame_orb_pool_.keypoints.clear();
+  frame_orb_pool_.descriptors.release();
+  orb->detectAndCompute(
+    frame->image, cv::Mat(), frame_orb_pool_.keypoints, frame_orb_pool_.descriptors);
+  frame_orb_pool_.valid = !frame_orb_pool_.keypoints.empty() &&
+                          !frame_orb_pool_.descriptors.empty() &&
+                          static_cast<int>(frame_orb_pool_.keypoints.size()) ==
+                            frame_orb_pool_.descriptors.rows;
+  frame_orb_pool_.shared_extract = frame_orb_pool_.valid;
+  frame_orb_pool_.nfeatures_requested = kNfeat;
+  frame_orb_pool_.image_seq = visual_frame_seq_;
+  if (prof) {
+    const double ms = localslam::visual_profile::ms_since(t0);
+    if (charge_to_init) {
+      localslam::visual_profile::note_detect_init_ms(ms);
+    } else {
+      localslam::visual_profile::note_detect_match_ms(ms);
+    }
+    localslam::visual_profile::note_shared_orb_extract(true);
+    localslam::visual_profile::note_orb_extract_count(
+      static_cast<int>(frame_orb_pool_.keypoints.size()));
+  }
+}
+
+void EKF::select_init_from_shared_pool(
+  FRAME * frame,
+  std::vector<cv::KeyPoint> & Points,
+  cv::Mat & Descriptors)
+{
+  Points.clear();
+  Descriptors.release();
+  ensure_shared_orb_pool(frame, true);
+  if (!frame_orb_pool_.valid) {
+    return;
+  }
+  // Carry pool row indices in KeyPoint::class_id through SSC / Remove_close_points
+  // (copies preserve class_id; avoid float coordinate re-association).
+  std::vector<int> order(frame_orb_pool_.keypoints.size());
+  std::iota(order.begin(), order.end(), 0);
+  std::sort(order.begin(), order.end(), [&](int a, int b) {
+    return frame_orb_pool_.keypoints[static_cast<size_t>(a)].response >
+           frame_orb_pool_.keypoints[static_cast<size_t>(b)].response;
+  });
+  std::vector<cv::KeyPoint> sorted;
+  sorted.reserve(order.size());
+  for (int i : order) {
+    cv::KeyPoint kp = frame_orb_pool_.keypoints[static_cast<size_t>(i)];
+    kp.class_id = i;
+    sorted.push_back(kp);
+  }
+  const int numRetPoints = PAR.Images_number_candidate_points_detected;
+  std::vector<cv::KeyPoint> sscKP =
+    Ssc(sorted, numRetPoints, 0.6f, frame->image.cols, frame->image.rows);
+
+  std::vector<cv::KeyPoint> filtered;
+  Remove_close_points(filtered, sscKP);
+
+  std::vector<int> rows;
+  rows.reserve(filtered.size());
+  for (const auto & pk : filtered) {
+    const int best = pk.class_id;
+    if (best < 0 ||
+        best >= static_cast<int>(frame_orb_pool_.keypoints.size()) ||
+        best >= frame_orb_pool_.descriptors.rows) {
+      continue;
+    }
+    Points.push_back(frame_orb_pool_.keypoints[static_cast<size_t>(best)]);
+    rows.push_back(best);
+  }
+  if (localslam::visual_profile::enabled()) {
+    localslam::visual_profile::note_init_excl_count(static_cast<int>(rows.size()));
+  }
+  if (rows.empty()) {
+    return;
+  }
+  Descriptors.create(
+    static_cast<int>(rows.size()), frame_orb_pool_.descriptors.cols,
+    frame_orb_pool_.descriptors.type());
+  for (size_t i = 0; i < rows.size(); ++i) {
+    frame_orb_pool_.descriptors.row(rows[i]).copyTo(
+      Descriptors.row(static_cast<int>(i)));
+  }
+}
 
 //--------------------------------------------------------------------------
 // 
@@ -54,6 +167,23 @@ void EKF::Get_img_points_for_init_feats(FRAME *frame, vector<cv::KeyPoint>& Poin
     using clock = std::chrono::steady_clock;
     const bool prof = localslam::visual_profile::enabled();
     const auto t_detect = clock::now();
+
+    // Shared ORB1000 (production default): undelayed path consumes frame-local pool.
+    // Delayed init retains the historical independent ORB path.
+    if (shared_orb_mode_ == localslam::SharedOrbMode::Orb1000 &&
+        PAR.Visual_init_feats_method == "undelayed_range") {
+      select_init_from_shared_pool(frame, Points, Descriptors);
+      if (prof) {
+        // detect_init_ms already noted inside ensure_shared_orb_pool when extract runs.
+        if (!frame_orb_pool_.shared_extract) {
+          localslam::visual_profile::note_detect_init_ms(
+            localslam::visual_profile::ms_since(t_detect));
+        }
+      }
+      (void)Patches_init;
+      (void)Patches_match;
+      return;
+    }
 
     vector<cv::KeyPoint> keyPoints;
 

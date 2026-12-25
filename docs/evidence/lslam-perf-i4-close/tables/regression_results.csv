@@ -1,0 +1,4 @@
+suite,backend,threads,targets,passed,failed,notes
+localslam_ctest,OpenBLAS,1,52,52,0,post-cleanup production default Orb1000
+localslam_ctest,system_netlib,1,52,52,0,dual-backend gate for I3a+I4 consolidation
+smoke_default_quad,OpenBLAS,1,1,1,0,LSLAM_SHARED_ORB unset → mode=orb1000; ~29.5 s steady mapping

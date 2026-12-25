@@ -1,0 +1,5 @@
+experiment,n_matches_med,n_matches_p10,ransac_med,interrupts
+QUAD-F0,48.0,40.0,1.0,0
+QUAD-B3,55.0,47.0,1.0,0
+FW-F0,54.0,46.0,1.0,0
+FW-B3,61.0,53.0,1.0,0

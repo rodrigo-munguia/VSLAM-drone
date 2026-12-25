@@ -1,0 +1,9 @@
+quantity,modified_by_prediction,backed_up_i3a,notes
+robot state x[0:12],yes,yes,Euler and quat
+landmark means,no,no,static landmark model verified in production
+Prr 13x13,yes,yes,
+Prm / Pmr cross,yes,yes,both blocks independently
+Pmm landmark-landmark,no,no,exact preservation required
+Pc 2x2,yes if Compute_Pc_flag,yes,
+state_time_,committed only after success,n/a-restore-not-needed,failure leaves prior timestamp
+prediction metadata / substep counters,report only,n/a,

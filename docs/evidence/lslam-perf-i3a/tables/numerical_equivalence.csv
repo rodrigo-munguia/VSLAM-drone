@@ -1,0 +1,8 @@
+case,metric,tolerance,result
+norm vs dense TPT reference,max|P_prod-P_ref|,1e-11,PASS
+norm vs legacy full-copy (symmetric P),max|P_prod-P_leg|,1e-11,PASS
+norm Pss exact preservation,max|Pss'-Pss|,0 exact,PASS
+norm asymmetric cross vs dense,max|P_prod-P_ref|,1e-11,PASS
+prediction landmarks/Pmm untouched,exact,0,PASS
+prediction path vs direct substeps,"max|x|,|P|",1e-11,PASS
+post-failure subsequent predict vs clean,"max|x|,|P|",1e-12,PASS

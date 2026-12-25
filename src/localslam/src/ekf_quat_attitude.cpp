@@ -149,6 +149,10 @@ bool build_attitude_R_theta_from_euler_sigmas(
 
 bool normalize_quaternion_state_covariance(arma::vec & x, arma::mat & P)
 {
+  // LSLAM-PERF-I3a: transform only quaternion-related blocks.
+  // Validation still scans the full covariance (P.is_finite) as before.
+  // Cross-blocks are computed independently (no symmetry assumption):
+  //   Pqq' = Jn Pqq Jnᵀ,  Pqs' = Jn Pqs,  Psq' = Psq Jnᵀ,  Pss unchanged.
   if (static_cast<int>(x.n_elem) < 4) {
     return false;
   }
@@ -170,18 +174,22 @@ bool normalize_quaternion_state_covariance(arma::vec & x, arma::mat & P)
   }
 
   const arma::uword n = x.n_elem;
-  arma::mat P_new = P;
-  const arma::mat P_qq = P(arma::span(0, 3), arma::span(0, 3));
-  P_new(arma::span(0, 3), arma::span(0, 3)) = Jq * P_qq * Jq.t();
-  if (n > 4) {
-    const arma::mat P_qr = P(arma::span(0, 3), arma::span(4, n - 1));
-    const arma::mat P_qr_new = Jq * P_qr;
-    P_new(arma::span(0, 3), arma::span(4, n - 1)) = P_qr_new;
-    P_new(arma::span(4, n - 1), arma::span(0, 3)) = P_qr_new.t();
+  // Materialize transformed blocks in temporaries before writing back (alias-safe).
+  const arma::mat::fixed<4, 4> P_qq_new =
+    Jq * P(arma::span(0, 3), arma::span(0, 3)) * Jq.t();
+  if (n == 4) {
+    x.subvec(0, 3) = q_unit;
+    P(arma::span(0, 3), arma::span(0, 3)) = P_qq_new;
+    return true;
   }
 
+  const arma::mat P_qs_new = Jq * P(arma::span(0, 3), arma::span(4, n - 1));
+  const arma::mat P_sq_new = P(arma::span(4, n - 1), arma::span(0, 3)) * Jq.t();
+
   x.subvec(0, 3) = q_unit;
-  P = P_new;
+  P(arma::span(0, 3), arma::span(0, 3)) = P_qq_new;
+  P(arma::span(0, 3), arma::span(4, n - 1)) = P_qs_new;
+  P(arma::span(4, n - 1), arma::span(0, 3)) = P_sq_new;
   return true;
 }
 

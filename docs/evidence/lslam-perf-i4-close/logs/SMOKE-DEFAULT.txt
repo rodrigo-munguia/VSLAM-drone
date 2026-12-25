@@ -1,0 +1,17 @@
+localslam_blas: requested=openblas effective=openblas libdir=/home/rmung/DEV/projects/VSLAM-drone/deps/openblas-pthread threads=1
+mode=default
+platform=multirotor
+LSLAM_SHARED_ORB=unset
+duration_policy=full_earth_rectangle_oval
+rationale=sustained mapping, turns, replenishment, horizontal drift (I4-CLOSE)
+blas_effective=openblas
+blas_libdir=/home/rmung/DEV/projects/VSLAM-drone/deps/openblas-pthread
+OPENBLAS_NUM_THREADS=1
+OPENCV_NUM_THREADS=1
+lib_sha=193d9fc53a6e23ea7b0f87424fa49c17e96de6d09334b3af44e296f5e289f6f3
+HEAD=fde7fde8615362c1cf50790115cb28bdbca9f34b
+started_utc=2026-12-25T17:15:42Z
+6:[INFO] [1798218943.498762766] [lslam]: Numerical backend: requested=openblas effective=openblas fallback=0 openblas_threads=1 openblas_parallel=1 maps=/home/rmung/DEV/projects/VSLAM-drone/deps/openblas-pthread/libopenblasp-r0.3.26.so
+7:[INFO] [1798218943.498778406] [lslam]: OpenBLAS config: OpenBLAS 0.3.26 NO_LAPACKE DYNAMIC_ARCH NO_AFFINITY Haswell MAX_THREADS=64
+9:[INFO] [1798218943.498804702] [lslam]: LSLAM_SHARED_ORB mode=orb1000 (default orb1000 shared; f0=independent fallback)
+Terminated

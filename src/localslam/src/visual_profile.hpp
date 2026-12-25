@@ -110,6 +110,12 @@ struct StageRow {
   double hi_batch_ms{0};
   int n_li{0};
   int n_hi{0};
+  // LSLAM-PERF-I4c optional ORB extract accounting (0 when unused).
+  int shared_orb_extract{0};   // 1 if this frame ran shared ORB extract
+  int match_orb_path{0};       // 0=none, 1=F1-T subset, 2=indep ORB1000, 3=B3 full pool
+  int n_match_cands{0};
+  int n_orb_extract{0};        // keypoints from shared/independent extract when noted
+  int n_init_excl{0};          // init candidates after Remove_close (shared path)
 };
 
 struct ConvertRow {
@@ -148,6 +154,11 @@ inline thread_local double tls_rescue_ms = 0.0;
 inline thread_local double tls_hi_batch_ms = 0.0;
 inline thread_local int tls_n_li = 0;
 inline thread_local int tls_n_hi = 0;
+inline thread_local int tls_shared_orb_extract = 0;
+inline thread_local int tls_match_orb_path = 0;
+inline thread_local int tls_n_match_cands = 0;
+inline thread_local int tls_n_orb_extract = 0;
+inline thread_local int tls_n_init_excl = 0;
 
 inline void note_detect_init_ms(double ms)
 {
@@ -157,6 +168,29 @@ inline void note_detect_init_ms(double ms)
 inline void note_detect_match_ms(double ms)
 {
   tls_detect_match_ms = ms;
+}
+
+inline void note_shared_orb_extract(bool ran)
+{
+  if (ran) {
+    tls_shared_orb_extract = 1;
+  }
+}
+
+inline void note_match_orb_path(int path, int n_cands)
+{
+  tls_match_orb_path = path;
+  tls_n_match_cands = n_cands;
+}
+
+inline void note_orb_extract_count(int n)
+{
+  tls_n_orb_extract = n;
+}
+
+inline void note_init_excl_count(int n)
+{
+  tls_n_init_excl = n;
 }
 
 inline void note_ransac_hyp(double hyp_ms, double hyp_matrix_ms, int hyps)
@@ -214,6 +248,11 @@ inline void write_stage_row(
   r.hi_batch_ms = tls_hi_batch_ms;
   r.n_li = tls_n_li;
   r.n_hi = tls_n_hi;
+  r.shared_orb_extract = tls_shared_orb_extract;
+  r.match_orb_path = tls_match_orb_path;
+  r.n_match_cands = tls_n_match_cands;
+  r.n_orb_extract = tls_n_orb_extract;
+  r.n_init_excl = tls_n_init_excl;
   tls_detect_init_ms = 0.0;
   tls_detect_match_ms = 0.0;
   tls_ransac_hyp_ms = 0.0;
@@ -224,6 +263,11 @@ inline void write_stage_row(
   tls_hi_batch_ms = 0.0;
   tls_n_li = 0;
   tls_n_hi = 0;
+  tls_shared_orb_extract = 0;
+  tls_match_orb_path = 0;
+  tls_n_match_cands = 0;
+  tls_n_orb_extract = 0;
+  tls_n_init_excl = 0;
   std::lock_guard<std::mutex> lock(buf_mu());
   stage_buf().push_back(r);
 }
@@ -288,7 +332,8 @@ inline void flush_pending()
           f << "mono_ms,delete_ms,detect_init_ms,init_ms,detect_match_ms,match_ms,"
                "correct_ms,total_ms,n_matches,accepted,n_feats,n_anchors,x_len,img_w,img_h,"
                "ransac_hyp_ms,ransac_hyp_matrix_ms,ransac_hyps,"
-               "li_batch_ms,rescue_ms,hi_batch_ms,n_li,n_hi\n";
+               "li_batch_ms,rescue_ms,hi_batch_ms,n_li,n_hi,"
+               "shared_orb_extract,match_orb_path,n_match_cands,n_orb_extract,n_init_excl\n";
         }
         stage_header = true;
       }
@@ -299,7 +344,8 @@ inline void flush_pending()
           << r.n_anchors << ',' << r.x_len << ',' << r.img_w << ',' << r.img_h << ','
           << r.ransac_hyp_ms << ',' << r.ransac_hyp_matrix_ms << ',' << r.ransac_hyps << ','
           << r.li_batch_ms << ',' << r.rescue_ms << ',' << r.hi_batch_ms << ',' << r.n_li
-          << ',' << r.n_hi << '\n';
+          << ',' << r.n_hi << ',' << r.shared_orb_extract << ',' << r.match_orb_path << ','
+          << r.n_match_cands << ',' << r.n_orb_extract << ',' << r.n_init_excl << '\n';
       }
     }
   }

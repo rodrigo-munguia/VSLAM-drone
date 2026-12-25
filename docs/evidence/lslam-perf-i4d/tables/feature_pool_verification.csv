@@ -1,0 +1,8 @@
+check,result,detail
+b3_vs_indep_orb1000_identity,PASS,unit test exact kp+desc
+b3_init_preserves_match_pool_order,PASS,unit test
+b3_no_f1t_indices,PASS,unit test
+f0_default,PASS,
+f1_b0_preserved,PASS,
+orb1000_selector,PASS,
+ctest,PASS,52/52

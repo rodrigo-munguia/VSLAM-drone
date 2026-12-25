@@ -22,6 +22,7 @@
 #include "meas_time_config.hpp"
 #include "post_cycle_publish.hpp"
 #include "opencv_thread_config.hpp"
+#include "ekf_visual_shared_orb.hpp"
 #include "historical_orientation.hpp"
 #include "historical_external_xy.hpp"
 #include "historical_external_velocity.hpp"
@@ -137,6 +138,16 @@ EKFslam::EKFslam(const rclcpp::NodeOptions & options)
     PAR.Range_allow_altitude_fallback ? 1 : 0,
     PAR.Visual_update ? 1 : 0,
     PAR.Visual_init_feats_method.c_str());
+  try {
+    const auto shared_mode = localslam::shared_orb_mode_from_env();
+    RCLCPP_INFO(
+      this->get_logger(),
+      "LSLAM_SHARED_ORB mode=%s (default orb1000 shared; f0=independent fallback)",
+      localslam::shared_orb_mode_label(shared_mode));
+  } catch (const std::exception & ex) {
+    RCLCPP_FATAL(this->get_logger(), "%s", ex.what());
+    throw;
+  }
   validate_altitude_input_mode(PAR.Altitude_input_mode);
   validate_attitude_representation_configuration(PAR);
   RCLCPP_INFO(

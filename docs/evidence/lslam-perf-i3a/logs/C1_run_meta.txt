@@ -1,0 +1,13 @@
+blas_effective=openblas
+blas_libdir=/home/rmung/DEV/projects/VSLAM-drone/deps/openblas-pthread
+OPENBLAS_NUM_THREADS=1
+LD_LIBRARY_PATH_head=/home/rmung/DEV/projects/VSLAM-drone/deps/openblas-pthread
+lib_sha=af5b6d1576ebb000478908a8c80726a4d72a8363e8f04cae53fb45a10f95fac5
+HEAD=fde7fde8615362c1cf50790115cb28bdbca9f34b
+6:[INFO] [1798214023.659044327] [lslam]: Numerical backend: requested=openblas effective=openblas fallback=0 openblas_threads=1 openblas_parallel=1 maps=/home/rmung/DEV/projects/VSLAM-drone/deps/openblas-pthread/libopenblasp-r0.3.26.so
+7:[INFO] [1798214023.659060561] [lslam]: OpenBLAS config: OpenBLAS 0.3.26 NO_LAPACKE DYNAMIC_ARCH NO_AFFINITY Haswell MAX_THREADS=64
+smoke_done utc=2026-12-25T15:58:43Z
+n_steady=9794 correct_med=1.303 total_med=13.049
+stage=attitude n=9804 med=0.3521 p95=0.4403 sum=3492.02
+stage=prediction_backup n=36765 med=0.0039 p95=0.0069 sum=157.22
+stage=prediction_meas_time n=36765 med=0.0175 p95=0.0231 sum=650.68

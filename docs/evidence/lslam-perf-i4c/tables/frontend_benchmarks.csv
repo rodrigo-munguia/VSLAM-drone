@@ -1,0 +1,13 @@
+variant,metric,n_images,median_ms,p95_ms
+F0,orb_init_plus_compute,29,3.28107,3.51387
+F0,init_select,29,0.071282,0.076542
+F0,orb_match,29,3.47095,3.69896
+F0,flann,29,1.12763,1.20698
+F0,combined_frontend,29,7.91319,8.37943
+F0,match_only,29,4.5439,4.78866
+F1_T,orb_shared2000,29,4.27425,4.50701
+F1_T,init_select,29,0.098646,0.105732
+F1_T,match_downselect,29,0.157965,0.172299
+F1_T,flann,29,1.1262,1.20731
+F1_T,combined_frontend,29,5.62323,5.86051
+F1_T,match_only_orb1000,29,4.55717,4.81367

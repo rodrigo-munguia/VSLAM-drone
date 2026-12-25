@@ -164,15 +164,38 @@ int EKF::Visual_match_feats_by_descriptors_e(FRAME *frame)
         // obtain candidate Keypoint to be matched
         vector<cv::KeyPoint> Candidate_keyPoints;
         cv::Mat CandidateDescriptors;
-        cv::Ptr<cv::FeatureDetector> detector = cv::ORB::create(1000, 1.2f, 8, 16,0,2, cv::ORB::FAST_SCORE,31, 5);
         {
           using clock = std::chrono::steady_clock;
           const bool prof = localslam::visual_profile::enabled();
           const auto t_det = clock::now();
-          detector->detectAndCompute(frame->image,cv::Mat(), Candidate_keyPoints,CandidateDescriptors);
-          if (prof) {
-            localslam::visual_profile::note_detect_match_ms(
-              localslam::visual_profile::ms_since(t_det));
+          // Shared ORB1000: lazy extract; pass complete pool to FLANN (no subset gather).
+          if (shared_orb_mode_ == localslam::SharedOrbMode::Orb1000) {
+            const bool already =
+              frame_orb_pool_.valid && frame_orb_pool_.shared_extract &&
+              frame_orb_pool_.image_seq == visual_frame_seq_;
+            ensure_shared_orb_pool(frame, false);
+            Candidate_keyPoints = frame_orb_pool_.keypoints;
+            CandidateDescriptors = frame_orb_pool_.descriptors;  // Mat header view
+            if (prof) {
+              if (already) {
+                localslam::visual_profile::note_detect_match_ms(
+                  localslam::visual_profile::ms_since(t_det));
+              }
+              localslam::visual_profile::note_match_orb_path(
+                3, static_cast<int>(Candidate_keyPoints.size()));
+            }
+          } else {
+            // F0 compatibility: independent ORB1000 matching path.
+            cv::Ptr<cv::FeatureDetector> detector =
+              cv::ORB::create(1000, 1.2f, 8, 16, 0, 2, cv::ORB::FAST_SCORE, 31, 5);
+            detector->detectAndCompute(
+              frame->image, cv::Mat(), Candidate_keyPoints, CandidateDescriptors);
+            if (prof) {
+              localslam::visual_profile::note_detect_match_ms(
+                localslam::visual_profile::ms_since(t_det));
+              localslam::visual_profile::note_match_orb_path(
+                2, static_cast<int>(Candidate_keyPoints.size()));
+            }
           }
         }
         

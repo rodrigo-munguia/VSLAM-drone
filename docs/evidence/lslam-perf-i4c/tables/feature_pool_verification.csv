@@ -1,0 +1,8 @@
+check,result,detail
+octave_budget_sum,PASS,1000=[217,181,151,126,105,87,73,60]
+f1t_ge_strict,PASS,unit test + probe
+descriptor_row_correspondence,PASS,init selection class_id indices
+frame_local_lifetime,PASS,begin clears pool; seq increments
+f0_default,PASS,unset LSLAM_SHARED_ORB
+invalid_selector_rejects,PASS,throws invalid_argument
+ctest_localslam,PASS,52/52

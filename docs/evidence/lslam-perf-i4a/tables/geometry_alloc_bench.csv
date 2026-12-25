@@ -1,0 +1,17 @@
+op,N_lm,dim,med_ms,bytes_note
+proj_loop_naive,25,88,0.000354,per-lm Tn2c
+proj_loop_cached,25,88,0.00016,frame Tn2c
+P_resize_per_landmark_K5,25,88,0.013545,K full reallocs
+P_resize_batched_K5,25,88,0.002759,1 realloc
+proj_loop_naive,50,163,0.000707,per-lm Tn2c
+proj_loop_cached,50,163,0.000306,frame Tn2c
+P_resize_per_landmark_K5,50,163,0.19899,K full reallocs
+P_resize_batched_K5,50,163,0.053654,1 realloc
+proj_loop_naive,100,313,0.001368,per-lm Tn2c
+proj_loop_cached,100,313,0.000568,frame Tn2c
+P_resize_per_landmark_K5,100,313,0.696104,K full reallocs
+P_resize_batched_K5,100,313,0.299472,1 realloc
+proj_loop_naive,150,463,0.001834,per-lm Tn2c
+proj_loop_cached,150,463,0.000637,frame Tn2c
+P_resize_per_landmark_K5,150,463,1.64983,K full reallocs
+P_resize_batched_K5,150,463,0.671552,1 realloc

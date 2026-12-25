@@ -1,0 +1,10 @@
+source,stage,med_ms,p95_ms,notes
+I3a_C1_QUAD_OpenBLAS,delete_ms,0.193185,0.499785,steady n_feats>=50 accepted
+I3a_C1_QUAD_OpenBLAS,detect_init_ms,4.43941,5.04346,steady n_feats>=50 accepted
+I3a_C1_QUAD_OpenBLAS,init_ms,4.8101,5.87266,steady n_feats>=50 accepted
+I3a_C1_QUAD_OpenBLAS,detect_match_ms,4.63814,5.08434,steady n_feats>=50 accepted
+I3a_C1_QUAD_OpenBLAS,match_ms,6.68337,7.28109,steady n_feats>=50 accepted
+I3a_C1_QUAD_OpenBLAS,correct_ms,1.30339,1.83308,steady n_feats>=50 accepted
+I3a_C1_QUAD_OpenBLAS,total_ms,13.0473,14.7337,steady n_feats>=50 accepted
+I3a_C1_QUAD_OpenBLAS,match_non_orb,2.04523,,match_ms - detect_match_ms
+I3a_C1_QUAD_OpenBLAS,init_non_orb,0.37069000000000063,,init_ms - detect_init_ms

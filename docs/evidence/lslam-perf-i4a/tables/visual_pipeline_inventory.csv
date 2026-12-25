@@ -1,0 +1,7 @@
+step,order,function,file,condition,inputs,outputs,state_snapshot,notes
+1,1,Visual_delete_feats,ekf_visual_delete_feats.cpp,always,FeatsDATA,shrunk map,current,before init
+2,2,Visual_update_e_init_feat_wr,ekf_visual_init_feats.cpp,undelayed_range && range ok && vel gate,frame image+range,new landmarks + P grow,pre-match state,Get_img_points ORB2000
+2b,2,Visual_update_e_init_feat_delayed,ekf_visual_init_feats.cpp,Visual_init_feats_method==delayed,frame,triangulated feats,,alt path
+3,3,Visual_update_e_init_anchors,ekf_visual_init_feats.cpp,Visual_update_use_anchors,FeatsDATA,AnchorsDATA,,
+4,4,Visual_match_feats_by_descriptors_e,ekf_visual_match_feats.cpp,always after init,frame+FeatsDATA,matched flags,post-init state,ORB1000+FLANN
+5,5,Visual_update_With_val_e / WO_val,ekf_visual_update_*.cpp,n_matches>3,matched feats,"x,P update",post-match,I1a/I1b structured

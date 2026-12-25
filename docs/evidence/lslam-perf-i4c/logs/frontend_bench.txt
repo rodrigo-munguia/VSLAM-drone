@@ -1,0 +1,1 @@
+images=29 F0_comb med/p95=7.913/8.379 F1T_comb med/p95=5.623/5.861 delta=-2.290

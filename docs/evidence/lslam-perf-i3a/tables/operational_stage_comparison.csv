@@ -1,0 +1,6 @@
+config,stage,count,med_ms,p95_ms,sum_ms,source
+C0_I2_QUAD_B1,prediction_meas_time,31860,0.016213,0.019432,514.522578,lslam-perf-i2
+C0_I2_QUAD_B1,attitude,9803,0.306212,0.358374,3032.554873,lslam-perf-i2
+C1_I3a,attitude,9819,0.352009,0.440328,3496.695066,C1-QUAD smoke
+C1_I3a,prediction_backup,36821,0.003857,0.006952,157.480938,C1-QUAD smoke
+C1_I3a,prediction_meas_time,36821,0.017455,0.023078,651.678884,C1-QUAD smoke

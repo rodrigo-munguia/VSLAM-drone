@@ -1,0 +1,4 @@
+variant,n_frames,mean_n_cands,mean_ref_n,mean_pool_n,mean_ref_overlap,mean_exact_desc_agree,downselect_med_ms,flann_med_ms,down_plus_flann_med_ms
+F1_strict,39,1000,1031.46,2059.49,0.969601,1,0.080884,1.17627,1.25666
+F1_T,39,1031.46,1031.46,2059.49,1,1,0.077117,1.22204,1.29822
+ORB1000_ref,39,1031.46,1031.46,2059.49,1.0,1.0,,,,

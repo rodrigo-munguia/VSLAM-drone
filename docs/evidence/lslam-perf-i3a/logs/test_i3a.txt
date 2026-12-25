@@ -1,0 +1,78 @@
+Starting >>> localslam
+UpdateCTestConfiguration  from :/home/rmung/DEV/projects/VSLAM-drone/build/localslam/CTestConfiguration.ini
+Parse Config file:/home/rmung/DEV/projects/VSLAM-drone/build/localslam/CTestConfiguration.ini
+   Site: PF5TDX8Y
+   Build name: (empty)
+ Add coverage exclude regular expressions.
+Create new tag: 20261225-1551 - Experimental
+UpdateCTestConfiguration  from :/home/rmung/DEV/projects/VSLAM-drone/build/localslam/CTestConfiguration.ini
+Parse Config file:/home/rmung/DEV/projects/VSLAM-drone/build/localslam/CTestConfiguration.ini
+Test project /home/rmung/DEV/projects/VSLAM-drone/build/localslam
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 28
+    Start 28: test_perf_i3a_copy_opt
+
+28: Test command: /usr/bin/python3 "-u" "/opt/ros/jazzy/share/ament_cmake_test/cmake/run_test.py" "/home/rmung/DEV/projects/VSLAM-drone/build/localslam/test_results/localslam/test_perf_i3a_copy_opt.gtest.xml" "--package-name" "localslam" "--output-file" "/home/rmung/DEV/projects/VSLAM-drone/build/localslam/ament_cmake_gtest/test_perf_i3a_copy_opt.txt" "--command" "/home/rmung/DEV/projects/VSLAM-drone/build/localslam/test_perf_i3a_copy_opt" "--gtest_output=xml:/home/rmung/DEV/projects/VSLAM-drone/build/localslam/test_results/localslam/test_perf_i3a_copy_opt.gtest.xml"
+28: Working Directory: /home/rmung/DEV/projects/VSLAM-drone/build/localslam
+28: Test timeout computed to be: 60
+28: -- run_test.py: invoking following command in '/home/rmung/DEV/projects/VSLAM-drone/build/localslam':
+28:  - /home/rmung/DEV/projects/VSLAM-drone/build/localslam/test_perf_i3a_copy_opt --gtest_output=xml:/home/rmung/DEV/projects/VSLAM-drone/build/localslam/test_results/localslam/test_perf_i3a_copy_opt.gtest.xml
+28: Running main() from /opt/ros/jazzy/src/gtest_vendor/src/gtest_main.cc
+28: [==========] Running 9 tests from 3 test suites.
+28: [----------] Global test environment set-up.
+28: [----------] 4 tests from PerfI3aNormalize
+28: [ RUN      ] PerfI3aNormalize.DenseReferenceAndLegacySymmetric
+28: [       OK ] PerfI3aNormalize.DenseReferenceAndLegacySymmetric (12 ms)
+28: [ RUN      ] PerfI3aNormalize.AsymmetricCrossBlocksMatchDense
+28: [       OK ] PerfI3aNormalize.AsymmetricCrossBlocksMatchDense (0 ms)
+28: [ RUN      ] PerfI3aNormalize.SignAndRepeated
+28: [       OK ] PerfI3aNormalize.SignAndRepeated (0 ms)
+28: [ RUN      ] PerfI3aNormalize.FailureAtomicity
+28: [       OK ] PerfI3aNormalize.FailureAtomicity (0 ms)
+28: [----------] 4 tests from PerfI3aNormalize (12 ms total)
+28:
+28: [----------] 4 tests from PerfI3aPrediction
+28: [ RUN      ] PerfI3aPrediction.WriteSetLeavesLandmarksUntouched
+28: [       OK ] PerfI3aPrediction.WriteSetLeavesLandmarksUntouched (0 ms)
+28: [ RUN      ] PerfI3aPrediction.RollbackAtomicityMultiSubstep
+28: -> robot state vector initialized
+28: -> robot state vector initialized
+28: [       OK ] PerfI3aPrediction.RollbackAtomicityMultiSubstep (0 ms)
+28: [ RUN      ] PerfI3aPrediction.FailBeforeFirstSubstep
+28: [       OK ] PerfI3aPrediction.FailBeforeFirstSubstep (0 ms)
+28: [ RUN      ] PerfI3aPrediction.QuatEulerEquivalenceVsDirect
+28: -> robot state vector initialized
+28: -> robot state vector initialized
+28: [       OK ] PerfI3aPrediction.QuatEulerEquivalenceVsDirect (0 ms)
+28: [----------] 4 tests from PerfI3aPrediction (0 ms total)
+28:
+28: [----------] 1 test from PerfI3aIntegration
+28: [ RUN      ] PerfI3aIntegration.AttitudeNormalizeBoundary
+28: [       OK ] PerfI3aIntegration.AttitudeNormalizeBoundary (0 ms)
+28: [----------] 1 test from PerfI3aIntegration (0 ms total)
+28:
+28: [----------] Global test environment tear-down
+28: [==========] 9 tests from 3 test suites ran. (12 ms total)
+28: [  PASSED  ] 9 tests.
+28: -- run_test.py: return code 0
+28: -- run_test.py: inject classname prefix into gtest result file '/home/rmung/DEV/projects/VSLAM-drone/build/localslam/test_results/localslam/test_perf_i3a_copy_opt.gtest.xml'
+28: -- run_test.py: verify result file '/home/rmung/DEV/projects/VSLAM-drone/build/localslam/test_results/localslam/test_perf_i3a_copy_opt.gtest.xml'
+1/1 Test #28: test_perf_i3a_copy_opt ...........   Passed    0.14 sec
+
+The following tests passed:
+	test_perf_i3a_copy_opt
+
+100% tests passed, 0 tests failed out of 1
+
+Label Time Summary:
+gtest    =   0.14 sec*proc (1 test)
+
+Total Test time (real) =   0.14 sec
+Finished <<< localslam [0.17s]
+
+Summary: 1 package finished [0.61s]

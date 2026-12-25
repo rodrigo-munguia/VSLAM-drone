@@ -1,0 +1,3 @@
+config,rmse_xy_m,rmse_z_m,rmse_3d_m,endpoint_3d_m,n_matched,mission_complete,notes
+C0_I2_QUAD_B1,3.272556,1.719528,3.69681,3.114893,12251,True,historical OpenBLAS×1 oval
+C1_I3a,3.1856798083220466,3.1177793179531736,4.457477281670356,4.188246438079602,12274,True,live matched oval; run-to-run variability expected

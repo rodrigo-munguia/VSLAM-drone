@@ -1,0 +1,5 @@
+candidate,metric,result,classification
+shared_ORB2000 vs init SSC set,keypoint overlap frac,1.0 on textured frames (isolated),init selection from shared detect appears compatible
+ORB1000 set vs ORB2000 set,|ORB1000| subset of ORB2000,yes (all match kps found in shared),subset relation holds empirically
+ORB1000 vs ORB2000 as FLANN train,candidate count,~1000 vs ~2000,NOT equivalent — Class C
+explicit gray vs BGRA ORB,latency,≈same,Class A optional prep; features not verified identical

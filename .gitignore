@@ -37,8 +37,13 @@ logfile_*.csv
 /docs/evidence/*
 # Tracked LocalSLAM quaternion series evidence (reports, tables, plots, screenshots, harness)
 !/docs/evidence/lslam-quat-*/
-# Tracked LocalSLAM computational performance evidence (PERF-A1…I2-CLOSE)
+# Tracked LocalSLAM computational performance evidence (PERF-A1…I4-CLOSE)
 !/docs/evidence/lslam-perf-*/
+# Root `logs/` would otherwise hide evidence run summaries
+!docs/evidence/lslam-perf-*/logs/
+!docs/evidence/lslam-perf-*/logs/**
+!docs/evidence/lslam-quat-*/logs/
+!docs/evidence/lslam-quat-*/logs/**
 # Keep large / ephemeral runtime out even under tracked evidence trees
 docs/evidence/lslam-quat-*/**/events.jsonl
 docs/evidence/lslam-quat-*/**/*.bag

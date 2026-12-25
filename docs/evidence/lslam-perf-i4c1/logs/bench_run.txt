@@ -1,0 +1,13 @@
+corpus I3a-C1-QUAD: picked 24 / 12442
+corpus I2-QUAD-B1: picked 12 / 12442
+corpus I2-FW-B1: picked 16 / 3205
+corpus FW-a6a: picked 8 / 437
+frames_used=58 overlays=6
+var   extract    match     excl  occFrac    assoc  combMed orb1000ov
+B0     2066.8   1033.1    29.47    0.418    29.17    5.187    1.000
+B1     1550.6   1033.1    32.07    0.453    29.16    4.810    1.000
+B2     1241.2   1033.1    32.74    0.464    29.21    4.546    1.000
+B3     1033.1   1033.1    32.29    0.457    29.17    4.351    1.000
+B4     1033.1    776.4    32.29    0.457    27.34    4.140    0.752
+B5      776.4    776.4    32.93    0.464    27.40    3.913    0.752
+B3 vs ORB1000: overlap=1.0000 exact_desc=1.0000 count_delta=0.00

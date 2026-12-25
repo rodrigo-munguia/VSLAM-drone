@@ -1,0 +1,6 @@
+metric,B0_F1T,B3_orb1000,note
+n_matches_med,52.0,56.0,
+ransac_hyps_med,1.0,1.0,
+tracking_interrupt_frames,0,0,
+short_xy_rmse_m,0.3298815236576954,0.2198893872092528,odom vs truth nearest
+short_xy_n,938,938,

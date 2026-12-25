@@ -1,0 +1,7 @@
+case,expected,result
+norm near-zero q,reject; no commit,PASS
+norm nonfinite q,reject; P unchanged,PASS
+norm nonfinite in Pss,reject via full P.is_finite,PASS
+norm dim mismatch,reject; x unchanged,PASS
+pred fail before first substep,restore write-set; t_state unchanged,PASS
+pred fail after 2 of 5 substeps,full interval rollback; t_state unchanged,PASS

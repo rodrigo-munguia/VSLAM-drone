@@ -1,0 +1,5 @@
+experiment,n_feats_med,n_init_excl_med,mean_feat_delta,low_map_zero_excl_frames,max_consec_low_map_zero
+QUAD-F0,102.0,0.0,0.0044,28,28
+QUAD-B3,102.0,2.0,0.0045,4,2
+FW-F0,104.0,0.0,0.0186,1,1
+FW-B3,103.0,3.0,0.0165,0,0

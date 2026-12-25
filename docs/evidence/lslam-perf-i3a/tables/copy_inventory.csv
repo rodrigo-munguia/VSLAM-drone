@@ -1,0 +1,7 @@
+site,operation,pre_i3a,post_i3a,scales_with,in_scope
+normalize_quaternion_state_covariance,full P copy for commit,arma::mat P_new=P then assign,temps: Pqq 4x4 + Pqs/Psq cross only; Pss in-place,pre: O(n^2) copy; post: O(n) temps + O(n^2) P.is_finite scan,yes
+normalize_quaternion_state_covariance,P.is_finite validation,full matrix scan,unchanged full matrix scan,O(n^2),yes-preserved
+attitude/aux/visual correction enclosing,"full x,P transaction backup",full copies,unchanged (out of I3a scope),O(n^2),no
+run_measurement_time_prediction,prediction rollback backup,full x + full P + Pc,robot 13 + Prr + Prm + Pmr + Pc,pre O(n^2); post O(n),yes
+propagate_authoritative_state_to_time,prediction rollback backup,full x + full P + Pc,same write-set backup,O(n),yes
+prediction_*_noise_driven,covariance update,block-structured already,unchanged,O(n) for cross,n/a-already-efficient

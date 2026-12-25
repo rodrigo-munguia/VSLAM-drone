@@ -1,0 +1,7 @@
+component,source,med_ms,notes
+ORB detect(2000)+SSC+compute,ops detect_init,4.43941,
+detect only,isolated,3.081,
+SSC+border select,isolated,0.069,
+descriptor compute,isolated,0.371,
+geometry+P.resize+metadata,ops init_non_orb,0.37069000000000063,
+init_ms total,ops,4.8101,

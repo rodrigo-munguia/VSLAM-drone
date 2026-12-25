@@ -1,0 +1,28 @@
+localslam_blas: requested=openblas effective=openblas libdir=/home/rmung/DEV/projects/VSLAM-drone/deps/openblas-pthread threads=1
+mode=orb1000
+platform=multirotor
+LSLAM_SHARED_ORB=orb1000
+duration_policy=full_earth_rectangle_oval
+rationale=sustained mapping, turns, replenishment, horizontal drift (I4-CLOSE)
+blas_effective=openblas
+blas_libdir=/home/rmung/DEV/projects/VSLAM-drone/deps/openblas-pthread
+OPENBLAS_NUM_THREADS=1
+OPENCV_NUM_THREADS=1
+lib_sha=05044b2934ab2353a2ed67bada7b6cfc3ab3c45da475203cca177b9b3ffbbdb3
+HEAD=fde7fde8615362c1cf50790115cb28bdbca9f34b
+started_utc=2026-12-25T17:05:22Z
+6:[INFO] [1798218323.009228766] [lslam]: Numerical backend: requested=openblas effective=openblas fallback=0 openblas_threads=1 openblas_parallel=1 maps=/home/rmung/DEV/projects/VSLAM-drone/deps/openblas-pthread/libopenblasp-r0.3.26.so
+7:[INFO] [1798218323.009243764] [lslam]: OpenBLAS config: OpenBLAS 0.3.26 NO_LAPACKE DYNAMIC_ARCH NO_AFFINITY Haswell MAX_THREADS=64
+9:[INFO] [1798218323.009268091] [lslam]: LSLAM_SHARED_ORB mode=orb1000(B3) (experimental; default F0; f1=B0 F1-T; orb1000=B3)
+WARNING: Solid "tag" > Shape  > Appearance "appearance" > ImageTexture : Texture image size of '/tmp/webots-mc-a4a-npxw52_y/worlds/marker23.png' is not a power of two: rescaling it from 200x200 to 256x256.
+INFO: mc_a4a: Starting controller: python3 -u mc_a4a.py
+INFO: mc_a4a_monitor: Starting controller: python3 -u mc_a4a_monitor.py
+<controller.distance_sensor.DistanceSensor object at 0x76b9f381b290>
+INFO: 'mc_a4a' controller exited successfully.
+INFO: mc_a4a_monitor: Terminating.
+mission_done mode=orb1000 platform=multirotor utc=2026-12-25T17:10:09Z
+n_rows=9813 n_steady=9810 shared_extract=9810
+total_med=8.391 total_p95=9.383 comb_med=6.810
+n_feats_med=102.0 n_matches_med=55.0 n_init_excl_med=2.0
+n_orb_extract_med=1031.0 n_match_cands_med=1031.0
+steady_span_s=277.6

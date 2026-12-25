@@ -1,0 +1,5 @@
+experiment,aircraft,frontend,duration_policy,path
+QUAD-F0,quad,F0,full_earth_rectangle_oval,/home/rmung/DEV/projects/VSLAM-drone/artifacts/experiments/lslam-perf-i4-close/QUAD-F0
+QUAD-B3,quad,B3,full_earth_rectangle_oval,/home/rmung/DEV/projects/VSLAM-drone/artifacts/experiments/lslam-perf-i4-close/QUAD-B3
+FW-F0,fixed_wing,F0,full_earth_rectangle_oval,/home/rmung/DEV/projects/VSLAM-drone/artifacts/experiments/lslam-perf-i4-close/FW-F0
+FW-B3,fixed_wing,B3,full_earth_rectangle_oval,/home/rmung/DEV/projects/VSLAM-drone/artifacts/experiments/lslam-perf-i4-close/FW-B3

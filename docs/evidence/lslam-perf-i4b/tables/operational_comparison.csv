@@ -1,0 +1,5 @@
+metric,F0_ops_I3a_C1,F1_estimated,basis
+total_visual_med_ms,13.047,10.511000000000001,subtract isolated frontend delta; both-path ~100%
+detect_init+detect_match_med,9.077,~4.54 orb path F1,isolated orb_path
+shared_extraction_frame_frac,0.0,0.999,I3a C1
+short_live_smoke,not_run,deferred_to_I4c,avoid production wiring this slice

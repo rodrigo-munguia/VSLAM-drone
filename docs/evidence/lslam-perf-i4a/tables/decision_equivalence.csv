@@ -1,0 +1,5 @@
+candidate,downstream,status,notes
+shared_ORB2000 full candidates for match,FLANN associations,NOT equivalent,more train descriptors changes knn/ratio outcomes
+shared_ORB2000 + force top-1000 like ORB(1000),FLANN,UNVERIFIED / likely Class C,OpenCV per-level budgets differ by nfeatures
+persistent ORB/FLANN objects,same APIs,equivalent expected,Class A; no feature policy change
+batched P.resize,covariance,equivalent if blocks filled same order,Class A with math care

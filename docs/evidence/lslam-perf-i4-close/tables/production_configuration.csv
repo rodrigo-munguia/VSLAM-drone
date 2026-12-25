@@ -1,0 +1,17 @@
+item,value,notes
+visual_frontend_default,shared_ORB1000,LSLAM_SHARED_ORB unset or orb1000
+visual_frontend_fallback,F0_independent,LSLAM_SHARED_ORB=f0 or off
+retired_selector,f1,clear migration error; no silent remap
+delayed_initialization,independent_ORB,historical path preserved; not shared-pool
+attitude_default,quaternion,Euler supported
+blas_preferred,OpenBLAS_pthread,OPENBLAS_NUM_THREADS=1
+blas_fallback,system_netlib,LSLAM_BLAS_BACKEND=system
+opencv_threads,1,OPENCV_NUM_THREADS=1
+opencv_version,4.6.0,desktop validation host
+build_type,Release,CMAKE_BUILD_TYPE=Release
+flann_lsh,unchanged,no parameter edits
+ssc,50_0.6,unchanged
+remove_close_points,unchanged,production thresholds
+max_active_map,unchanged,no size policy change
+ekf_equations,unchanged,I3a copy hygiene only
+profiling_default,off,LSLAM_VISUAL_PROFILE / LSLAM_STAGE_PROFILE

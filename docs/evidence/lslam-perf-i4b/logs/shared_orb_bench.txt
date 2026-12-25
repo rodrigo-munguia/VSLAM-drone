@@ -1,0 +1,19 @@
+budget1000: 217 181 151 126 105 87 73 60 sum=1000
+budget2000: 434 362 302 251 209 175 145 122 sum=2000
+camera-000000.png F0fe=0.53 F1fe=0.26 F2fe=0.26 ov_m1=0/0 ov_i1=0/0
+camera-000777.png F0fe=7.95 F1fe=5.35 F2fe=6.23 ov_m1=1000/1016 ov_i1=15/15
+camera-001554.png F0fe=6.84 F1fe=4.84 F2fe=5.65 ov_m1=1000/1029 ov_i1=38/38
+camera-002331.png F0fe=8.22 F1fe=5.43 F2fe=6.35 ov_m1=1000/1050 ov_i1=38/38
+camera-003108.png F0fe=7.09 F1fe=5.11 F2fe=6.13 ov_m1=1000/1020 ov_i1=17/17
+camera-003885.png F0fe=8.14 F1fe=5.64 F2fe=6.56 ov_m1=1000/1019 ov_i1=45/45
+camera-004662.png F0fe=7.80 F1fe=5.70 F2fe=6.39 ov_m1=1000/1026 ov_i1=45/45
+camera-005439.png F0fe=8.18 F1fe=5.69 F2fe=7.22 ov_m1=1000/1039 ov_i1=16/16
+camera-006216.png F0fe=8.17 F1fe=5.67 F2fe=6.62 ov_m1=1000/1029 ov_i1=16/16
+camera-006993.png F0fe=8.21 F1fe=5.61 F2fe=6.53 ov_m1=1000/1034 ov_i1=50/50
+camera-007770.png F0fe=7.99 F1fe=5.03 F2fe=5.86 ov_m1=1000/1028 ov_i1=38/38
+camera-008547.png F0fe=8.01 F1fe=5.52 F2fe=6.44 ov_m1=1000/1049 ov_i1=44/44
+camera-009324.png F0fe=7.71 F1fe=5.45 F2fe=6.36 ov_m1=1000/1023 ov_i1=44/44
+camera-010101.png F0fe=8.77 F1fe=5.85 F2fe=6.79 ov_m1=1000/1020 ov_i1=44/44
+camera-010878.png F0fe=8.31 F1fe=5.76 F2fe=7.74 ov_m1=1000/1030 ov_i1=43/43
+camera-011655.png F0fe=9.37 F1fe=6.59 F2fe=7.74 ov_m1=1000/1022 ov_i1=47/47
+AGG frontend F0=8.142 F1=5.606 F2=6.443 | flann F0=1.141 F1=1.092 F2=2.112
