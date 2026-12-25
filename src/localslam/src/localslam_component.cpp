@@ -14,6 +14,8 @@
 
 #include "localslam_component.hpp"
 #include "visual_profile.hpp"
+#include "stage_profile.hpp"
+#include "blas_runtime_report.hpp"
 #include "dynamic_diag.hpp"
 #include "time_diag.hpp"
 #include "timestamp.hpp"
@@ -116,6 +118,9 @@ EKFslam::EKFslam(const rclcpp::NodeOptions & options)
     PAR.Initialization_aiding_duration_s);
   // Before any ORB/FLANN/visual work; pool is shared by all OpenCV in this process.
   configure_opencv_threads(PAR.OpenCV_num_threads, this->get_logger());
+  // Backend is selected before process start (tools/ensure_localslam_blas.sh);
+  // report the effective runtime libraries once.
+  localslam::report_blas_runtime(this->get_logger());
   const char * revisit_shadow = std::getenv("GSLAM_REVISIT_SHADOW_DIR");
   if (revisit_shadow && *revisit_shadow) {
     RCLCPP_INFO(this->get_logger(), "REVISIT_SHADOW_LOCAL_LIMIT xy_enabled=%d xy_limit_m=%.17g",
@@ -922,6 +927,7 @@ void EKFslam::EKF_LOOP()
           if (now_db >= next_db) {
             next_db = now_db + std::chrono::seconds(1);
             localslam::visual_profile::flush_pending();
+            localslam::stage_profile::flush();
             localslam::visual_profile::write_databuffer_row(
               diag_frames_enqueued_, diag_frames_overwritten_, diag_frames_consumed_,
               diag_frames_callback_rx_);

@@ -1,0 +1,6 @@
+run,note,comp_ms_nonzero,rows
+QUAD-V0,dynamic_diag present; comp_ms often unset (PERF-A1),0,37622
+QUAD-V1,dynamic_diag present; comp_ms often unset (PERF-A1),0,37998
+QUAD-V2,dynamic_diag present; comp_ms often unset (PERF-A1),0,39246
+FW-V0,dynamic_diag present; comp_ms often unset (PERF-A1),0,8736
+FW-V2,dynamic_diag present; comp_ms often unset (PERF-A1),0,9712

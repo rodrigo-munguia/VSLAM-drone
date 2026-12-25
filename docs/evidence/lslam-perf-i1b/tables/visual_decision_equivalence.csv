@@ -1,0 +1,6 @@
+case,result,notes
+i1a_hyp_decision_regression,PASS,test_perf_i1a_hyp_block still PASS
+rescue_Si_block_vs_dense,PASS,identical Si; chi2 gate input equivalent
+batch_x_P_vs_dense,PASS,structured Option B matches dense H*P path
+negative_wrong_landmark,PASS,detects indexing error
+negative_omit_S_cross,PASS,off-diagonal S blocks nonzero

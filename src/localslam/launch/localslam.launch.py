@@ -21,14 +21,21 @@ Timing: timestamp-driven regular EKF cycle (see docs/contracts/localslam_timing.
 """
 
 import os
+import sys
 
 import launch
 from ament_index_python.packages import get_package_share_directory
-from launch.actions import DeclareLaunchArgument, OpaqueFunction
+from launch.actions import DeclareLaunchArgument, OpaqueFunction, SetEnvironmentVariable
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import ComposableNodeContainer
 from launch_ros.descriptions import ComposableNode
 import yaml
+
+# Prefer package-local blas_env (installed next to this launch file).
+_LAUNCH_DIR = os.path.dirname(os.path.abspath(__file__))
+if _LAUNCH_DIR not in sys.path:
+    sys.path.insert(0, _LAUNCH_DIR)
+from blas_env import resolve_blas_environment  # noqa: E402
 
 
 def _bool(text: str) -> bool:
@@ -171,6 +178,14 @@ def _build(context, *args, **kwargs):
         parameters=[params],
         remappings=remappings,
     )
+    # BLAS must be selected before the container process loads libblas.
+    blas_backend = LaunchConfiguration('blas_backend').perform(context)
+    blas_env, blas_logs = resolve_blas_environment(blas_backend or None)
+    for line in blas_logs:
+        print(line, flush=True)
+    # Apply to this launch process so the container child inherits them.
+    os.environ.update(blas_env)
+
     container = ComposableNodeContainer(
         name=container_name,
         namespace='',
@@ -179,7 +194,10 @@ def _build(context, *args, **kwargs):
         composable_node_descriptions=[node],
         output='screen',
     )
-    return [container]
+    env_actions = [
+        SetEnvironmentVariable(name=k, value=v) for k, v in blas_env.items()
+    ]
+    return env_actions + [container]
 
 
 def generate_launch_description():
@@ -196,6 +214,10 @@ def generate_launch_description():
             'container_name',
             default_value='localslam_container',
             description='Component container process name.'),
+        DeclareLaunchArgument(
+            'blas_backend',
+            default_value='',
+            description='auto|openblas|system. Empty = LSLAM_BLAS_BACKEND or auto.'),
         DeclareLaunchArgument('sensor_input_mode', default_value='standard'),
         DeclareLaunchArgument(
             'altitude_input_mode',

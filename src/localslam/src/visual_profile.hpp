@@ -101,6 +101,15 @@ struct StageRow {
   int x_len{0};
   int img_w{0};
   int img_h{0};
+  // PERF-I1a/I1c optional RANSAC / batch timers (0 when unused / WO path).
+  double ransac_hyp_ms{0};
+  double ransac_hyp_matrix_ms{0};
+  int ransac_hyps{0};
+  double li_batch_ms{0};
+  double rescue_ms{0};
+  double hi_batch_ms{0};
+  int n_li{0};
+  int n_hi{0};
 };
 
 struct ConvertRow {
@@ -131,6 +140,14 @@ inline std::vector<ConvertRow> & convert_buf()
 // Nested timings filled by helpers before write_stage_row.
 inline thread_local double tls_detect_init_ms = 0.0;
 inline thread_local double tls_detect_match_ms = 0.0;
+inline thread_local double tls_ransac_hyp_ms = 0.0;
+inline thread_local double tls_ransac_hyp_matrix_ms = 0.0;
+inline thread_local int tls_ransac_hyps = 0;
+inline thread_local double tls_li_batch_ms = 0.0;
+inline thread_local double tls_rescue_ms = 0.0;
+inline thread_local double tls_hi_batch_ms = 0.0;
+inline thread_local int tls_n_li = 0;
+inline thread_local int tls_n_hi = 0;
 
 inline void note_detect_init_ms(double ms)
 {
@@ -140,6 +157,30 @@ inline void note_detect_init_ms(double ms)
 inline void note_detect_match_ms(double ms)
 {
   tls_detect_match_ms = ms;
+}
+
+inline void note_ransac_hyp(double hyp_ms, double hyp_matrix_ms, int hyps)
+{
+  tls_ransac_hyp_ms = hyp_ms;
+  tls_ransac_hyp_matrix_ms = hyp_matrix_ms;
+  tls_ransac_hyps = hyps;
+}
+
+inline void note_li_batch(double ms, int n_obs)
+{
+  tls_li_batch_ms = ms;
+  tls_n_li = n_obs;
+}
+
+inline void note_rescue(double ms)
+{
+  tls_rescue_ms = ms;
+}
+
+inline void note_hi_batch(double ms, int n_obs)
+{
+  tls_hi_batch_ms = ms;
+  tls_n_hi = n_obs;
 }
 
 inline void write_stage_row(
@@ -165,8 +206,24 @@ inline void write_stage_row(
   r.x_len = x_len;
   r.img_w = img_w;
   r.img_h = img_h;
+  r.ransac_hyp_ms = tls_ransac_hyp_ms;
+  r.ransac_hyp_matrix_ms = tls_ransac_hyp_matrix_ms;
+  r.ransac_hyps = tls_ransac_hyps;
+  r.li_batch_ms = tls_li_batch_ms;
+  r.rescue_ms = tls_rescue_ms;
+  r.hi_batch_ms = tls_hi_batch_ms;
+  r.n_li = tls_n_li;
+  r.n_hi = tls_n_hi;
   tls_detect_init_ms = 0.0;
   tls_detect_match_ms = 0.0;
+  tls_ransac_hyp_ms = 0.0;
+  tls_ransac_hyp_matrix_ms = 0.0;
+  tls_ransac_hyps = 0;
+  tls_li_batch_ms = 0.0;
+  tls_rescue_ms = 0.0;
+  tls_hi_batch_ms = 0.0;
+  tls_n_li = 0;
+  tls_n_hi = 0;
   std::lock_guard<std::mutex> lock(buf_mu());
   stage_buf().push_back(r);
 }
@@ -229,7 +286,9 @@ inline void flush_pending()
         f.seekp(0, std::ios::end);
         if (f.tellp() == 0) {
           f << "mono_ms,delete_ms,detect_init_ms,init_ms,detect_match_ms,match_ms,"
-               "correct_ms,total_ms,n_matches,accepted,n_feats,n_anchors,x_len,img_w,img_h\n";
+               "correct_ms,total_ms,n_matches,accepted,n_feats,n_anchors,x_len,img_w,img_h,"
+               "ransac_hyp_ms,ransac_hyp_matrix_ms,ransac_hyps,"
+               "li_batch_ms,rescue_ms,hi_batch_ms,n_li,n_hi\n";
         }
         stage_header = true;
       }
@@ -237,7 +296,10 @@ inline void flush_pending()
         f << r.mono_ms << ',' << r.delete_ms << ',' << r.detect_init_ms << ',' << r.init_ms
           << ',' << r.detect_match_ms << ',' << r.match_ms << ',' << r.correct_ms << ','
           << r.total_ms << ',' << r.n_matches << ',' << r.accepted << ',' << r.n_feats << ','
-          << r.n_anchors << ',' << r.x_len << ',' << r.img_w << ',' << r.img_h << '\n';
+          << r.n_anchors << ',' << r.x_len << ',' << r.img_w << ',' << r.img_h << ','
+          << r.ransac_hyp_ms << ',' << r.ransac_hyp_matrix_ms << ',' << r.ransac_hyps << ','
+          << r.li_batch_ms << ',' << r.rescue_ms << ',' << r.hi_batch_ms << ',' << r.n_li
+          << ',' << r.n_hi << '\n';
       }
     }
   }

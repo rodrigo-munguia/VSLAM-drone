@@ -344,6 +344,13 @@ if [[ "$GLOBALSLAM" == "true" ]]; then
   ekf_ensure_gtsam_runtime "$ROOT"
 fi
 
+# Prefer single-threaded OpenBLAS for LocalSLAM before any ROS process starts.
+# Modes: LSLAM_BLAS_BACKEND=auto|openblas|system (default auto).
+export EKF_REPO_ROOT="$ROOT"
+# shellcheck source=tools/ensure_localslam_blas.sh
+source "$ROOT/tools/ensure_localslam_blas.sh"
+ekf_ensure_localslam_blas
+
 # ROS setup scripts reference optional unset vars; relax -u while sourcing.
 set +u
 # shellcheck disable=SC1091
@@ -437,11 +444,17 @@ open_term() {
   esac
 }
 
-# Propagate GTSAM lib path into helper terminals when Global SLAM is on
+# Propagate GTSAM / LocalSLAM BLAS paths into helper terminals
 # (component_container inherits this shell's environment directly).
-SETUP_CMD="source /opt/ros/jazzy/setup.bash; source '$INSTALL_DIR/setup.bash'; export EKF_REPO_ROOT='$ROOT'; export WEBOTS_HOME='${WEBOTS_HOME:-}'; export EKF_VIEWER='$VIEWER'; export PYTHONPATH='${PYTHONPATH}'; export PATH='${PATH}'"
+SETUP_CMD="source /opt/ros/jazzy/setup.bash; source '$INSTALL_DIR/setup.bash'; export EKF_REPO_ROOT='$ROOT'; export WEBOTS_HOME='${WEBOTS_HOME:-}'; export EKF_VIEWER='$VIEWER'; export PYTHONPATH='${PYTHONPATH}'; export PATH='${PATH}'; export LD_LIBRARY_PATH='${LD_LIBRARY_PATH:-}'; export LSLAM_BLAS_BACKEND='${LSLAM_BLAS_BACKEND:-auto}'; export LSLAM_BLAS_REQUESTED='${LSLAM_BLAS_REQUESTED:-}'; export LSLAM_BLAS_EFFECTIVE='${LSLAM_BLAS_EFFECTIVE:-}'; export LSLAM_BLAS_FALLBACK='${LSLAM_BLAS_FALLBACK:-}'; export OPENBLAS_NUM_THREADS='${OPENBLAS_NUM_THREADS:-1}'; export GOTO_NUM_THREADS='${GOTO_NUM_THREADS:-1}'; export OMP_NUM_THREADS='${OMP_NUM_THREADS:-1}'"
+if [[ -n "${LSLAM_OPENBLAS_RESOLVED_LIBDIR:-}" ]]; then
+  SETUP_CMD+="; export LSLAM_OPENBLAS_RESOLVED_LIBDIR='${LSLAM_OPENBLAS_RESOLVED_LIBDIR}'"
+fi
+if [[ -n "${LSLAM_OPENBLAS_LIBDIR:-}" ]]; then
+  SETUP_CMD+="; export LSLAM_OPENBLAS_LIBDIR='${LSLAM_OPENBLAS_LIBDIR}'"
+fi
 if [[ "$GLOBALSLAM" == "true" ]]; then
-  SETUP_CMD+="; export GTSAM_PREFIX='${GTSAM_PREFIX:-}'; export LD_LIBRARY_PATH='${LD_LIBRARY_PATH:-}'; export CMAKE_PREFIX_PATH='${CMAKE_PREFIX_PATH:-}'"
+  SETUP_CMD+="; export GTSAM_PREFIX='${GTSAM_PREFIX:-}'; export CMAKE_PREFIX_PATH='${CMAKE_PREFIX_PATH:-}'"
 fi
 
 echo "=== EKF MonoSLAM integrated launch ==="

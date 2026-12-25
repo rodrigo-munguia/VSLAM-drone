@@ -1,0 +1,17 @@
+{
+  "n_truth": 49771,
+  "n_aligned": 49144,
+  "gt_series": "aligned",
+  "n_odom": 12251,
+  "n_matched": 12251,
+  "rmse_xy_m": 3.2725562101212997,
+  "rmse_z_m": 1.7195279738823972,
+  "rmse_3d_m": 3.6968095165111747,
+  "endpoint_3d_m": 3.1148929326808914,
+  "endpoint_xy_m": 2.426743551655944,
+  "mean_abs_xy_m": 2.9098241846405357,
+  "peak_landmarks": 164,
+  "peak_track_features": 68,
+  "mean_track_features": 44.125969466895256,
+  "visual_profile_rows": 12249
+}

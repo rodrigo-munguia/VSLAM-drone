@@ -32,6 +32,10 @@ Examples (from any working directory):
 Stacks resolve the repository root from their script location, export
 `EKF_REPO_ROOT`, and create `artifacts/{experiments,datasets,runtime,tmp}`.
 
+LocalSLAM stacks also call `tools/ensure_localslam_blas.sh` (default
+`LSLAM_BLAS_BACKEND=auto`: prefer single-threaded OpenBLAS, else system/netlib).
+See `docs/design/localslam-computational-performance.md`.
+
 ## Legacy stacks
 
 | Launcher | Notes |

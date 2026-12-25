@@ -1,6 +1,9 @@
 #include "ekf.hpp"
 #include "ekf_Jacobians.hpp"
 #include "ekf_quat_visual.hpp"
+#include "ekf_visual_hyp_block.hpp"
+#include "ekf_visual_batch_block.hpp"
+#include "visual_profile.hpp"
 #include "../../common/Vision/vision.hpp"
 #include "../../common/Transforms/Euler_to_Ra2b.hpp"
 
@@ -12,25 +15,41 @@ void EKF::Visual_update_With_val_e()
 
     if (v > PAR.Visual_update_min_vel_for_update_feats) 
      {   
+        const bool prof = localslam::visual_profile::enabled();
         // 1-Point RANSAC hypothesis and selection of low-innovation inliers
         std::vector<int> z_li_f;
         std::vector<int> z_li_a;
         Visual_update_One_Point_ransac_hypotheses_e(z_li_f,z_li_a);
         
         // Partial update using low-innovation inliers
+        auto t0 = prof ? std::chrono::steady_clock::now()
+                       : std::chrono::steady_clock::time_point{};
         Visual_update_One_Point_ransac_e(z_li_f,z_li_a);
-        
-        //cout << "li: " << z_li_f.size() << " " << z_li_a.size() << endl;
+        if (prof) {
+          localslam::visual_profile::note_li_batch(
+            localslam::visual_profile::ms_since(t0),
+            static_cast<int>(z_li_f.size() + z_li_a.size()));
+        }
 
         // "Rescue" high-innovation inliers
         std::vector<int> z_hi_f;
         std::vector<int> z_hi_a;
+        t0 = prof ? std::chrono::steady_clock::now()
+                  : std::chrono::steady_clock::time_point{};
         Visual_update_One_Point_ransac_rescue_hi_inliers_e(z_li_f,z_li_a,z_hi_f,z_hi_a );
+        if (prof) {
+          localslam::visual_profile::note_rescue(localslam::visual_profile::ms_since(t0));
+        }
 
         // Partial update using high-innovation inliers
+        t0 = prof ? std::chrono::steady_clock::now()
+                  : std::chrono::steady_clock::time_point{};
         Visual_update_One_Point_ransac_e(z_hi_f,z_hi_a);
-
-        //cout << "hi: "<< z_hi_f.size() << " " << z_hi_a.size() << endl;
+        if (prof) {
+          localslam::visual_profile::note_hi_batch(
+            localslam::visual_profile::ms_since(t0),
+            static_cast<int>(z_hi_f.size() + z_hi_a.size()));
+        }
    }
 
 
@@ -99,59 +118,67 @@ void FeatPrediction(arma::vec &x, std::vector<FEAT> &FeatsDATA, std::vector<FEAT
     hi, zi, Ri, Hi, false);
 }
 
+// Fill observation blocks without allocating a dense 2×n Jacobian.
+// has_landmark is true for augmented XYZ features; false for anchors (robot-only Hi).
+void FeatPrediction_blocks(
+  arma::vec & x, std::vector<FEAT> & FeatsDATA, std::vector<FEAT> & AnchorsDATA,
+  int type, int idx, CAM & camera_parameters, parameters & par,
+  arma::mat & Rr2c, arma::vec::fixed<3> & t_c2r,
+  arma::vec::fixed<2> & hi, arma::vec::fixed<2> & zi, arma::mat::fixed<2, 2> & Ri,
+  arma::mat::fixed<2, 13> & duv_dx, arma::mat::fixed<2, 3> & duv_dy,
+  bool & has_landmark, int & landmark_idx_i, bool use_quaternion)
+{
+  if (type == 0) {
+    landmark_idx_i = FeatsDATA[idx].idx_i_state;
+    const int idx_f = FeatsDATA[idx].idx_f_state;
+    arma::vec::fixed<3> pxyz = x.subvec(landmark_idx_i, idx_f);
+    Jac_visual_uv_XYZ(
+      pxyz, x, camera_parameters, Rr2c, t_c2r, duv_dx, duv_dy,
+      par.Visual_update_attitude_update, use_quaternion);
+    FeatsDATA[idx].duv_dx = duv_dx;
+    FeatsDATA[idx].duv_dy = duv_dy;
+    hi(0) = FeatsDATA[idx].PredictedPoint.x;
+    hi(1) = FeatsDATA[idx].PredictedPoint.y;
+    zi(0) = FeatsDATA[idx].MatchedPoint.x;
+    zi(1) = FeatsDATA[idx].MatchedPoint.y;
+    Ri.zeros();
+    Ri(0, 0) = pow(par.Sigma_cam_uv, 2);
+    Ri(1, 1) = pow(par.Sigma_cam_uv, 2);
+    has_landmark = true;
+  } else if (type == 1) {
+    arma::vec::fixed<3> pxyz = AnchorsDATA[idx].AnchorState;
+    Jac_visual_uv_XYZ(
+      pxyz, x, camera_parameters, Rr2c, t_c2r, duv_dx, duv_dy,
+      par.Visual_update_attitude_update, use_quaternion);
+    AnchorsDATA[idx].duv_dx = duv_dx;
+    hi(0) = AnchorsDATA[idx].PredictedPoint.x;
+    hi(1) = AnchorsDATA[idx].PredictedPoint.y;
+    zi(0) = AnchorsDATA[idx].MatchedPoint.x;
+    zi(1) = AnchorsDATA[idx].MatchedPoint.y;
+    Ri.zeros();
+    Ri(0, 0) = pow(par.Sigma_cam_uv_anchors, 2);
+    Ri(1, 1) = pow(par.Sigma_cam_uv_anchors, 2);
+    has_landmark = false;
+    landmark_idx_i = -1;
+  }
+}
+
 void FeatPrediction(arma::vec &x, std::vector<FEAT> &FeatsDATA, std::vector<FEAT> &AnchorsDATA, int type, int idx, CAM &camera_parameters, parameters &par, arma::mat &Rr2c,arma::vec::fixed<3> &t_c2r, arma::vec::fixed<2> &hi, arma::vec::fixed<2> &zi, arma::mat::fixed<2,2> &Ri, arma::mat &Hi, bool use_quaternion )
-{                        
-            
-            if(type == 0) // for features
-            {   
-                int x_len = x.size();
-                int idx_i = FeatsDATA[idx].idx_i_state;
-                int idx_f = FeatsDATA[idx].idx_f_state;
-                arma::vec::fixed<3> pxyz = x.subvec(idx_i,idx_f);            
-                arma::mat::fixed<2,13> duv_dx;
-                arma::mat::fixed<2,3> duv_dy;              
-                Jac_visual_uv_XYZ(
-                  pxyz, x, camera_parameters, Rr2c, t_c2r, duv_dx, duv_dy,
-                  par.Visual_update_attitude_update, use_quaternion);
-                Hi.zeros(2,x_len); 
+{
+  arma::mat::fixed<2, 13> duv_dx;
+  arma::mat::fixed<2, 3> duv_dy;
+  bool has_landmark = false;
+  int landmark_idx_i = -1;
+  FeatPrediction_blocks(
+    x, FeatsDATA, AnchorsDATA, type, idx, camera_parameters, par, Rr2c, t_c2r,
+    hi, zi, Ri, duv_dx, duv_dy, has_landmark, landmark_idx_i, use_quaternion);
 
-                Hi(arma::span(0,1),arma::span(0,12)) = duv_dx;
-                Hi(arma::span(0,1),arma::span(idx_i,idx_f)) = duv_dy; 
-                FeatsDATA[idx].duv_dx = duv_dx;
-                FeatsDATA[idx].duv_dy = duv_dy;
-                hi(0) = FeatsDATA[idx].PredictedPoint.x;
-                hi(1) = FeatsDATA[idx].PredictedPoint.y;
-                zi(0) = FeatsDATA[idx].MatchedPoint.x;
-                zi(1) = FeatsDATA[idx].MatchedPoint.y;
-                Ri.zeros();
-                Ri(0,0) = pow(par.Sigma_cam_uv,2);
-                Ri(1,1) = pow(par.Sigma_cam_uv,2);
-
-            }
-            else if(type == 1)
-            {   
-                int x_len = x.size();
-                //int idx_i = FeatsDATA[idx].idx_i_state;
-                //int idx_f = FeatsDATA[idx].idx_f_state;
-                arma::vec::fixed<3> pxyz = AnchorsDATA[idx].AnchorState;            
-                arma::mat::fixed<2,13> duv_dx;
-                arma::mat::fixed<2,3> duv_dy;              
-                Jac_visual_uv_XYZ(
-                  pxyz, x, camera_parameters, Rr2c, t_c2r, duv_dx, duv_dy,
-                  par.Visual_update_attitude_update, use_quaternion);
-                Hi.zeros(2,x_len);
-
-                Hi(arma::span(0,1),arma::span(0,12)) = duv_dx;
-                AnchorsDATA[idx].duv_dx = duv_dx;
-                hi(0) = AnchorsDATA[idx].PredictedPoint.x;
-                hi(1) = AnchorsDATA[idx].PredictedPoint.y;
-                zi(0) = AnchorsDATA[idx].MatchedPoint.x;
-                zi(1) = AnchorsDATA[idx].MatchedPoint.y;
-                Ri.zeros();
-                Ri(0,0) = pow(par.Sigma_cam_uv_anchors,2);
-                Ri(1,1) = pow(par.Sigma_cam_uv_anchors,2);
-            }    
-
+  const int x_len = static_cast<int>(x.size());
+  Hi.zeros(2, x_len);
+  Hi(arma::span(0, 1), arma::span(0, 12)) = duv_dx;
+  if (has_landmark) {
+    Hi(arma::span(0, 1), arma::span(landmark_idx_i, landmark_idx_i + 2)) = duv_dy;
+  }
 }
 
 //--------------------------------------------------------------------------------
@@ -276,6 +303,12 @@ void EKF::Visual_update_One_Point_ransac_hypotheses_e(std::vector<int> &z_li_f,s
 
    int n_hyp = 100; //1000 % initial number of iterations, will be updated
    int max_hypothesis_support = 0; // will be updated
+
+   const bool prof = localslam::visual_profile::enabled();
+   const auto t_hyp_all = prof ? std::chrono::steady_clock::now()
+                               : std::chrono::steady_clock::time_point{};
+   double hyp_matrix_ms = 0.0;
+   int hyps_run = 0;
     
    for (int i = 0; i < n_hyp; i++)
    {   
@@ -286,15 +319,29 @@ void EKF::Visual_update_One_Point_ransac_hypotheses_e(std::vector<int> &z_li_f,s
        arma::vec::fixed<2> hi;
        arma::vec::fixed<2> zi;
        arma::mat::fixed<2,2> Ri;
-       arma::mat Hi;
+       arma::mat::fixed<2, 13> duv_dx;
+       arma::mat::fixed<2, 3> duv_dy;
+       bool has_landmark = false;
+       int landmark_idx_i = -1;
        const bool use_q = quaternion_corrections_active();
-       FeatPrediction(x,FeatsDATA,AnchorsDATA,type, rnd_idx, cam_parameters, PAR,Rr2c,t_c2r, hi, zi,Ri,Hi, use_q );
-        
-       arma::mat H_P = Hi*P;
-       arma::mat Si = H_P*Hi.t() + Ri; // Innovation matrix        
-       arma::mat K = P*Hi.t()*arma::inv(Si); // Kalman gain       
-       arma::vec xi = x; 
-       xi = xi + K*(zi-hi);  // System vector update
+       FeatPrediction_blocks(
+         x, FeatsDATA, AnchorsDATA, type, rnd_idx, cam_parameters, PAR, Rr2c, t_c2r,
+         hi, zi, Ri, duv_dx, duv_dy, has_landmark, landmark_idx_i, use_q);
+
+       arma::mat W;
+       arma::mat::fixed<2, 2> Si;
+       arma::mat K;
+       const auto t_mat = prof ? std::chrono::steady_clock::now()
+                               : std::chrono::steady_clock::time_point{};
+       localslam::single_obs_hyp_gain_block(
+         P, duv_dx, has_landmark ? &duv_dy : nullptr, has_landmark, landmark_idx_i, Ri,
+         W, Si, K);
+       if (prof) {
+         hyp_matrix_ms += localslam::visual_profile::ms_since(t_mat);
+       }
+       arma::vec xi = x;
+       xi = xi + K * (zi - hi);  // System vector update
+       ++hyps_run;
        
        int hypothesis_support;
        std::vector<int> z_th_f; // index of matched features below a treshold
@@ -329,6 +376,11 @@ void EKF::Visual_update_One_Point_ransac_hypotheses_e(std::vector<int> &z_li_f,s
 
 
    }
+
+   if (prof) {
+     localslam::visual_profile::note_ransac_hyp(
+       localslam::visual_profile::ms_since(t_hyp_all), hyp_matrix_ms, hyps_run);
+   }
 }
 
 //--------------------------------------------------------------------------------
@@ -338,94 +390,55 @@ void EKF::Visual_update_One_Point_ransac_hypotheses_e(std::vector<int> &z_li_f,s
 // Rodrigo M. 2022
 void EKF::Visual_update_One_Point_ransac_e(std::vector<int> &z_lx_f,std::vector<int> &z_lx_a)
 {
-    int x_len = x.size();
-    arma::mat H;
-    arma::vec z;
-    arma::vec h;
-    arma::mat R;         
-
-    // for feats
-    for(int i = 0; i < z_lx_f.size(); i++)
-    { 
-        int i_feat = z_lx_f[i];
-        int idx_i = FeatsDATA[i_feat].idx_i_state;
-        int idx_f = FeatsDATA[i_feat].idx_f_state;
-        arma::vec::fixed<3> pxyz = x.subvec(idx_i,idx_f);                
-        arma::mat::fixed<2,13> duv_dx;
-        arma::mat::fixed<2,3> duv_dy;
-        Jac_visual_uv_XYZ(
-          pxyz, x, cam_parameters, Rr2c, t_c2r, duv_dx, duv_dy,
-          PAR.Visual_update_attitude_update, quaternion_corrections_active());
-        arma::mat hi;
-        hi.zeros(2,x_len);
-        hi(arma::span(0,1),arma::span(0,12)) = duv_dx;
-        hi(arma::span(0,1),arma::span(idx_i,idx_f)) = duv_dy;        
-        int idx = H.n_rows;
-        // Form jacobian
-        H.resize(idx+2,x_len);
-        H(arma::span(idx,idx+1),arma::span(0,x_len-1)) = hi;   
-        // Form prediction vector
-        h.resize(idx+2);  
-        h(idx) = FeatsDATA[i_feat].PredictedPoint.x;
-        h(idx+1) = FeatsDATA[i_feat].PredictedPoint.y;
-        // Form measurement vector
-        z.resize(idx+2);
-        z(idx) = FeatsDATA[i_feat].MatchedPoint.x;
-        z(idx+1) = FeatsDATA[i_feat].MatchedPoint.y;
-        // Form measurement noise matrix
-        R.resize(idx+2,idx+2);
-        R(idx,idx) = pow(PAR.Sigma_cam_uv,2);
-        R(idx+1,idx+1) = pow(PAR.Sigma_cam_uv,2);
-    }
-    // for anchors
-    for(int i = 0; i < z_lx_a.size(); i++)
-    {   
-        int i_anchor = z_lx_a[i];
-        arma::vec::fixed<3> pxyz = AnchorsDATA[i_anchor].AnchorState;
-        arma::mat::fixed<2,13> duv_dx;
-        arma::mat::fixed<2,3> duv_dy;            
-        Jac_visual_uv_XYZ(
-          pxyz, x, cam_parameters, Rr2c, t_c2r, duv_dx, duv_dy,
-          PAR.Visual_update_attitude_update, quaternion_corrections_active());
-        arma::mat hi;
-        hi.zeros(2,x_len);
-        hi(arma::span(0,1),arma::span(0,12)) = duv_dx; 
-        int idx = H.n_rows;
-        // Form jacobian
-        H.resize(idx+2,x_len);
-        H(arma::span(idx,idx+1),arma::span(0,x_len-1)) = hi;   
-        // Form prediction vector
-        h.resize(idx+2);  
-        h(idx) = AnchorsDATA[i_anchor].PredictedPoint.x;
-        h(idx+1) = AnchorsDATA[i_anchor].PredictedPoint.y;
-        // Form measurement vector
-        z.resize(idx+2);
-        z(idx) = AnchorsDATA[i_anchor].MatchedPoint.x;
-        z(idx+1) = AnchorsDATA[i_anchor].MatchedPoint.y;
-        // Form measurement noise matrix
-        R.resize(idx+2,idx+2);
-        R(idx,idx) = pow(PAR.Sigma_cam_uv_anchors,2);
-        R(idx+1,idx+1) = pow(PAR.Sigma_cam_uv_anchors,2); 
-    }  
-
-    //----------------------------------------------------------------
-    // Kalman Update
-    int n = h.size();   
-    if(n>0)
-    {
-        arma::mat H_P = H*P;
-
-        arma::mat S = H_P*H.t() + R; // Innovation matrix
-        //arma::mat K = P*H.t()*arma::inv_sympd(S);
-       arma::mat K = P*H.t()*arma::inv(S); // Kalman gain
-
-        P = P - K*H_P;  // System Covariance matrix update 
- 
-        x = x + K*(z-h);  // System vector update
-        (void)apply_post_correction_quaternion_normalization();
-
+    const int n_obs = static_cast<int>(z_lx_f.size() + z_lx_a.size());
+    if (n_obs == 0) {
+      return;
     }
 
+    std::vector<localslam::VisualObsBlock> obs;
+    obs.reserve(static_cast<size_t>(n_obs));
+    const double r_f = pow(PAR.Sigma_cam_uv, 2);
+    const double r_a = pow(PAR.Sigma_cam_uv_anchors, 2);
+    const bool use_q = quaternion_corrections_active();
+
+    // Preserve existing ordering: features then anchors.
+    for (int i = 0; i < static_cast<int>(z_lx_f.size()); ++i) {
+      const int i_feat = z_lx_f[i];
+      const int idx_i = FeatsDATA[i_feat].idx_i_state;
+      const int idx_f = FeatsDATA[i_feat].idx_f_state;
+      arma::vec::fixed<3> pxyz = x.subvec(idx_i, idx_f);
+      localslam::VisualObsBlock b;
+      Jac_visual_uv_XYZ(
+        pxyz, x, cam_parameters, Rr2c, t_c2r, b.Hr, b.Hm,
+        PAR.Visual_update_attitude_update, use_q);
+      b.has_landmark = true;
+      b.landmark_idx_i = idx_i;
+      b.inov(0) = FeatsDATA[i_feat].MatchedPoint.x - FeatsDATA[i_feat].PredictedPoint.x;
+      b.inov(1) = FeatsDATA[i_feat].MatchedPoint.y - FeatsDATA[i_feat].PredictedPoint.y;
+      b.r00 = r_f;
+      b.r11 = r_f;
+      obs.push_back(b);
+    }
+    for (int i = 0; i < static_cast<int>(z_lx_a.size()); ++i) {
+      const int i_anchor = z_lx_a[i];
+      arma::vec::fixed<3> pxyz = AnchorsDATA[i_anchor].AnchorState;
+      localslam::VisualObsBlock b;
+      Jac_visual_uv_XYZ(
+        pxyz, x, cam_parameters, Rr2c, t_c2r, b.Hr, b.Hm,
+        PAR.Visual_update_attitude_update, use_q);
+      b.has_landmark = false;
+      b.landmark_idx_i = -1;
+      b.inov(0) =
+        AnchorsDATA[i_anchor].MatchedPoint.x - AnchorsDATA[i_anchor].PredictedPoint.x;
+      b.inov(1) =
+        AnchorsDATA[i_anchor].MatchedPoint.y - AnchorsDATA[i_anchor].PredictedPoint.y;
+      b.r00 = r_a;
+      b.r11 = r_a;
+      obs.push_back(b);
+    }
+
+    localslam::structured_visual_batch_correct(x, P, obs);
+    (void)apply_post_correction_quaternion_normalization();
 }
 
 
@@ -455,13 +468,21 @@ arma::mat::fixed<3,3> Rc2r = Rr2c.t();
               arma::vec::fixed<2> hi;
               arma::vec::fixed<2> zi;
               arma::mat::fixed<2,2> Ri;
-              arma::mat Hi;
-              FeatPrediction(x,FeatsDATA,AnchorsDATA,0, i, cam_parameters, PAR,Rr2c,t_c2r, hi, zi,Ri,Hi, quaternion_corrections_active());
-              arma::mat H_P = Hi*P;
-              arma::mat Si = H_P*Hi.t() + Ri; // Innovation matrix
-              arma::vec::fixed<2> v = zi-hi;  
-              
-              double si = arma::as_scalar(v.t()*arma::inv(Si)*v);
+              arma::mat::fixed<2, 13> duv_dx;
+              arma::mat::fixed<2, 3> duv_dy;
+              bool has_landmark = false;
+              int landmark_idx_i = -1;
+              FeatPrediction_blocks(
+                x, FeatsDATA, AnchorsDATA, 0, i, cam_parameters, PAR, Rr2c, t_c2r,
+                hi, zi, Ri, duv_dx, duv_dy, has_landmark, landmark_idx_i,
+                quaternion_corrections_active());
+              arma::mat::fixed<2, 2> Si;
+              localslam::single_obs_innovation_cov_block(
+                P, duv_dx, has_landmark ? &duv_dy : nullptr, has_landmark,
+                landmark_idx_i, Ri, Si);
+              arma::vec::fixed<2> v = zi - hi;
+
+              double si = arma::as_scalar(v.t() * arma::inv(Si) * v);
 
               if (si < chi2inv_2_95)
               {
@@ -486,13 +507,21 @@ arma::mat::fixed<3,3> Rc2r = Rr2c.t();
               arma::vec::fixed<2> hi;
               arma::vec::fixed<2> zi;
               arma::mat::fixed<2,2> Ri;
-              arma::mat Hi;
-              FeatPrediction(x,FeatsDATA,AnchorsDATA,1, i, cam_parameters, PAR,Rr2c,t_c2r, hi, zi,Ri,Hi, quaternion_corrections_active());
-              arma::mat H_P = Hi*P;
-              arma::mat Si = H_P*Hi.t() + Ri; // Innovation matrix
-              arma::vec::fixed<2> v = zi-hi;  
-              
-              double si = arma::as_scalar(v.t()*arma::inv(Si)*v);
+              arma::mat::fixed<2, 13> duv_dx;
+              arma::mat::fixed<2, 3> duv_dy;
+              bool has_landmark = false;
+              int landmark_idx_i = -1;
+              FeatPrediction_blocks(
+                x, FeatsDATA, AnchorsDATA, 1, i, cam_parameters, PAR, Rr2c, t_c2r,
+                hi, zi, Ri, duv_dx, duv_dy, has_landmark, landmark_idx_i,
+                quaternion_corrections_active());
+              arma::mat::fixed<2, 2> Si;
+              localslam::single_obs_innovation_cov_block(
+                P, duv_dx, has_landmark ? &duv_dy : nullptr, has_landmark,
+                landmark_idx_i, Ri, Si);
+              arma::vec::fixed<2> v = zi - hi;
+
+              double si = arma::as_scalar(v.t() * arma::inv(Si) * v);
 
               if (si < chi2inv_2_95)
               {

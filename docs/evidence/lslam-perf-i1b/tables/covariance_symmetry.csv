@@ -1,0 +1,4 @@
+fixture,max_abs_asym,rel_fro_asym,notes,supports_option_A
+synthetic_spd_exact_sym,<1e-14,~0,0.5*(P+P.t()) construction,yes_within_tol
+synthetic_spd_injected_1e-10,>0,small,Option A may diverge from H*P; Option B matches dense,no_prefer_B
+production_choice,n/a,n/a,I1b production uses Option B (structured A=H*P),not_used_in_prod

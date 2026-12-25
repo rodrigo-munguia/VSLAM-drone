@@ -1,0 +1,8 @@
+case,result,max_abs_W,max_abs_A,max_abs_S,max_abs_K,max_abs_x,max_abs_P,tol
+optionB_workloads,PASS,<5e-9,<5e-9,<5e-9,<5e-9,<1e-8,<5e-8,5e-9/5e-8
+empty_batch,PASS,<5e-9,<5e-9,<5e-9,<5e-9,<1e-8,<5e-8,5e-9/5e-8
+anchor_only,PASS,<5e-9,<5e-9,<5e-9,<5e-9,<1e-8,<5e-8,5e-9/5e-8
+landmark_only,PASS,<5e-9,<5e-9,<5e-9,<5e-9,<1e-8,<5e-8,5e-9/5e-8
+first_mid_last,PASS,<5e-9,<5e-9,<5e-9,<5e-9,<1e-8,<5e-8,5e-9/5e-8
+rescue_Si,PASS,<5e-9,<5e-9,<5e-9,<5e-9,<1e-8,<5e-8,5e-9/5e-8
+asym_P_optionB,PASS,<5e-9,<5e-9,<5e-9,<5e-9,<1e-8,<5e-8,5e-9/5e-8

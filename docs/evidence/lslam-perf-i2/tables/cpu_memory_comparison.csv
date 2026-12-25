@@ -1,0 +1,5 @@
+run,peak_rss_kb,user_s,sys_s,cpu_user_sys_s,wall,mission_cpu_pct,nonvisual_sum_ms,note
+QUAD-B0,512656,424.86,116.28,541.14,4:14.82,212%,6766.8,time.txt wraps Webots mission_runner
+QUAD-B1,511152,424.74,119.34,544.08,4:16.95,211%,3547.1,time.txt wraps Webots mission_runner
+FW-B0,369800,109.74,28.95,138.69,1:08.49,202%,1764.4,time.txt wraps Webots mission_runner
+FW-B1,369760,110.88,30.5,141.38,1:08.85,205%,902.7,time.txt wraps Webots mission_runner

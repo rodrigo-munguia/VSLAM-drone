@@ -1,0 +1,6 @@
+rank,item,approx_med_ms,class,note
+1,ORB detect/describe + match,6.00252,C-policy,Still dominant after OpenBLAS
+2,Feature init ORB,3.75322,C-policy,Policy-bound
+3,Residual LI batch / P-KA,1.09838,A-structure,Much smaller with OpenBLAS; further structure optional
+4,Prediction / aux corrections,see nonvisual,A-structure,Rollback backups / selectors
+5,Quat cov normalize / full P copy,small,A-memory,Not BLAS-bound

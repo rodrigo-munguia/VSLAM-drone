@@ -24,6 +24,10 @@ __pycache__/
 imgui.ini
 tools/gtsam_prefix.env
 
+# Optional local OpenBLAS extract (tools/setup_localslam_openblas.sh); prefer apt.
+/deps/openblas-pthread/
+/deps/openblas*/
+
 # Large / ephemeral outputs at repository root
 /*.png
 /*.csv
@@ -33,6 +37,8 @@ logfile_*.csv
 /docs/evidence/*
 # Tracked LocalSLAM quaternion series evidence (reports, tables, plots, screenshots, harness)
 !/docs/evidence/lslam-quat-*/
+# Tracked LocalSLAM computational performance evidence (PERF-A1…I2-CLOSE)
+!/docs/evidence/lslam-perf-*/
 # Keep large / ephemeral runtime out even under tracked evidence trees
 docs/evidence/lslam-quat-*/**/events.jsonl
 docs/evidence/lslam-quat-*/**/*.bag
@@ -40,6 +46,18 @@ docs/evidence/lslam-quat-*/**/*.mcap
 docs/evidence/lslam-quat-*/**/dataset/
 docs/evidence/lslam-quat-*/**/payload-bag/
 docs/evidence/lslam-quat-*/**/__pycache__/
+docs/evidence/lslam-perf-*/**/events.jsonl
+docs/evidence/lslam-perf-*/**/*.bag
+docs/evidence/lslam-perf-*/**/*.mcap
+docs/evidence/lslam-perf-*/**/dataset/
+docs/evidence/lslam-perf-*/**/payload-bag/
+docs/evidence/lslam-perf-*/**/__pycache__/
+docs/evidence/lslam-perf-*/**/equiv_dump_*.csv
+docs/evidence/lslam-perf-*/**/openblas-deb/
+docs/evidence/lslam-perf-*/logs/*_console.log
+docs/evidence/lslam-perf-*/logs/ctest_*.txt
+docs/evidence/lslam-perf-*/logs/build_*.txt
+docs/evidence/lslam-perf-*/logs/kernel_bench_*.txt
 
 # Legacy experiment data roots (relocated under artifacts/experiments/; keep ignored if recreated)
 /.fw-a6a-data/

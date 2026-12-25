@@ -67,9 +67,20 @@ VMT does not depend on Local SLAM, Global SLAM or NAM. To run its Webots benchma
 - ROS 2 Jazzy + `webots_ros2`  
   `sudo apt-get install ros-jazzy-webots-ros2`
 - Webots R2025a (`WEBOTS_HOME`, typically `/usr/local/webots`)
-- Armadillo + BLAS/LAPACK
+- Armadillo + BLAS/LAPACK (SONAME `libblas` / `liblapack`)
 - OpenCV (contrib as needed by Local/Global SLAM)
 - GTSAM 4.2.x only if building `globalslam` (see `tools/gtsam_prefix.env.example`)
+
+**Preferred numerical backend (LocalSLAM)**
+
+- OpenBLAS, **single-threaded**, when available  
+  `sudo apt-get install -y libopenblas0-pthread`  
+  (x86-64 and ARM64; does not require changing system-wide BLAS alternatives)
+- Without sudo: `./tools/setup_localslam_openblas.sh` → gitignored `deps/openblas-pthread`
+- Selection: `LSLAM_BLAS_BACKEND=auto|openblas|system` (default `auto`)  
+  See [`docs/design/localslam-computational-performance.md`](docs/design/localslam-computational-performance.md)
+- Netlib/system BLAS remains supported (`LSLAM_BLAS_BACKEND=system`)
+- Verify: `./tools/verify_localslam_blas.sh auto`
 
 **Optional**
 
@@ -82,6 +93,8 @@ VMT does not depend on Local SLAM, Global SLAM or NAM. To run its Webots benchma
 cd ~/DEV/projects/VSLAM-drone
 source /opt/ros/jazzy/setup.bash
 sudo apt-get install -y libglfw3-dev ros-jazzy-webots-ros2
+# Preferred LocalSLAM BLAS (optional but recommended):
+sudo apt-get install -y libopenblas0-pthread
 
 colcon build \
   --packages-select interfaces localslam webotbridge control \
@@ -117,9 +130,15 @@ Override the install prefix with `EKF_INSTALL_BASE` if needed (default:
 ```bash
 source /opt/ros/jazzy/setup.bash
 source install/setup.bash
+export EKF_REPO_ROOT="$PWD"   # OpenBLAS discovery (apt path or deps/openblas-pthread)
 
 ./launch/stacks/webots_quad_laser.sh --control-plan "$PWD/config/missions/legacy/control_plan.txt"
 ```
+
+LocalSLAM stacks call `tools/ensure_localslam_blas.sh` before starting ROS
+components (single-threaded OpenBLAS when present). Force system/netlib with
+`LSLAM_BLAS_BACKEND=system`. Standalone:
+`ros2 launch localslam localslam.launch.py blas_backend:=auto`.
 
 `launch/stacks/webots_quad_laser.sh` defaults:
 

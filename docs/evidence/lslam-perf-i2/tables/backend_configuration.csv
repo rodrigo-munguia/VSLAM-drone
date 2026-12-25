@@ -1,0 +1,5 @@
+variant,backend,threads,selection,package
+B0,netlib reference,1,system alternatives (default),libblas3 / liblapack3 3.12.0
+B1,OpenBLAS 0.3.26 pthread,1,LD_LIBRARY_PATH isolated prefix + OPENBLAS_NUM_THREADS=1,libopenblas0-pthread extracted deb
+B2,OpenBLAS 0.3.26 pthread,2,informational kernels only,same
+B3,OpenBLAS 0.3.26 pthread,4,informational kernels only,same

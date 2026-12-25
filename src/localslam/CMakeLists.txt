@@ -60,10 +60,13 @@ set(SOURCE_FILES
   src/ekf_visual_delete_feats.cpp
   src/ekf_visual_update_WO_validation.cpp
   src/ekf_visual_update_With_validation.cpp
+  src/ekf_visual_hyp_block.cpp
+  src/ekf_visual_batch_block.cpp
   src/parameters.cpp
   src/time_diag.cpp
   src/pending_latest_slots.cpp
-  src/opencv_thread_config.cpp)
+  src/opencv_thread_config.cpp
+  src/blas_runtime_report.cpp)
 
 add_library(localslam_component SHARED ${SOURCE_FILES})
 
@@ -90,6 +93,11 @@ ament_target_dependencies(localslam_component
 
 rclcpp_components_register_nodes(localslam_component "localslam::EKFslam")
 
+# dlsym for optional OpenBLAS runtime queries (Linux).
+if(UNIX AND NOT APPLE)
+  target_link_libraries(localslam_component dl)
+endif()
+
 if(NOT WIN32)
   ament_environment_hooks(
     "${ament_cmake_package_templates_ENVIRONMENT_HOOK_LIBRARY_PATH}")
@@ -107,6 +115,7 @@ install(DIRECTORY config/
 install(DIRECTORY launch/
   DESTINATION share/${PROJECT_NAME}/launch
   FILES_MATCHING PATTERN "*.py")
+# Ensure blas_env.py is installed with launch (DIRECTORY already covers *.py).
 
 if(BUILD_TESTING)
   find_package(ament_cmake_gtest QUIET)
@@ -129,6 +138,16 @@ if(BUILD_TESTING)
     if(TARGET test_opencv_num_threads)
       ament_target_dependencies(test_opencv_num_threads OpenCV rclcpp)
       target_include_directories(test_opencv_num_threads PRIVATE src)
+    endif()
+
+    ament_add_gtest(test_blas_runtime_report test/test_blas_runtime_report.cpp
+      src/blas_runtime_report.cpp)
+    if(TARGET test_blas_runtime_report)
+      ament_target_dependencies(test_blas_runtime_report rclcpp)
+      target_include_directories(test_blas_runtime_report PRIVATE src)
+      if(UNIX AND NOT APPLE)
+        target_link_libraries(test_blas_runtime_report dl)
+      endif()
     endif()
 
     ament_add_gtest(test_range_acceptance_params
@@ -263,6 +282,20 @@ if(BUILD_TESTING)
     if(TARGET test_ransac_feat_prediction_a2_2)
       target_link_libraries(test_ransac_feat_prediction_a2_2 localslam_component)
       target_include_directories(test_ransac_feat_prediction_a2_2 PRIVATE src ../common)
+    endif()
+
+    # LSLAM-PERF-I1a: block-wise RANSAC hypothesis gain vs dense reference.
+    ament_add_gtest(test_perf_i1a_hyp_block test/test_perf_i1a_hyp_block.cpp)
+    if(TARGET test_perf_i1a_hyp_block)
+      target_link_libraries(test_perf_i1a_hyp_block localslam_component)
+      target_include_directories(test_perf_i1a_hyp_block PRIVATE src ../common)
+    endif()
+
+    # LSLAM-PERF-I1b: structured batch visual EKF vs dense reference.
+    ament_add_gtest(test_perf_i1b_batch_block test/test_perf_i1b_batch_block.cpp)
+    if(TARGET test_perf_i1b_batch_block)
+      target_link_libraries(test_perf_i1b_batch_block localslam_component)
+      target_include_directories(test_perf_i1b_batch_block PRIVATE src ../common)
     endif()
 
     ament_add_gtest(test_time_diag test/test_time_diag.cpp

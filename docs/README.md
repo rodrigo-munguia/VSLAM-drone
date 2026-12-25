@@ -5,7 +5,9 @@
 | [`../README.md`](../README.md) | **Start here** — build, launch, operator controls |
 | [`contracts/localslam_timing.md`](contracts/localslam_timing.md) | Production LocalSLAM timestamp-driven EKF cycle |
 | [`design/localslam-quaternion-attitude.md`](design/localslam-quaternion-attitude.md) | LocalSLAM attitude representation (quaternion default; Euler supported) |
+| [`design/localslam-computational-performance.md`](design/localslam-computational-performance.md) | LocalSLAM Class-A visual optimizations + preferred single-threaded OpenBLAS |
 | [`evidence/lslam-quat-close/REPORT.md`](evidence/lslam-quat-close/REPORT.md) | Quaternion series closure / baseline commit evidence |
+| [`evidence/lslam-perf-i2-close/REPORT.md`](evidence/lslam-perf-i2-close/REPORT.md) | Computational performance series closure / optimized baseline commit |
 | [NAM-DESIGN-001](design/navigation-aided-mapper.md) | Navigation-Aided Mapper living technical design (v0.48) under [ADR-ATP-001](adr/aerial-target-perception.md) |
 | [VMT-DESIGN-001](design/visual-marker-tracking.md) | Visual Marker Tracking living technical design (v3.3; formerly ARUCO-DESIGN-001); package `vmt`; related [ADR-ATP-001](adr/aerial-target-perception.md); independent of NAM/LS/GS |
 | [`guides/vmt-usage.md`](guides/vmt-usage.md) | VMT operator guide: build, ROS interfaces, parameters, oval benchmark, start/stop action |

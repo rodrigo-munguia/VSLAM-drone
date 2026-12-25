@@ -1,0 +1,14 @@
+operation,file,function,frequency,main_ops,complexity,profiling,active
+ROS_image_callback,sensors_callbacks.cpp,image_cb,per frame,cv_bridge/convert,O(WH),convert profile,yes
+Visual_update_e,ekf_visual_update.cpp,Visual_update_e,per visual meas,orchestrates stages,—,visual.csv stages,yes
+Visual_delete_feats,ekf_visual_*.cpp,delete,per frame,state/P shrink,O(n^2) worst,delete_ms,yes
+Visual_init,ekf_visual_init_feats.cpp,init_feat_*,conditional,Jac+P augment,O(n^2),init_ms,yes
+Visual_match,ekf_visual_match_feats.cpp,match_by_descriptors,per frame,ORB+FLANN+project,O(N+det),match_ms,yes
+RANSAC_hyp,ekf_visual_update_With_validation.cpp,One_Point_ransac_hypotheses,per frame if 1RANSAC,Hi*P*inv per hyp,O(H n^2),inside correct_ms,yes
+RANSAC_batch,ekf_visual_update_With_validation.cpp,One_Point_ransac_e,2x/frame typ,dense H*P*inv,O(n^2 M),inside correct_ms,yes
+WO_val,ekf_visual_update_WO_validation.cpp,feats/anchors WO,alt path,same Kalman,O(n^2 M),correct_ms,cond
+Predict_quat,ekf_prediction.cpp,prediction_quat_nav_to_body,meas-time,Jfx blocks,O(n),none fine,yes
+Attitude_quat,ekf_attitude_update.cpp,Attitude_quat_*,AHRS,3-obs + full P backup,O(n^2),dynamic_diag,yes
+Aux_updates,ekf_*_update.cpp,alt/xy/speed/range,per modality,small H, full P,O(n^2),dynamic_diag,yes
+Quat_normalize,ekf_quat_attitude.cpp,normalize_quaternion_state_covariance,post success,full P copy,O(n^2),—,yes
+Pub_odom,localslam_component.cpp,pub_odometry,throttled,conversions,O(1)+Pθ,—,yes

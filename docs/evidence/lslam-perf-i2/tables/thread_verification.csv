@@ -1,0 +1,5 @@
+run,OPENBLAS_NUM_THREADS,OPENCV_NUM_THREADS,expected_blas_workers,notes
+QUAD-B0,unset,1,1,OpenBLAS pthread; ROS/DDS threads unrelated
+QUAD-B1,1,1,1,OpenBLAS pthread; ROS/DDS threads unrelated
+FW-B0,unset,1,1,OpenBLAS pthread; ROS/DDS threads unrelated
+FW-B1,1,1,1,OpenBLAS pthread; ROS/DDS threads unrelated

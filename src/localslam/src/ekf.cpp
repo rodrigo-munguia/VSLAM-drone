@@ -8,6 +8,7 @@
 #include "ekf_quat_visual.hpp"
 #include "ls_pos_apply_policy.hpp"
 #include "dynamic_diag.hpp"
+#include "stage_profile.hpp"
 #include "time_diag.hpp"
 #include "lc_test_a1_drift_inject.hpp"
 #include "meas_time_config.hpp"
@@ -594,7 +595,11 @@ void EKF::ekf_step(DATA &dat)
      
               if(receiving_data == true && Compute_Pc_flag == true)
                 {
-                  prediction_compute_CL_cov(delta_t);
+                  {
+                    localslam::stage_profile::Scoped _sp(
+                      "prediction", static_cast<int>(x.size()));
+                    prediction_compute_CL_cov(delta_t);
+                  }
                 } 
               
               prediction_done = true;
@@ -700,7 +705,11 @@ void EKF::ekf_step(DATA &dat)
                 localslam::dynamic_diag::snapshot_state(alt_b, x, P, quaternion_corrections_active());
                 localslam::dynamic_diag::push(alt_b);
               }
-              if(PAR.Altitude_update)Altitude_update(dat.alt);
+              if (PAR.Altitude_update) {
+                localslam::stage_profile::Scoped _sp(
+                  "altitude", static_cast<int>(x.size()));
+                Altitude_update(dat.alt);
+              }
               if (localslam::dynamic_diag::enabled() && PAR.Altitude_update) {
                 localslam::dynamic_diag::Row alt_a = alt_b;
                 alt_a.mono_ms = localslam::dynamic_diag::mono_ms_now();
@@ -718,13 +727,21 @@ void EKF::ekf_step(DATA &dat)
               if (t_acq.valid) {
                 meas_ns = t_acq.ns;
               }
-              (void)External_xy_n_observe(dat.pos_xy.x, dat.pos_xy.y, meas_ns);
+              {
+                localslam::stage_profile::Scoped _sp(
+                  "external_xy", static_cast<int>(x.size()));
+                (void)External_xy_n_observe(dat.pos_xy.x, dat.pos_xy.y, meas_ns);
+              }
             }
             if(dat.data_type == "speed")
             {
               //cout << "Speed : " << dat.spd.speedX << " " << dat.spd.speedY << " " << dat.spd.speedX << endl;
               //cout << "position before update : " << x(7) << " " << x(8) << " " << x(9) << endl;
-              if(PAR.Speed_update)Speed_Update_nav_euler(dat.spd);
+              if (PAR.Speed_update) {
+                localslam::stage_profile::Scoped _sp(
+                  "speed", static_cast<int>(x.size()));
+                Speed_Update_nav_euler(dat.spd);
+              }
               //cout << "position after update : " << x(7) << " " << x(8) << " " << x(9) << endl; 
 
             }
@@ -744,6 +761,8 @@ void EKF::ekf_step(DATA &dat)
                 localslam::dynamic_diag::push(att_b);
               }
               if (PAR.Attitude_update) {
+                localslam::stage_profile::Scoped _sp(
+                  "attitude", static_cast<int>(x.size()));
                 if (quaternion_corrections_active()) {
                   if (dat.att.has_quat) {
                     arma::vec::fixed<4> q_meas(
@@ -790,7 +809,11 @@ void EKF::ekf_step(DATA &dat)
                 localslam::dynamic_diag::snapshot_state(rng_b, x, P, quaternion_corrections_active());
                 localslam::dynamic_diag::push(rng_b);
               }
-              if(PAR.Rangetobase_update)Rangetobase_update(dat.rangetobase);
+              if (PAR.Rangetobase_update) {
+                localslam::stage_profile::Scoped _sp(
+                  "range", static_cast<int>(x.size()));
+                Rangetobase_update(dat.rangetobase);
+              }
               if (localslam::dynamic_diag::enabled() && PAR.Rangetobase_update) {
                 localslam::dynamic_diag::Row rng_a = rng_b;
                 rng_a.mono_ms = localslam::dynamic_diag::mono_ms_now();
@@ -1349,6 +1372,8 @@ EKF::PhysicalPropagateReport EKF::propagate_physical_interval(double dt_total)
   constexpr double kRemainEps = 1e-12;
   constexpr int kMaxSubsteps = 2000000;
 
+  localslam::stage_profile::Scoped _sp_pred(
+    "prediction_meas_time", static_cast<int>(x.size()));
   double integrated = 0.0;
   for (int guard = 0; integrated + kRemainEps < dt_total; ++guard) {
     if (guard >= kMaxSubsteps) {
@@ -1384,6 +1409,7 @@ EKF::PhysicalPropagateReport EKF::propagate_physical_interval(double dt_total)
   rpt.unaccounted_s = std::max(0.0, dt_total - integrated);
   const double tol = 1e-9 * std::max(1.0, dt_total);
   rpt.success = rpt.unaccounted_s <= tol;
+  _sp_pred.substeps = rpt.substeps;
   return rpt;
 }
 

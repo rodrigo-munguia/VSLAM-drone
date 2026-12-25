@@ -1,0 +1,7 @@
+variant,N,n,hyps,M_li,M_hi,med_ms,p95_ms,notes
+V0,100,313,30,40,15,17.0559,17.5809,dense hyp + dense batch LI/HI
+V1,100,313,30,40,15,10.2459,10.3298,I1a block hyp + dense batch
+V2,100,313,30,40,15,3.59082,3.75376,I1a block hyp + I1b structured batch
+delta_V0_V1_ms,6.81,,,,,,,,
+delta_V1_V2_ms,6.6551,,,,,,,,
+delta_V0_V2_ms,13.4651,,,,,,,,

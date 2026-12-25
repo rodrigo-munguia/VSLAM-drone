@@ -1,0 +1,10 @@
+id,opportunity,class_,measured_contrib,priority,next_slice,status
+PERF-B1,Dense posterior P-KA residual in LI/HI batch,A/B,~4.7ms of 4.76ms correct (LI dominates V2),1,optional further structure / BLAS,open
+PERF-B2,ORB detectAndCompute in match+init,C/policy,detect_match~4.2ms; init detect nested in init_ms~4-5ms,2,defer policy; optional reuse audit,open
+PERF-B3,Aux selector dense H*P (att/alt/xy/speed/range),A,dynamic_diag comp_ms unset; A1 estimated secondary,3,PERF-A13,open
+PERF-B4,Predict/attitude rollback full P copy,A,not timed live; A1 identified,4,PERF-A14,open
+PERF-B5,Quaternion covariance normalization,A,not separately timed in I1c,5,measure then optimize,open
+PERF-B6,RANSAC hyp matrix (I1a),A,0.30→0.024ms; hyps median=1 → negligible e2e,9,done I1a,done
+PERF-B7,Structured batch W/A/S (I1b),A,correct 11.7→4.8ms (~2.5×),8,done I1b,done
+PERF-B8,Hyp reprojection/classification,A,hyp_ms≈hyp_mat when hyps=1; small,7,low priority,open
+PERF-B9,Optimized BLAS backend,deploy,amplifies remaining dense P-KA,6,deployment config (not this repo default),open

@@ -1,0 +1,4 @@
+variant,xy_rmse,z_rmse,att_rmse,notes
+V0,A8-ref,A8-ref,A8-ref,historical QUAD-Q; live V0 not re-run
+V1,equiv_expected,equiv_expected,equiv_expected,Class A; no live capture this slice
+V2,equiv_expected,equiv_expected,equiv_expected,Class A + regression PASS; live unremeasured

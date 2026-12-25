@@ -1,0 +1,4 @@
+case,hyps,best_support_match,inlier_sets_match,max_hyp_state_diff,material_decision_diff,detects_error,result
+fixed_hypothesis_sequence_inlier_parity,5,True,True,1e-8,False,n/a,PASS
+negative_wrong_landmark_index,n/a,n/a,n/a,n/a,n/a,True,PASS
+negative_omit_landmark_correlations,n/a,n/a,n/a,n/a,n/a,True,PASS
